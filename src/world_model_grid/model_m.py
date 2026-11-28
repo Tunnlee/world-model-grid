@@ -341,7 +341,7 @@ def compute_pos_weight(termination):
     total_term_steps = termination.sum()
     total_safe_steps = total_steps - total_term_steps
     if total_term_steps > 0 and total_safe_steps > 0:
-        return total_safe_steps.clamp / total_term_steps 
+        return total_safe_steps / total_term_steps 
     else:
         return termination.new_tensor(1.0)
     
@@ -384,6 +384,7 @@ def val(dynamic_model: ModelM, val_loader: DataLoader, device: torch.device):
     total_loss = torch.zeros(1, device=device)
     total_sample = 0
 
+    tracker = MetricTracker(device)
     with torch.no_grad():
         for inputs, targets in val_loader:
     
@@ -397,11 +398,18 @@ def val(dynamic_model: ModelM, val_loader: DataLoader, device: torch.device):
             val_loss = compute_loss(
                 prediction, targets, pos_weight=pos_weight
             )   
+
+            tracker.update(
+                current_z=inputs["states"],
+                preds=prediction,
+                targs=targets,
+            )
+
             batch_size = targets["rewards"].shape[0]
             total_sample += batch_size
             total_loss += val_loss.detach() * batch_size
 
-    return total_loss.item() / total_sample
+    return (total_loss.item() / total_sample), tracker.compute()
 
 def rollout_val(
     dynamic_model: ModelM,
@@ -429,9 +437,9 @@ def rollout_val(
                     current_z=true_current_z,
                     preds=(pred_next_z, pred_r, pred_t),
                     targs={
-                        "next_states": targ_next_z[:, h, :],
-                        "rewards": targ_r[:, h, :],
-                        "terminations": targ_t[:, h, :],
+                        "next_states": targ_next_z[:, h, :], #(B,16)
+                        "rewards": targ_r[:, h, :], #(B,1)
+                        "terminations": targ_t[:, h, :], #(B,1)
                     },
                 )
                 current_z = pred_next_z #(B,16)
@@ -463,12 +471,13 @@ def main():
 
     for epoch in range(config.M_TOTAL_EPOCHS):
         avg_train_loss = train(dynamic_model, train_loader, optimizer, device)
-        avg_val_loss = val(dynamic_model, val_loader, device)
+        avg_val_loss, metrics = val(dynamic_model, val_loader, device)
 
         logs ={
                 "Train_loss": avg_train_loss,
                 "Val_loss": avg_val_loss,
                 "Epoch": epoch + 1,
+                ** metrics
             }
 
         if (epoch + 1) % 5 == 0:
@@ -477,7 +486,7 @@ def main():
                 for name, value in metrics.items():
                     logs[f"rollout/step_{step:02d}/{name}"] = value
 
-                    
+
         print(
             f"Epoch {epoch + 1}/{config.M_TOTAL_EPOCHS} | "
             f"Train Loss: {avg_train_loss:.6f} | Val Loss: {avg_val_loss:.6f}"

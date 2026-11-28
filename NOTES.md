@@ -121,3 +121,12 @@ Ngày 12:
 Ngày 13:
     Đã làm:
         Refactor và phân loại lại các thành phần trong class MetricTracker
+
+Ngày 14:
+    Đã làm:
+        Viết Rollout_val
+        Viết lại RolloutDataset
+        Chỉnh sửa một số lỗi khả thi tring quá trình thực hiện code 
+    HƯỚNG ĐI:
+        BUG TO 😭😭 
+        TUẦN SAU VIẾT LẠI MODEL_M
