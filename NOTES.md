@@ -128,5 +128,5 @@ Ngày 14:
         Viết lại RolloutDataset
         Chỉnh sửa một số lỗi khả thi tring quá trình thực hiện code 
     HƯỚNG ĐI:
-        BUG TO 😭😭 
+        BUG TO 😭😭 🥀
         TUẦN SAU VIẾT LẠI MODEL_M

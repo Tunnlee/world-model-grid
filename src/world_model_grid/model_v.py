@@ -190,7 +190,7 @@ def weight_distribution(targets: torch.Tensor) -> torch.Tensor:
 
 def count_metrics(
     preds: torch.Tensor, targs: torch.Tensor
-    ) -> tuple[int, int, int, int, int]:
+) -> tuple[int, int, int, int, int]:
     agent_accuracy = ((preds == 2) == (targs == 2)).all(dim=(1, 2)).sum().item()
     exact_map = (preds == targs).all(dim=(1, 2)).sum().item()
 
@@ -209,7 +209,7 @@ def train(
     device: torch.device,
     num_channels: int = config.NUM_CHANNELS,
     grid_size: int = config.GRID_SIZE,
-    ) -> float:
+) -> float:
     """Train the model for one epoch.
 
     Parameters
@@ -253,7 +253,7 @@ def val(
     device: torch.device,
     num_channels: int = config.NUM_CHANNELS,
     grid_size: int = config.GRID_SIZE,
-    ) -> tuple[float, dict[str, float]]:
+) -> tuple[float, dict[str, float]]:
     """Evaluate the model without updating weights.
 
     Parameters
