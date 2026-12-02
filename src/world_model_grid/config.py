@@ -70,6 +70,7 @@ M_LEARNING_RATE = 0.003
 M_BATCH_SIZE = 1024
 
 
-# 8 Global model Parameters
+# 8 model Parameters
 
 LEARNING_RATE = 0.0015
+
