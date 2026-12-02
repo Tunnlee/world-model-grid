@@ -95,7 +95,7 @@ class BaseDataset(Dataset):
         safe_counts = (self.terminations == 0).sum()
         pos_weight = safe_counts / (termination_counts + 1e-8)
         return pos_weight
-        
+
     def __len__(self):
         return self.rewards.shape[0]
 
@@ -130,14 +130,13 @@ class DataManager:
         self.rollout = rollout
         self.horizon = horizon if rollout else None
 
-
     def reset(self, mode: str, rollout: bool = False, horizon: int | None = None):
         self.rollout = rollout
         if rollout:
             self.horizon = horizon if horizon is not None else config.M_ROLLOUT_LENGTH
         else:
             self.horizon = None
-            
+
         if mode == "train":
             dataset_path = config.ENCODED_TRAIN_DATASET_PATH
             self.allow_shuffle = True
@@ -202,6 +201,10 @@ class MetricTracker:
 
     def reset(self):
         self._has_updated = False
+        self._include_term = True
+
+        self.prefix = str()
+
         self._weighted_keys = set()
         self._sums = defaultdict(
             lambda: torch.zeros((), device=self.device, dtype=torch.float32)
@@ -222,13 +225,21 @@ class MetricTracker:
         if count is not None:
             self._counts[key] += count.detach()
 
+    def metric_key(self, name: str):
+        if not self.prefix:
+            return name
+        return f"{self.prefix}/{name}"
+
     @torch.no_grad()
     def update(
         self,
         current_z: torch.Tensor,
         preds: tuple[torch.Tensor, torch.Tensor, torch.Tensor],
         targs: dict[str, torch.Tensor],
+        include_term: bool = True,
     ):
+
+        self._include_term = include_term
         self._has_updated = True
 
         pred_next_z, pred_reward, pred_term = preds
@@ -258,22 +269,25 @@ class MetricTracker:
             self.add_raw("state/cos_sim", state_cos_sim, safe_count)
             self.add_raw("reward/safe_mae", safe_step_mae, safe_count)
 
-        if term_mask.any():
-            term_mae = torch.abs(pred_reward[term_mask] - targ_reward[term_mask]).sum()
-            self.add_raw("reward/term_mae", term_mae, term_count)
+        if self._include_term:
+            if term_mask.any():
+                term_mae = torch.abs(
+                    pred_reward[term_mask] - targ_reward[term_mask]
+                ).sum()
+                self.add_raw("reward/term_mae", term_mae, term_count)
 
-        pred_term_mask = (pred_term >= 0.0).squeeze(-1)
+            pred_term_mask = (pred_term >= 0.0).squeeze(-1)
 
-        pred_term_count = pred_term_mask.sum()
-        correct_pred_count = (term_mask & pred_term_mask).sum()
+            pred_term_count = pred_term_mask.sum()
+            correct_pred_count = (term_mask & pred_term_mask).sum()
 
-        self.add_raw("termination/true_term_count", term_count)
-        self.add_raw("termination/pred_term_count", pred_term_count)
-        self.add_raw("termination/correct_pred_count", correct_pred_count)
+            self.add_raw("termination/true_term_count", term_count)
+            self.add_raw("termination/pred_term_count", pred_term_count)
+            self.add_raw("termination/correct_pred_count", correct_pred_count)
 
     def compute(self):
         metrics = {
-            key: (self._sums[key] / (self._counts[key] + 1e-8)).item()
+            self.metric_key(key): (self._sums[key] / (self._counts[key] + 1e-8)).item()
             for key in self._weighted_keys
         }
 
@@ -281,8 +295,7 @@ class MetricTracker:
             return metrics
 
         safe_count = self._counts["reward/safe_mae"]
-        term_count = self._counts["reward/term_mae"]
-        
+
         step_copy_ratio = self._sums["state/pred_mse"] / (
             self._sums["state/copy_mse"] + 1e-8
         )
@@ -292,38 +305,56 @@ class MetricTracker:
         avg_safe_mae = self._sums["reward/safe_mae"] / (
             self._counts["reward/safe_mae"] + 1e-8
         )
-        avg_term_mae = self._sums["reward/term_mae"] / (
-            self._counts["reward/term_mae"] + 1e-8
-        )
-        term_precision = self._sums["termination/correct_pred_count"] / (
-            self._sums["termination/pred_term_count"] + 1e-8
-        )
-        term_recall = self._sums["termination/correct_pred_count"] / (
-            self._sums["termination/true_term_count"] + 1e-8
-        )
-        term_f1 = (
-            2 * (term_precision * term_recall) / (term_precision + term_recall + 1e-8)
-        )
 
         metrics.update(
             {
-                "count/safe": safe_count.item(),
-                "count/term": term_count.item(),
-                "state/step_copy_ratio": step_copy_ratio.item(),
-                "state/avg_cos_sim": avg_cos_sim.item(),
-                "reward/avg_safe_mae": avg_safe_mae.item(),
-                "reward/avg_term_mae": avg_term_mae.item(),
-                "termination/precision": term_precision.item(),
-                "termination/recall": term_recall.item(),
-                "termination/f1": term_f1.item(),
+                self.metric_key("count/safe"): safe_count.item(),
+                self.metric_key("state/step_copy_ratio"): step_copy_ratio.item(),
+                self.metric_key("state/avg_cos_sim"): avg_cos_sim.item(),
+                self.metric_key("reward/avg_safe_mae"): avg_safe_mae.item(),
             }
         )
+
+        if self._include_term:
+            term_count = self._counts["reward/term_mae"]
+            avg_term_mae = self._sums["reward/term_mae"] / (
+                self._counts["reward/term_mae"] + 1e-8
+            )
+            term_precision = self._sums["termination/correct_pred_count"] / (
+                self._sums["termination/pred_term_count"] + 1e-8
+            )
+            term_recall = self._sums["termination/correct_pred_count"] / (
+                self._sums["termination/true_term_count"] + 1e-8
+            )
+            term_f1 = (
+                2
+                * (term_precision * term_recall)
+                / (term_precision + term_recall + 1e-8)
+            )
+
+            metrics.update(
+                {
+                    self.metric_key("count/term"): term_count.item(),
+                    self.metric_ket("reward/avg_term_mae"): avg_term_mae.item(),
+                    self.metric_key("termination/precision"): term_precision.item(),
+                    self.metric_key("termination/recall"): term_recall.item(),
+                    self.metric_key("termination/f1"): term_f1.item(),
+                }
+            )
 
         return metrics
 
 
 class Trainer:
-    def __init__(self, model: ModelM, optimizer: optim.Optimizer, scheduler: optim.lr_scheduler, run: wandb.run, device: torch.device, pos_weight: torch.Tensor):
+    def __init__(
+        self,
+        model: ModelM,
+        optimizer: optim.Optimizer,
+        scheduler: optim.lr_scheduler,
+        run: wandb.run,
+        device: torch.device,
+        pos_weight: torch.Tensor,
+    ):
         self.model = model.to(device)
         self.optimizer = optimizer
         self.scheduler = scheduler
@@ -331,6 +362,11 @@ class Trainer:
         self.device = device
         self.pos_weight = pos_weight.to(device)
         ...
+
+    def reset(self, **kwargs):
+        for key, value in kwargs.items():
+            if key in vars(self).keys():
+                setattr(self, key, value)
 
     def compute_loss(self, preds, targs):
         pred_next_z, pred_reward, pred_term = preds
@@ -347,9 +383,10 @@ class Trainer:
         total_loss = state_loss + reward_loss + term_loss
         return total_loss, state_loss, reward_loss, term_loss
 
-    def linear_train_epoch(self, loader):
+    def single_train_epoch(self, loader):
         self.model.train()
         tracker = MetricTracker(device=self.device)
+        tracker.prefix = "single/train"
         for inputs, targets in loader:
             inputs, targets = (
                 {k: v.to(self.device) for k, v in inputs.items()},
@@ -364,10 +401,10 @@ class Trainer:
                 preds, targets
             )
 
-            tracker.add_weighted("train/total_loss", total_loss, batch_size)
-            tracker.add_weighted("train/state_loss", state_loss, batch_size)
-            tracker.add_weighted("train/reward_loss", reward_loss, batch_size)
-            tracker.add_weighted("train/term_loss", term_loss, batch_size)
+            tracker.add_weighted("total_loss", total_loss, batch_size)
+            tracker.add_weighted("state_loss", state_loss, batch_size)
+            tracker.add_weighted("reward_loss", reward_loss, batch_size)
+            tracker.add_weighted("term_loss", term_loss, batch_size)
 
             self.optimizer.zero_grad()
             total_loss.backward()
@@ -375,10 +412,10 @@ class Trainer:
 
         return tracker.compute()
 
-    def linear_val_epoch(self, loader):
+    def single_val_epoch(self, loader):
         self.model.eval()
         tracker = MetricTracker(device=self.device)
-        best_val_loss = float("inf")
+        tracker.prefix = "single/val"
         with torch.no_grad():
             for inputs, targets in loader:
                 inputs, targets = (
@@ -395,24 +432,18 @@ class Trainer:
                     preds, targets
                 )
 
-                if total_loss < best_val_loss:
-                    best_val_loss = total_loss
-                    torch.save(
-                        self.model.state_dict(), config.MODEL_M_PARAMETERS_PATH
-                    )
-
-                tracker.add_weighted("val/total_loss", total_loss, batch_size)
-                tracker.add_weighted("val/state_loss", state_loss, batch_size)
-                tracker.add_weighted("val/reward_loss", reward_loss, batch_size)
-                tracker.add_weighted("val/term_loss", term_loss, batch_size)
+                tracker.add_weighted("total_loss", total_loss, batch_size)
+                tracker.add_weighted("state_loss", state_loss, batch_size)
+                tracker.add_weighted("reward_loss", reward_loss, batch_size)
+                tracker.add_weighted("term_loss", term_loss, batch_size)
 
         return tracker.compute()
 
-    def train_rollout_epoch(self, loader: DataLoader, horizon: int):
-        self.model.load_state_dict(torch.load(config.MODEL_M_PARAMETERS_PATH, map_location=self.device))
+    def rollout_train_epoch(self, loader: DataLoader, horizon: int):
         self.model.train()
         tracker = MetricTracker(device=self.device)
-        
+        tracker.prefix = "rollout/train"
+
         for inputs, targets in loader:
             inputs, targets = (
                 {k: v.to(self.device) for k, v in inputs.items()},
@@ -430,16 +461,18 @@ class Trainer:
                 horizon_target = {
                     "next_states": targets["next_states"][:, h, :],
                     "rewards": targets["rewards"][:, h, :],
-                    "terminations": targets["terminations"][:, h,:]
+                    "terminations": targets["terminations"][:, h, :],
                 }
 
                 preds = self.model(current_z, action)
-                loss, state_loss, reward_loss, term_loss = self.compute_loss(preds, horizon_target)
+                loss, state_loss, reward_loss, term_loss = self.compute_loss(
+                    preds, horizon_target
+                )
 
-                tracker.add_weighted(f"rollout/total_loss", loss, batch_size)
-                tracker.add_weighted(f"rollout/state_loss", state_loss, batch_size)
-                tracker.add_weighted(f"rollout/reward_loss", reward_loss, batch_size)
-                tracker.add_weighted(f"rollout/term_loss", term_loss, batch_size)
+                tracker.add_weighted(f"total_loss", loss, batch_size)
+                tracker.add_weighted(f"state_loss", state_loss, batch_size)
+                tracker.add_weighted(f"reward_loss", reward_loss, batch_size)
+                tracker.add_weighted(f"term_loss", term_loss, batch_size)
 
                 total_loss += loss
                 current_z = preds[0]
@@ -448,20 +481,70 @@ class Trainer:
             total_loss.backward()
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=1.0)
             self.optimizer.step()
-            
+
         return tracker.compute()
 
+    def rollout_val_epoch(self, loader: DataLoader, horizon: int):
+        self.model.eval()
+        tracker = MetricTracker(device=self.device)
+        tracker.prefix = "rollout/val"
+
+        with torch.no_grad():
+            for inputs, targets in loader:
+                inputs, targets = (
+                    {k: v.to(self.device) for k, v in inputs.items()},
+                    {k: v.to(self.device) for k, v in targets.items()},
+                )
+
+                batch_size = torch.tensor(
+                    inputs["initial_state"].shape[0],
+                    device=self.device,
+                    dtype=torch.int64,
+                )
+                current_z = inputs["initial_state"]
+                for h in range(horizon):
+                    action = inputs["actions"][:, h, :]
+                    horizon_target = {
+                        "next_states": targets["next_states"][:, h, :],
+                        "rewards": targets["rewards"][:, h, :],
+                        "terminations": targets["terminations"][:, h, :],
+                    }
+
+                    preds = self.model(current_z, action)
+                    loss, state_loss, reward_loss, term_loss = self.compute_loss(
+                        preds, horizon_target
+                    )
+                    tracker.update(current_z, preds, horizon_target, include_term=False)
+
+                    tracker.add_weighted(f"total_loss", loss, batch_size)
+                    tracker.add_weighted(f"state_loss", state_loss, batch_size)
+                    tracker.add_weighted(f"reward_loss", reward_loss, batch_size)
+                    tracker.add_weighted(f"term_loss", term_loss, batch_size)
+
+                    current_z = preds[0]
+
+            return tracker.compute()
 
     def fit(self, train_loader, val_loader, epochs):
+        best_val_loss = float("inf")
         for epoch in range(epochs):
-            train_metrics = self.linear_train_epoch(train_loader)
-            val_metrics = self.linear_val_epoch(val_loader)
+            train_metrics = self.ingle_train_epoch(train_loader)
+            val_metrics = self.single_val_epoch(val_loader)
             self.scheduler.step(val_metrics["val/total_loss"])
-            self.run.log({
-                **train_metrics, **val_metrics, 
-                "epoch": epoch, 
-                learning_rate: self.optimizer.param_groups[0]["lr"])
+
+            self.run.log(
+                {
+                    **train_metrics,
+                    **val_metrics,
+                    "epoch": epoch,
+                    "learning_rate": self.optimizer.param_groups[0]["lr"],
                 }
+            )
+
+            if val_metrics["val/total_loss"] < best_val_loss:
+                best_val_loss = val_metrics["val/total_loss"]
+                torch.save(self.model.state_dict(), config.MODEL_M_PARAMETERS_PATH)
+
 
 def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -469,27 +552,42 @@ def main():
     optimizer = optim.Adam(dynamic_model.parameters(), lr=config.M_LEARNING_RATE)
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(
         optimizer,
-        mode = "min",
-        factor = 0.5,
-        patience = 3,
-        min_lr = 1e-6,
+        mode="min",
+        factor=0.5,
+        patience=3,
+        min_lr=1e-6,
     )
 
-    data_manager = DataManager(device = device, rollout = False)
+    # Single-step
+    data_manager = DataManager(device=device, rollout=False)
     data_manager.reset("train")
     train_loader = data_manager.get_dataloader()
-    pos_weight = data_manager.get_pos_weight()
+    pos_weight_single = data_manager.get_pos_weight()
     data_manager.reset("val")
     val_loader = data_manager.get_dataloader()
+    # Rollout
+    data_manager.reset("train", rollout=True)
+    rollout_train_loader = data_manager.get_dataloader()
+    pos_weight_rollout = data_manager.get_pos_weight()
+    data_manager.reset("val", rollout=True)
+    rollout_val_loader = data_manager.get_dataloader()
 
     with wandb.init(
         project="World-model-grid-model-m",
-        name ="test-run-01",
-        config = {
+        name="test-run-01",
+        config={
             "initial_learning_rate": config.M_LEARNING_RATE,
             "batch_size": config.M_BATCH_SIZE,
             "total_epochs": config.M_TOTAL_EPOCHS,
-        }
+        },
     ) as run:
-        trainer = Trainer(model = dynamic_model, optimizer = optimizer, scheduler = scheduler, run = run, device = device, pos_weight = pos_weight)
-        trainer.fit(train_loader, val_loader, epochs = config.M_TOTAL_EPOCHS)
+        trainer = Trainer(
+            model=dynamic_model,
+            optimizer=optimizer,
+            scheduler=scheduler,
+            run=run,
+            device=device,
+            pos_weight=pos_weight,
+        )
+        trainer.fit(train_loader, val_loader, epochs=config.M_TOTAL_EPOCHS)
+        dynamic_model.load_state_dict(torch.load(config.MODEL_M_PARAMETERS_PATH))
