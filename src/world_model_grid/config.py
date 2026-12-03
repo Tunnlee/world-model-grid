@@ -76,4 +76,4 @@ M_BATCH_SIZE = 1024
 
 # 8 model Parameters
 
-LEARNING_RATE = 0.0015
+V_LEARNING_RATE = 0.0015

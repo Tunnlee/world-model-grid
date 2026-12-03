@@ -84,12 +84,12 @@ class BaseDataset(Dataset):
             if total_bytes < free_bytes * 0.5:
                 target = device
 
-        self.target = target
+        self.device_target = target
         for name, array in processed.items():
             setattr(self, name, torch.from_numpy(array).to(target))
 
     def target_device(self):
-        return self.target
+        return self.device_target
 
     def compute_pos_weight(self):
         termination_counts = (self.terminations == 1).sum()
@@ -158,7 +158,10 @@ class DataManager:
                 dtype=object,
             )  # (B,1)
             terminations = np.array(
-                [termination.astype(np.float32, copy=False).reshape(-1, 1) for termination in dataset["terminated"]],
+                [
+                    termination.astype(np.float32, copy=False).reshape(-1, 1)
+                    for termination in dataset["terminated"]
+                ],
                 dtype=object,
             )  # (B,1)
 
@@ -207,7 +210,7 @@ class MetricTracker:
 
         self._weighted_keys = set()
         self._sums = defaultdict(
-            lambda: torch.zeros((), device=self.device, dtype=torch.float32)
+            lambda: torch.zeros((), device=self.device, dtype=torch.float64)
         )
         self._counts = defaultdict(
             lambda: torch.zeros((), device=self.device, dtype=torch.int64)
@@ -559,7 +562,7 @@ class Trainer:
                 )
 
     def rollout_fit(self, train_loader, val_loader, epochs, horizon):
-        
+
         best_val_loss = float("inf")
         for epoch in range(epochs):
             train_metrics = self.rollout_train_epoch(train_loader, horizon)
@@ -584,7 +587,7 @@ class Trainer:
                 best_val_loss = val_loss
                 torch.save(
                     {
-                        "model": self.model.state_dict(), 
+                        "model": self.model.state_dict(),
                         "optimizer": self.optimizer.state_dict(),
                     },
                     config.MODEL_M_ROLLOUT_PARAMETERS_PATH,
@@ -636,7 +639,12 @@ def rollout_pipeline(model, optimizer, scheduler, device):
         },
     ) as run:
         trainer = Trainer(model, optimizer, scheduler, run, device, pos_weight)
-        trainer.rollout_fit(train_loader, val_loader, epochs=config.M_TOTAL_EPOCHS, horizon = config.M_ROLLOUT_LENGTH)
+        trainer.rollout_fit(
+            train_loader,
+            val_loader,
+            epochs=config.M_TOTAL_EPOCHS,
+            horizon=config.M_ROLLOUT_LENGTH,
+        )
 
 
 def main():
@@ -652,6 +660,6 @@ def main():
     elif sys.argv[1] == "rollout":
         rollout_pipeline(dynamic_model, optimizer, scheduler, device)
 
+
 if __name__ == "__main__":
     main()
-

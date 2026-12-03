@@ -14,6 +14,7 @@ import torch.optim as optim
 from torch.utils.data import DataLoader, Dataset
 
 import wandb
+from collections import defaultdict
 
 from pathlib import Path
 import matplotlib.pyplot as plt
@@ -21,372 +22,289 @@ from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 
 
-class GridDataset(Dataset):
-    """Flatten observations and create per-cell class labels."""
-
-    def __init__(
-        self,
-        states: torch.Tensor,
-        flatten_dim: int = config.FLATTEN_DIM,
-    ):
-        """Create flattened inputs and class-index targets.
-
-        Parameters
-        ----------
-        states : torch.Tensor
-            State tensor shaped (n_states, channels, height, width).
-        flatten_dim : int, optional
-            Flattened input size. Defaults to the configured grid size.
-
-        Raises
-        ------
-        ValueError
-            If states is not four-dimensional.
-        """
-        super().__init__()
-
-        if states.ndim != 4:
-            raise ValueError("States must be a 4D Tensor")
-
-        self.inputs = states.reshape(-1, flatten_dim)  # Shape (N, 192)
-        self.targets = states.argmax(axis=1)  # Shape (N, 8, 8)
-
-    def __len__(self) -> int:
-        """Return the number of observations.
-
-        Returns
-        -------
-        int
-            Dataset size.
-        """
-        return self.inputs.shape[0]
-
-    def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor]:
-        """Return one input vector and its cell labels.
-
-        Parameters
-        ----------
-        idx : int
-            Observation index.
-
-        Returns
-        -------
-        tuple of torch.Tensor
-            Flattened input and (height, width) target.
-        """
-        return (
-            self.inputs[idx],  # (B, 192)
-            self.targets[idx],
-        )  # (B, 8, 8)
-
-
 class ModelV(nn.Module):
-    """MLP autoencoder that reconstructs flattened grid states."""
-
     def __init__(
         self,
-        flatten_dim=config.FLATTEN_DIM,
-        hidden_dim=config.V_HIDDEN_DIM,
-        latent_dim=config.LATENT_DIM,
+        flatten=config.FLATTEN_DIM,
+        hidden=config.V_HIDDEN_DIM,
+        latent=config.LATENT_DIM,
     ):
-        """Initialize the encoder and decoder.
-
-        Parameters
-        ----------
-        flatten_dim : int
-            Flattened state size.
-        hidden_dim : int
-            Hidden layer width.
-        latent_dim : int
-            Latent vector size.
-        """
         super().__init__()
         self.encoder = nn.Sequential(
-            nn.Linear(flatten_dim, hidden_dim),
-            nn.ReLU(),
-            nn.Linear(hidden_dim, latent_dim),
+            nn.Linear(flatten, hidden),
+            nn.SiLU(),
+            nn.Linear(hidden, hidden),
+            nn.SiLU(),
+            nn.Linear(hidden, latent),
         )
         self.decoder = nn.Sequential(
-            nn.Linear(latent_dim, hidden_dim),
-            nn.ReLU(),
-            nn.Linear(hidden_dim, flatten_dim),
+            nn.Linear(latent, hidden),
+            nn.SiLU(),
+            nn.Linear(hidden, hidden),
+            nn.SiLU(),
+            nn.Linear(hidden, flatten),
         )
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Encode and reconstruct a batch of states.
-
-        Parameters
-        ----------
-        x : torch.Tensor
-            Input shaped (batch_size, flatten_dim).
-
-        Returns
-        -------
-        torch.Tensor
-            Reconstruction logits with the input shape.
-        """
+    def forward(self, x: torch.Tensor):
         latent = self.encoder(x)
-        x_recon = self.decoder(latent)
-        return x_recon
+        recon = self.decoder(latent)
+        return recon
 
 
-def get_data_loader(mode: str, destination: str = "states") -> DataLoader:
-    """Load a train or validation Dataloader split.
-
-    Parameters
-    ----------
-    mode : {"train", "val"}
-        Dataset split to load.
-
-    Returns
-    -------
-    DataLoader
-        Callable data object for the specified datase.
-
-    Raises
-    ------
-    ValueError
-        If mode is unsupported.
-    """
-    if mode == "train":
-        file_path = config.TRAIN_DATASET_PATH
-        allow_shuffle = True
-    elif mode == "val":
-        file_path = config.VAL_DATASET_PATH
-        allow_shuffle = False
-    else:
-        raise ValueError("mode must be either 'train' or 'val'")
-
-    with np.load(file_path, allow_pickle=True) as dataset:
-        states = torch.from_numpy(
-            np.concatenate(dataset[destination], axis=0)
-        )  # (Steps,3,8,8)
-    return DataLoader(
-        GridDataset(states),
-        batch_size=config.V_BATCH_SIZE,
-        shuffle=allow_shuffle,
-    )
-
-
-def weight_distribution(targets: torch.Tensor) -> torch.Tensor:
-    """Compute inverse-frequency class weights.
-
-    Parameters
-    ----------
-    targets : torch.Tensor
-        Integer class labels.
-
-    Returns
-    -------
-    torch.Tensor
-        One weight per configured class.
-    """
-    counts = torch.bincount(targets.flatten(), minlength=config.NUM_CHANNELS).clamp(
-        min=1
-    )
-    class_weights = (counts.sum() / (config.NUM_CHANNELS * counts)).float()
-    return class_weights
-
-
-def count_metrics(
-    preds: torch.Tensor, targs: torch.Tensor
-) -> tuple[int, int, int, int, int]:
-    agent_accuracy = ((preds == 2) == (targs == 2)).all(dim=(1, 2)).sum().item()
-    exact_map = (preds == targs).all(dim=(1, 2)).sum().item()
-
-    pred_obs = (preds == 1).sum().item()
-    true_obs = (targs == 1).sum().item()
-
-    correct_pred = ((preds == 1) & (targs == 1)).sum().item()
-
-    return agent_accuracy, exact_map, pred_obs, true_obs, correct_pred
-
-
-def train(
-    vision_model: ModelV,
-    train_loader: DataLoader,
-    optimizer: optim.Optimizer,
-    device: torch.device,
-    num_channels: int = config.NUM_CHANNELS,
-    grid_size: int = config.GRID_SIZE,
-) -> float:
-    """Train the model for one epoch.
-
-    Parameters
-    ----------
-    vision_model : ModelV
-        Model to update.
-    train_loader : DataLoader
-        Training batches.
-    optimizer : torch.optim.Optimizer
-        Parameter optimizer.
-    device : torch.device
-        Device for computation.
-
-    Returns
-    -------
-    float
-        Mean batch loss.
-    """
-    vision_model.train()
-    total_loss = 0
-
-    for inputs, targets in train_loader:
-        criterion = nn.CrossEntropyLoss(weight=weight_distribution(targets)).to(device)
-        inputs, targets = inputs.to(device), targets.to(device)
-        optimizer.zero_grad()
-
-        logits = vision_model(inputs).view(-1, num_channels, grid_size, grid_size)
-
-        loss = criterion(logits, targets)
-        loss.backward()
-        optimizer.step()
-
-        total_loss += loss.item()
-
-    return total_loss / len(train_loader)
-
-
-def val(
-    vision_model: ModelV,
-    val_loader: DataLoader,
-    device: torch.device,
-    num_channels: int = config.NUM_CHANNELS,
-    grid_size: int = config.GRID_SIZE,
-) -> tuple[float, dict[str, float]]:
-    """Evaluate the model without updating weights.
-
-    Parameters
-    ----------
-    vision_model : ModelV
-        Model to evaluate.
-    val_loader : DataLoader
-        Validation batches.
-    device : torch.device
-        Device for computation.
-
-    Returns
-    -------
-    float
-        Mean validation batch loss.
-    """
-    vision_model.eval()
-
-    total_agent_accuracy = 0
-    total_exact_map = 0
-    total_pred_obs = 0
-    total_true_obs = 0
-    total_correct_pred = 0
-    total_map = 0
-
-    with torch.no_grad():
-        total_loss = 0
-        for inputs, targets in val_loader:
-            inputs, targets = inputs.to(device), targets.to(device)
-            criterion = nn.CrossEntropyLoss(weight=weight_distribution(targets)).to(
-                device
-            )
-
-            logits = vision_model(inputs).view(-1, num_channels, grid_size, grid_size)
-
-            loss = criterion(logits, targets)
-            total_loss += loss.item()
-
-            agent_accuracy, exact_map, pred_obs, true_obs, correct_pred = count_metrics(
-                logits.argmax(dim=1), targets
-            )
-
-            total_agent_accuracy += agent_accuracy
-            total_exact_map += exact_map
-            total_pred_obs += pred_obs
-            total_true_obs += true_obs
-            total_correct_pred += correct_pred
-            total_map += inputs.shape[0]
-
-        agent_accuracy_rate = total_agent_accuracy / total_map
-        exact_map_rate = total_exact_map / total_map
-        obstacle_precision = total_correct_pred / (total_pred_obs + 1e-8)
-        obstacle_recall = total_correct_pred / (total_true_obs + 1e-8)
-        obstacles_f1 = (
-            2
-            * (obstacle_precision * obstacle_recall)
-            / (obstacle_precision + obstacle_recall + 1e-8)
-        )
-
-        metrics = {
-            "agent_accuracy": agent_accuracy_rate,
-            "exact_map": exact_map_rate,
-            "obstacle_precision": obstacle_precision,
-            "obstacle_recall": obstacle_recall,
-            "obstacle_f1": obstacles_f1,
+class BaseDataset(Dataset):
+    def __init__(self, data: dict, device: torch.device | None = None):
+        transformed_data = {
+            key: np.concatenate(array, axis=0) for key, array in data.items()
         }
 
-        return total_loss / len(val_loader), metrics
+        target = torch.device("cpu")
+        if device is not None and device.type == "cuda":
+            total_bytes = sum(array.nbytes for array in transformed_data.values())
+            free_bytes, _ = torch.cuda.mem_get_info(device)
+            if total_bytes < free_bytes * 0.5:
+                target = device
+
+        self.device_target = target
+        for key, array in transformed_data.items():
+            setattr(self, key, torch.from_numpy(array).to(target))
+
+    def compute_weight_distribution(self):
+        counts = bincount(
+            self.next_states.flatten(), min_length=config.NUM_CHANNELS
+        ).clamp(min=1)
+        return counts.sum() / config.NUM_CHANNELS * counts
+
+    def target_device(self):
+        return self.device_target
+
+    def __len__(self):
+        return self.states.shape[0]
+
+    def __getitem__(self, idx):
+        return self.states[idx], self.next_states[idx]
 
 
-def main() -> None:
-    """Train Model V, log losses, and save the best checkpoint."""
-    wandb.init(
-        project="World-model-grid",
-        name="run-03",
+class DataManager:
+    def __init__(device: torch.device):
+        self.device = device
+        self.reset()
+
+    def reset(mode):
+        if mode == "train":
+            dataset_path = config.TRAIN_DATASET_PATH
+            self.allow_shuffle = True
+        elif mode == "val":
+            dataset_path = config.VAL_DATASET_PATH
+            self.allow_shuffle = False
+        else:
+            raise ValueError
+
+        with np.load(dataset_path, allow_pickle=True) as dataset:
+            states = dataset["states"]
+            next_states = np.array(
+                [array.argmax(axis=0) for array in dataset["next_states"]], dtype=object
+            )
+
+        processed_data = {"states": states, "next_states": next_states}
+        self.dataset = BaseDataset(processed_data, device=self.device)
+
+    def get_class_weight(self):
+        return self.dataset.compute_weight_distribution()
+
+    def get_dataloader(self, batch_size: int = config.V_BATCH_SIZE):
+        pin_memory = (
+            self.device is not None
+            and self.device.type == "cuda"
+            and self.dataset.target_device().type == "cpu"
+        )
+
+        return DataLoader(
+            self.dataset,
+            batch_size=batch_size,
+            allo_shuffle=self.allow_shuffle,
+            pin_memory=pin_memory,
+        )
+
+
+class MetricTracker:
+    def __init__(self, device):
+        device = self.device
+        self.reset()
+
+    def reset():
+        self._sums = defaultdict(
+            lambda: torch.zeros((), device=self.device, dtype=torch.float64)
+        )
+        self._counts = defaultdict(
+            lambda: torch.zeros((), device=self.device, dtype=torch.int64)
+        )
+
+    def add_weighted(
+        self, key: str, batch_mean: torch.Tensor, counts: torch.Tensor | None = None
+    ):
+        self._sums[key] += batch_mean.detach() * counts
+        self._counts[key] += counts
+
+    def add_raw(
+        self, key: str, batch_sum: torch.Tensor, counts: torch.Tensor | None = None
+    ):
+        self._sums[key] += batch_mean.detach()
+        if count is not None:
+            self._counts[key] += counts
+
+    def update(self, logits, targs):
+        batch_size = torch.tensor(
+            logits.shape[0], device=self.device, dtype=torch.int64
+        )
+        preds = logits.argmax(dim=1)
+
+        corrent_agent_pos_count = ((preds == 2) == (targs == 2)).all(dim=(1, 2)).sum()
+        exact_map_count = ((preds == targs).all(dim=(1, 2))).sum()
+
+        pred_obs_mask = preds == 1
+        targ_obs_mask = targs == 1
+        correct_pred_obs = (pred_obs_mask & targ_obs_mask).sum()
+
+        self.add_raw("corrent_agent_pos_count", corrent_agent_pos_count, batch_size)
+        self.add_raw("exact_map_count", exact_map_count, batch_size)
+        self.add_raw("pred_obs_count", pred_obs_mask.sum())
+        self.add_raw("targ_obs_count", targ_obs_mask.sum())
+        self.add_raw("correct_pred_obs", correct_pred_obs)
+
+    def compute(self):
+        agent_accuracy = (
+            self._sums["corrent_agent_pos_count"]
+            / self._counts["corrent_agent_pos_count"]
+        )
+        exact_map = self._sums["exact_map_count"] / self._counts["exact_map_count"]
+        obs_recall = self._sums["correct_pred_obs"] / self._sums["targ_obs_count"]
+        obs_precision = self._sums["correct_pred_obs"] / self._sums["pred_obs_count"]
+        obstacle_f1 = 2 * obs_recall * obs_precision / (obs_recall + obs_precision)
+
+        metrics = {
+            "agent_accuracy": agent_accuracy.item(),
+            "exact_map": exact_map.item(),
+            "obs_recall": obs_recall.item(),
+            "obs_precision": obs_precision.item(),
+            "obstacle_f1": obstacle_f1.item(),
+        }
+
+        return metrics
+
+
+class Trainer:
+    def __init__(self, model, optimizer, scheduler, run, class_weight, device):
+        self.model = model.to(device)
+        self.optimizer = optimizer
+        self.scheduler = scheduler
+        self.run = run
+        self.class_weight = class_weight.to(device)
+        self.device = device
+
+    def train_epoch(self, train_loader):
+        self.model.train()
+        tracker = Metrictracker()
+        tracker.prefex = "train"
+        criterion = nn.CrossEntropyLoss(weight=self.class_weight)
+
+        for inputs, targets in train_loader:
+            inputs, targets = inputs.to(self.device), targets.to(self.device)
+            batch_size = torch.tensor(
+                inputs.shape[0], dtype=torch.int64, device=self.device
+            )
+
+            logits = self.model(inputs).reshape(
+                -1, config.NUM_CHANNELS, config.GRID_SIZE, config.GRID_SIZE
+            )
+            loss = criterion(logits, targets)
+            tracker.add_weighted("avg_loss", loss, batch_size)
+
+            self.optimizer.zero_grad()
+            loss.backward()
+            self.optimizer.step()
+
+        return tracker.compute()
+
+    def val_epoch(self, val_loader):
+        self.model.eval()
+        tracker = Metrictracker()
+        tracker.prefix = "val"
+
+        with torch.no_grad():
+            for inputs, targets in val_loader:
+                inputs, targets = inputs.to(self.device), targets.to(self.device)
+                batch_size = torch.tensor(
+                    inputs.shape[0], dtype=torch.int64, device=self.device
+                )
+
+                logits = self.model(inputs).reshape(
+                    -1, config.NUM_CHANNELS, config.GRID_SIZE, config.GRID_SIZE
+                )
+                loss = criterion(logits, targets)
+                tracker.add_weighted("avg_loss", loss, batch_size)
+                tracker.update(logits, targets)
+
+            return tracker.compute()
+
+    def fit(train_loader, val_loader, epochs: int = config.V_TOTAL_EPOCHS):
+        best_val_loss = float("inf")
+        for epoch in range(epochs):
+            train_metrics = train_epoch(train_loader)
+            val_metrics = val_epoch(train_loader)
+            val_loss = next(
+                value for key, value in val_metric.items() if key.endswith("avg/loss")
+            )
+
+            self.run.log(
+                {
+                    **train_metrics,
+                    **val_metrics,
+                    "epoch": epoch,
+                    "learning_rate": self.optimizer.param_groups[0]["lr"],
+                }
+            )
+
+            if val_loss < best_val_loss:
+                best_val_loss = val_loss
+                torch.save(
+                    {
+                        "model": self.model.state_dict(),
+                        "optimizer": self.optimizer.state_dict(),
+                        "epoch": epoch + 1,
+                    },
+                    config.MODEL_V_PARAMETERS_PATH,
+                )
+
+
+def pipeline(model, optimizer, scheduler, device):
+    manager = DataManager(device=device)
+    manager.reset("train")
+    train_loader = manager.get_dataloader()
+    class_weight = managerr.get_class_weight()
+    manager.reset("val")
+    val_loader = manager.get_dataloader()
+
+    with wandb.init(
+        project="World-model-grid-model-m",
+        name="test-run-01",
         config={
-            "learning_rate": config.V_LEARNING_RATE,
+            "initial_learning_rate": config.V_LEARNING_RATE,
             "batch_size": config.V_BATCH_SIZE,
             "total_epochs": config.V_TOTAL_EPOCHS,
         },
-    )
-
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    vision_model = ModelV().to(device)
-    optimizer = torch.optim.Adam(vision_model.parameters(), lr=config.V_LEARNING_RATE)
-
-    train_loader = get_data_loader("train")
-    val_loader = get_data_loader("val")
-
-    best_val_loss = float("inf")
-    for epoch in range(config.V_TOTAL_EPOCHS):
-        avg_train_loss = train(vision_model, train_loader, optimizer, device)
-        avg_val_loss, val_metrics = val(vision_model, val_loader, device)
-
-        print(
-            f"Epoch {epoch + 1}/{config.V_TOTAL_EPOCHS} | "
-            f"Train Loss: {avg_train_loss:.6f} | Val Loss: {avg_val_loss:.6f} | "
-            f"Agent Acc: {val_metrics['agent_accuracy']:.4f} | Exact Map: {val_metrics['exact_map']:.4f} | Obstacle precision: {val_metrics['obstacle_precision']} | Obstacle recall: {val_metrics['obstacle_recall']:.4f} | Obstacle F1: {val_metrics['obstacle_f1']}"
+    ) as run:
+        trainer = Trainer(
+            model=model,
+            optimizer=optimizer,
+            scheduler=scheduler,
+            run=run,
+            class_weight=class_weight,
+            device=device,
         )
-
-        wandb.log(
-            {
-                "Train_loss": avg_train_loss,
-                "Val_loss": avg_val_loss,
-                **val_metrics,
-                "Epoch": epoch + 1,
-            }
-        )
-
-        if avg_val_loss < best_val_loss:
-            best_val_loss = avg_val_loss
-            torch.save(vision_model.state_dict(), config.MODEL_V_PARAMETERS_PATH)
-    wandb.save(config.MODEL_V_PARAMETERS_PATH)
-    wandb.finish()
-
-
-def eval_checkpoint() -> dict[str, float]:
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    vision_model = ModelV().to(device)
-    vision_model.load_state_dict(
-        torch.load(
-            config.MODEL_V_PARAMETERS_PATH,
-            map_location=device,
-            weights_only=True,
-        )
-    )
-    val_loader = get_data_loader("val")
-    _, metrics = val(vision_model, val_loader, device)
-    return metrics
+        trainer.fit(train_loader, val_loader, epochs=config.V_TOTAL_EPOCHS)
 
 
 def save_recon_samples(num_samples: int = 6) -> None:
-
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     vision_model = ModelV().to(device)
     vision_model.load_state_dict(
@@ -397,8 +315,9 @@ def save_recon_samples(num_samples: int = 6) -> None:
         )
     )
     vision_model.eval()
-
-    val_loader = get_data_loader("val")
+    manager = DataManager(device=device)
+    manager.reset("val")
+    val_loader = manager.get_dataloader()
     inputs, targets = next(iter(val_loader))
     inputs, targets = inputs[:num_samples].to(device), targets[:num_samples]
 
@@ -447,12 +366,19 @@ def save_recon_samples(num_samples: int = 6) -> None:
     print(f"Saved reconstruction comparison to: {config.MODEL_V_RECON_PATH}")
 
 
-if __name__ == "__main__":
+def main():
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    vision_model = ModelV().to(device)
+    optimizer = optim.Adam(vision_model.parameters(), lr=config.V_LEARNING_RATE)
+    scheduler = optim.lr_scheduler.ReduceLROnPlateau(
+        optimizer, mode="min", factor=0.5, patience=3, min_lr=1e-6
+    )
+
     if sys.argv[1] == "train":
-        main()
-    elif sys.argv[1] == "metrics":
-        metrics = eval_checkpoint()
-        for metric in metrics.items():
-            print(f"{metric[0]}, {metric[1]}")
+        pipeline(vision_model, optimizer, scheduler, device)
     elif sys.argv[1] == "recon":
         save_recon_samples()
+    
+
+if __name__ == "__main__":
+    main()
