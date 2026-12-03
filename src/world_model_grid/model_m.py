@@ -1,4 +1,5 @@
 import numpy as np
+import sys
 
 import torch
 import torch.nn as nn
@@ -93,6 +94,9 @@ class BaseDataset(Dataset):
     def compute_pos_weight(self):
         termination_counts = (self.terminations == 1).sum()
         safe_counts = (self.terminations == 0).sum()
+
+        if termination_counts == 0 or safe_counts == 0:
+            return self.terminations.new_tensor(1.0)
         pos_weight = safe_counts / (termination_counts + 1e-8)
         return pos_weight
 
@@ -154,7 +158,7 @@ class DataManager:
                 dtype=object,
             )  # (B,1)
             terminations = np.array(
-                [termination.reshape(-1, 1) for termination in dataset["terminated"]],
+                [termination.astype(np.float32, copy=False).reshape(-1, 1) for termination in dataset["terminated"]],
                 dtype=object,
             )  # (B,1)
 
@@ -358,7 +362,6 @@ class Trainer:
         self.run = run
         self.device = device
         self.pos_weight = pos_weight.to(device)
-        
 
     def reset(self, **kwargs):
         for key, value in kwargs.items():
@@ -524,12 +527,17 @@ class Trainer:
 
             return tracker.compute()
 
-    def fit(self, train_loader, val_loader, epochs):
+    def single_fit(self, train_loader, val_loader, epochs):
         best_val_loss = float("inf")
         for epoch in range(epochs):
-            train_metrics = self.ingle_train_epoch(train_loader)
+            train_metrics = self.single_train_epoch(train_loader)
             val_metrics = self.single_val_epoch(val_loader)
-            self.scheduler.step(val_metrics["val/total_loss"])
+            val_loss = next(
+                value
+                for key, value in val_metrics.items()
+                if key.endswith("total_loss")
+            )
+            self.scheduler.step(val_loss)
 
             self.run.log(
                 {
@@ -540,68 +548,110 @@ class Trainer:
                 }
             )
 
-            if val_metrics["val/total_loss"] < best_val_loss:
-                best_val_loss = val_metrics["val/total_loss"]
-                torch.save(self.model.state_dict(), config.MODEL_M_PARAMETERS_PATH)
+            if val_loss < best_val_loss:
+                best_val_loss = val_loss
+                torch.save(
+                    {
+                        "model": self.model.state_dict(),
+                        "optimizer": self.optimizer.state_dict(),
+                    },
+                    config.MODEL_M_SINGLE_PARAMETERS_PATH,
+                )
 
+    def rollout_fit(self, train_loader, val_loader, epochs, horizon):
+        
+        best_val_loss = float("inf")
+        for epoch in range(epochs):
+            train_metrics = self.rollout_train_epoch(train_loader, horizon)
+            val_metrics = self.rollout_val_epoch(val_loader, horizon)
+            val_loss = next(
+                value
+                for key, value in val_metrics.items()
+                if key.endswith("total_loss")
+            )
+            self.scheduler.step(val_loss)
+
+            self.run.log(
+                {
+                    **train_metrics,
+                    **val_metrics,
+                    "epoch": epoch,
+                    "learning_rate": self.optimizer.param_groups[0]["lr"],
+                }
+            )
+
+            if val_loss < best_val_loss:
+                best_val_loss = val_loss
+                torch.save(
+                    {
+                        "model": self.model.state_dict(), 
+                        "optimizer": self.optimizer.state_dict(),
+                    },
+                    config.MODEL_M_ROLLOUT_PARAMETERS_PATH,
+                )
 
 
 def single_step_pipeline(model, optimizer, scheduler, device):
     manager = DataManager(device)
-    manager.reset(mode = "train", rollout = False)
+    manager.reset(mode="train", rollout=False)
     train_loader = manager.get_dataloader()
     pos_weight = manager.get_pos_weight()
-    manager.reset(mode = "val", rollout = False)
+    manager.reset(mode="val", rollout=False)
     val_loader = manager.get_dataloader()
 
-    with wandb.init(project="World-model-grid-model-m",
+    with wandb.init(
+        project="World-model-grid-model-m",
         name="test-run-01",
         config={
             "initial_learning_rate": config.M_LEARNING_RATE,
             "batch_size": config.M_BATCH_SIZE,
             "total_epochs": config.M_TOTAL_EPOCHS,
-        }
+        },
     ) as run:
-    trainer = trainer(model, optimizer, scheduler, run, device, pos_weight)
-    trainer.fit(train_loader, val_loader, epochs = config.M_TOTAL_EPOCHS)
+        trainer = Trainer(model, optimizer, scheduler, run, device, pos_weight)
+        trainer.single_fit(train_loader, val_loader, epochs=config.M_TOTAL_EPOCHS)
+
 
 def rollout_pipeline(model, optimizer, scheduler, device):
-    model.load_state_dict(torch.load(MODEL_M_PARAMETERS_PATH))
-    '''optimizer.load_state_dict(torch.load(MODEL_M_PARAMETERS_PATH))
-    scheduler.load_state_dict(torch.load(MODEL_M_PARAMETERS_PATH))'''
+    checkpoint = torch.load(
+        config.MODEL_M_SINGLE_PARAMETERS_PATH, map_location=device, weights_only=True
+    )
+    model.load_state_dict(checkpoint["model"])
+    optimizer.load_state_dict(checkpoint["optimizer"])
 
     manager = DataManager(device)
-    manager.reset(mode = "train", rollout = True)
+    manager.reset(mode="train", rollout=True)
     train_loader = manager.get_dataloader()
     pos_weight = manager.get_pos_weight()
-    manager.reset(mode = "val", rollout = True)
+    manager.reset(mode="val", rollout=True)
     val_loader = manager.get_dataloader()
 
-    with wandb.init(project="World-model-grid-model-m",
+    with wandb.init(
+        project="World-model-grid-model-m",
         name="test-run-01",
         config={
-            "initial_learning_rate": optimizer.param_groups[0]['lr'],
+            "initial_learning_rate": optimizer.param_groups[0]["lr"],
             "batch_size": config.M_BATCH_SIZE,
             "total_epochs": config.M_TOTAL_EPOCHS,
-        }
+        },
     ) as run:
-    trainer = trainer(model, optimizer, scheduler, run, device, pos_weight)
-    trainer.fit(train_loader, val_loader, epochs = config.M_TOTAL_EPOCHS)
+        trainer = Trainer(model, optimizer, scheduler, run, device, pos_weight)
+        trainer.rollout_fit(train_loader, val_loader, epochs=config.M_TOTAL_EPOCHS, horizon = config.M_ROLLOUT_LENGTH)
 
 
 def main():
-    device = torch.device("gpu" if torch.cuda.is_available() else "cpu")
-    dynamic_model = ModelM()
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    dynamic_model = ModelM().to(device)
     optimizer = optim.Adam(dynamic_model.parameters(), lr=config.M_LEARNING_RATE)
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer,
-        mode = "min"
-        factor = 0.5
-        patience = 3
-        min_lr = 1e-6
+        optimizer, mode="min", factor=0.5, patience=3, min_lr=1e-6
     )
 
     if sys.argv[1] == "single":
-        single_step_pipeline(model, optimizer, scheduler, device)
-    elif sys.argv[1] == "rollout"
-        rollout_pipeline(model, optimizer, scheduler, device)
+        single_step_pipeline(dynamic_model, optimizer, scheduler, device)
+    elif sys.argv[1] == "rollout":
+        rollout_pipeline(dynamic_model, optimizer, scheduler, device)
+
+if __name__ == "__main__":
+    main()
+

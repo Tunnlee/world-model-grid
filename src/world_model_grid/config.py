@@ -44,8 +44,12 @@ WEIGHT_DIR = os.path.join(PROJECT_ROOT, "weights")
 MODEL_V_PARAMETERS_PATH = os.path.join(WEIGHT_DIR, "model_v_parameters.pth")
 MODEL_V_RECON_PATH = os.path.join(PROJECT_ROOT, "results", "model_v_recon.png")
 
-MODEL_M_PARAMETERS_PATH = os.path.join(WEIGHT_DIR, "model_m_parameters.pth")
-
+MODEL_M_SINGLE_PARAMETERS_PATH = os.path.join(
+    WEIGHT_DIR, "model_m_single_parameters.pth"
+)
+MODEL_M_ROLLOUT_PARAMETERS_PATH = os.path.join(
+    WEIGHT_DIR, "model_m_rollout_parameters.pth"
+)
 
 # 5 Collect data
 TOTAL_EPISODES_TRAIN = 100000
