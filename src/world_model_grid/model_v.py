@@ -52,9 +52,11 @@ class ModelV(nn.Module):
 
 
 class BaseDataset(Dataset):
-    def __init__(self, data: dict, device: torch.device | None = None):
+    def __init__(self, data: np.ndarray, device: torch.device | None = None):
+        concat = np.concatenate(data, axis=0)
         transformed_data = {
-            key: np.concatenate(array, axis=0) for key, array in data.items()
+            "inputs": concat.reshape(-1, config.FLATTEN_DIM),
+            "targets": concat.argmax(axis=1),
         }
 
         target = torch.device("cpu")
@@ -69,27 +71,26 @@ class BaseDataset(Dataset):
             setattr(self, key, torch.from_numpy(array).to(target))
 
     def compute_weight_distribution(self):
-        counts = bincount(
-            self.next_states.flatten(), min_length=config.NUM_CHANNELS
-        ).clamp(min=1)
-        return counts.sum() / config.NUM_CHANNELS * counts
+        counts = bincount(self.targets.flatten(), min_length=config.NUM_CHANNELS).clamp(
+            min=1
+        )
+        return counts.sum() / (config.NUM_CHANNELS * counts)
 
     def target_device(self):
         return self.device_target
 
     def __len__(self):
-        return self.states.shape[0]
+        return self.inputs.shape[0]
 
     def __getitem__(self, idx):
-        return self.states[idx], self.next_states[idx]
+        return self.inputs[idx], self.targets[idx]
 
 
 class DataManager:
-    def __init__(device: torch.device):
+    def __init__(self, device: torch.device):
         self.device = device
-        self.reset()
 
-    def reset(mode):
+    def reset(self, mode):
         if mode == "train":
             dataset_path = config.TRAIN_DATASET_PATH
             self.allow_shuffle = True
@@ -101,12 +102,8 @@ class DataManager:
 
         with np.load(dataset_path, allow_pickle=True) as dataset:
             states = dataset["states"]
-            next_states = np.array(
-                [array.argmax(axis=0) for array in dataset["next_states"]], dtype=object
-            )
 
-        processed_data = {"states": states, "next_states": next_states}
-        self.dataset = BaseDataset(processed_data, device=self.device)
+        self.dataset = BaseDataset(states, device=self.device)
 
     def get_class_weight(self):
         return self.dataset.compute_weight_distribution()
@@ -121,17 +118,20 @@ class DataManager:
         return DataLoader(
             self.dataset,
             batch_size=batch_size,
-            allo_shuffle=self.allow_shuffle,
+            shuffle=self.allow_shuffle,
             pin_memory=pin_memory,
         )
 
 
 class MetricTracker:
     def __init__(self, device):
-        device = self.device
+        self.device = device
         self.reset()
 
-    def reset():
+    def reset(self):
+        self._weighted_keys = set()
+        self._has_updated = False
+
         self._sums = defaultdict(
             lambda: torch.zeros((), device=self.device, dtype=torch.float64)
         )
@@ -142,6 +142,7 @@ class MetricTracker:
     def add_weighted(
         self, key: str, batch_mean: torch.Tensor, counts: torch.Tensor | None = None
     ):
+        self._weighted_keys.add(key)
         self._sums[key] += batch_mean.detach() * counts
         self._counts[key] += counts
 
@@ -153,6 +154,7 @@ class MetricTracker:
             self._counts[key] += counts
 
     def update(self, logits, targs):
+        self._has_updated = True
         batch_size = torch.tensor(
             logits.shape[0], device=self.device, dtype=torch.int64
         )
@@ -172,6 +174,13 @@ class MetricTracker:
         self.add_raw("correct_pred_obs", correct_pred_obs)
 
     def compute(self):
+        metrics = {
+            key: (self._sums[key] / self._counts[key]).item()
+            for key in self._weighted_keys
+        }
+        if not self._has_updated:
+            return metrics
+
         agent_accuracy = (
             self._sums["corrent_agent_pos_count"]
             / self._counts["corrent_agent_pos_count"]
@@ -181,13 +190,15 @@ class MetricTracker:
         obs_precision = self._sums["correct_pred_obs"] / self._sums["pred_obs_count"]
         obstacle_f1 = 2 * obs_recall * obs_precision / (obs_recall + obs_precision)
 
-        metrics = {
-            "agent_accuracy": agent_accuracy.item(),
-            "exact_map": exact_map.item(),
-            "obs_recall": obs_recall.item(),
-            "obs_precision": obs_precision.item(),
-            "obstacle_f1": obstacle_f1.item(),
-        }
+        metrics.update(
+            {
+                "agent_accuracy": agent_accuracy.item(),
+                "exact_map": exact_map.item(),
+                "obs_recall": obs_recall.item(),
+                "obs_precision": obs_precision.item(),
+                "obstacle_f1": obstacle_f1.item(),
+            }
+        )
 
         return metrics
 
@@ -229,6 +240,7 @@ class Trainer:
         self.model.eval()
         tracker = Metrictracker()
         tracker.prefix = "val"
+        criterion = nn.CrossEntropyLoss(weight=self.class_weight)
 
         with torch.no_grad():
             for inputs, targets in val_loader:
@@ -246,14 +258,20 @@ class Trainer:
 
             return tracker.compute()
 
-    def fit(train_loader, val_loader, epochs: int = config.V_TOTAL_EPOCHS):
+    def fit(self, train_loader, val_loader, epochs: int = config.V_TOTAL_EPOCHS):
         best_val_loss = float("inf")
         for epoch in range(epochs):
-            train_metrics = train_epoch(train_loader)
-            val_metrics = val_epoch(train_loader)
-            val_loss = next(
-                value for key, value in val_metric.items() if key.endswith("avg/loss")
+            train_metrics = self.train_epoch(train_loader)
+            val_metrics = self.val_epoch(val_loader)
+            train_loss = next(
+                value
+                for key, value in train_metrics.items()
+                if key.endswith("avg/loss")
             )
+            val_loss = next(
+                value for key, value in val_metrics.items() if key.endswith("avg/loss")
+            )
+            self.scheduler.step(val_loss)
 
             self.run.log(
                 {
@@ -275,17 +293,21 @@ class Trainer:
                     config.MODEL_V_PARAMETERS_PATH,
                 )
 
+            print(
+                f"Epoch: {epoch + 1} | Train Loss: {train_loss:.9f} | Val Loss: {val_loss:.9f} | Best Val Loss: {best_val_loss:.9f}"
+            )
+
 
 def pipeline(model, optimizer, scheduler, device):
     manager = DataManager(device=device)
     manager.reset("train")
     train_loader = manager.get_dataloader()
-    class_weight = managerr.get_class_weight()
+    class_weight = manager.get_class_weight()
     manager.reset("val")
     val_loader = manager.get_dataloader()
 
     with wandb.init(
-        project="World-model-grid-model-m",
+        project="World-model-grid-model-v",
         name="test-run-01",
         config={
             "initial_learning_rate": config.V_LEARNING_RATE,
@@ -378,7 +400,7 @@ def main():
         pipeline(vision_model, optimizer, scheduler, device)
     elif sys.argv[1] == "recon":
         save_recon_samples()
-    
+
 
 if __name__ == "__main__":
     main()
