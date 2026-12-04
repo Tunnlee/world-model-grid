@@ -1,74 +1,42 @@
 # World Model Grid
 
-Môi trường grid 8×8 nhỏ để học và thử nghiệm world model cho bài toán học tăng cường. Mục tiêu cuối cùng là giúp agent sống sót lâu nhất có thể.
+Môi trường grid 8×8 để học và thử nghiệm world model cho bài toán học tăng cường. Mục tiêu cuối cùng là giúp agent sống sót lâu nhất có thể.
 
-## 1. Nguồn cảm hứng
+Dự án lấy cảm hứng từ *World Models* của David Ha và Jürgen Schmidhuber (2018). [Bài báo](https://arxiv.org/abs/1803.10122) · [Bản trình bày tương tác](https://worldmodels.github.io/)
 
-Ý tưởng được gợi cảm hứng từ:
+## Trạng thái dự án
 
-> David Ha and Jürgen Schmidhuber. “World Models.” *arXiv preprint* arXiv:1803.10122 (2018). https://doi.org/10.48550/arXiv.1803.10122
+- **Môi trường** `GridEnv8x8` có 5–10 vật cản tĩnh và một agent với bốn hành động. Observation là mảng `float32` shape `(3, 8, 8)`, với ba kênh one-hot cho ô trống, vật cản và agent. Bước an toàn thưởng `+1`. Va chạm hoặc ra ngoài biên thưởng `-10` và bật `terminated`. Episode sống đến giới hạn 100 bước sẽ bật `truncated`.
+- **Model V** là autoencoder xác định, nén 192 giá trị của observation xuống latent 16 chiều. Decoder dự đoán ba lớp cho mỗi ô bằng cross-entropy có trọng số lớp.
+- **Model M** nhận latent hiện tại và action one-hot để dự đoán latent kế tiếp, reward và termination logit. Pipeline trên `main` hỗ trợ huấn luyện một bước rồi fine-tune rollout nhiều bước.
+- **Policy** sẽ được huấn luyện trong môi trường tưởng tượng, sau đó đánh giá theo khả năng sống sót.
 
-- [Bài báo trên arXiv](https://arxiv.org/abs/1803.10122)
-- [Bản trình bày tương tác](https://worldmodels.github.io/)
+## Cài đặt và chạy test
 
-Đây là dự án học tập độc lập; code hiện tại không tái tạo đầy đủ kiến trúc hay kết quả trong bài báo.
-
-## 2. Trạng thái dự án
-
-- **Môi trường:** `GridEnv8x8` tạo lưới 8×8 với 5–10 vật cản tĩnh và một agent. Agent có bốn hành động lên, xuống, trái, phải. Mỗi bước an toàn được +1 điểm; va vào đá hoặc ra ngoài biên nhận -10 và kết thúc episode (`terminated=True`). Episode sống đến 100 bước dừng do giới hạn (`truncated=True`).
-- **Observation:** mảng `float32` shape `(3, 8, 8)`, one-hot theo channel-first: ô trống (0), vật cản (1), agent (2).
-- **Model V:** MLP autoencoder đã có thể mã hóa và tái tạo observation. Hiện model chưa dự đoán state tiếp theo theo action.
-- **Các phần tiếp theo:** `model_m.py`, `dream_train.py` và `evaluate.py` hiện chưa được triển khai.
-
-## 3. Cài đặt
-
-Cần Python 3.14 trở lên và [uv](https://docs.astral.sh/uv/). Từ thư mục gốc repo:
+Cần Python 3.14 trở lên và [uv](https://docs.astral.sh/uv/). Chạy các lệnh từ thư mục gốc repo.
 
 ```bash
-uv sync
-```
-
-## 4. Chạy test
-
-```bash
+uv sync --locked
 uv run pytest
 ```
 
-## 5. Thu thập dữ liệu
+## Thu thập dữ liệu
 
-Collector tạo 100.000 episode train hoặc 10.000 episode validation. Trong mỗi split, 70% episode dùng policy ngẫu nhiên; 30% dùng random walk chọn hướng không va chạm ngay ở bước kế tiếp.
-
-Từ thư mục gốc repo:
+Collector tạo 100.000 episode train hoặc 10.000 episode validation. Mỗi split gồm 70% episode dùng policy ngẫu nhiên và 30% dùng random walk ưu tiên hành động an toàn ở bước kế tiếp. Gọi trực tiếp `collect()` để tạo từng split.
 
 ```bash
-uv run python -m world_model_grid.collect_data train
-uv run python -m world_model_grid.collect_data val
+mkdir -p data
+uv run python -c 'from world_model_grid.collect_data import collect; collect("train")'
+uv run python -c 'from world_model_grid.collect_data import collect; collect("val")'
 ```
 
-Hoặc chạy trực tiếp từ `src/world_model_grid`:
+Dữ liệu thô nằm trong `data/train_dataset.npz` và `data/val_dataset.npz`. Mỗi episode lưu `states`, `actions`, `rewards`, `next_states` và `terminated`. Collector dùng `truncated` để dừng episode. Các episode có độ dài khác nhau và dùng mảng NumPy `dtype=object`. Khi tự đọc các file do project tạo, dùng `np.load(path, allow_pickle=True)`. Collector giữ toàn bộ split trong RAM trước khi ghi file.
 
-```bash
-cd src/world_model_grid
-uv run python collect_data.py train
-uv run python collect_data.py val
-```
+## Model V
 
-Dataset được lưu tại `data/train_dataset.npz` và `data/val_dataset.npz`. Thư mục `data/` không được commit lên Git. Các episode dài ngắn khác nhau nên được lưu dưới dạng mảng NumPy `dtype=object`; khi nạp cần bật pickle:
+### Baseline trên `main`
 
-```python
-import numpy as np
-
-with np.load("data/train_dataset.npz", allow_pickle=True) as data:
-    states = data["states"]
-```
-
-Dataset lưu `states`, `actions`, `rewards`, `next_states` và `terminated`. Collector dùng `truncated` để dừng episode nhưng không lưu cờ này. Toàn bộ split được giữ trong RAM trước khi ghi file.
-
-## 6. Chạy Model V
-
-Model V đọc mode từ `sys.argv[1]`. Có thể chạy bằng package mode từ thư mục gốc hoặc chạy trực tiếp từ `src/world_model_grid`.
-
-**Từ thư mục gốc repo:**
+Kiến trúc MLP dùng một lớp ẩn 64 chiều ở mỗi phía của latent. Cấu hình baseline là Adam, LR `0.0015`, batch size `256` và `50` epoch. Cross-entropy dùng trọng số nghịch đảo tần suất lớp được tính theo batch.
 
 ```bash
 uv run python -m world_model_grid.model_v train
@@ -76,49 +44,42 @@ uv run python -m world_model_grid.model_v metrics
 uv run python -m world_model_grid.model_v recon
 ```
 
-**Từ thư mục `src/world_model_grid`:**
+- `train` dùng hai split dữ liệu thô, log lên Weights & Biases và lưu checkpoint có validation loss thấp nhất vào `weights/model_v_parameters.pth`.
+- `metrics` nạp checkpoint và báo agent accuracy, exact-map accuracy, obstacle precision, recall và F1 trên validation.
+- `recon` nạp checkpoint và lưu ảnh so sánh reconstruction ở `results/model_v_recon.png`.
+
+### Bản đang thử trên `rewrite-model-v`
+
+Bản viết lại thêm một lớp `Linear(64, 64)` vào encoder và một lớp vào decoder, dùng SiLU và tính class weight một lần từ tập train. Cấu hình thử nghiệm dùng batch size `1024`, LR `0.002`, scheduler `ReduceLROnPlateau` và early stopping. CLI hiện có mode `train` và `recon`.
+
+Checkpoint trên nhánh này bọc weights trong key `model` cùng optimizer state và epoch. Đường đọc checkpoint của `recon` và `collect_data.encode()` còn cần cập nhật để dùng định dạng đó. Khi chuyển sang encoder mới, cần encode lại hai split và huấn luyện lại Model M theo latent mới. [Nhánh `rewrite-model-v`](https://github.com/Tunnlee/world-model-grid/tree/rewrite-model-v)
+
+## Model M
+
+Các lệnh dưới đây áp dụng cho pipeline `single` và `rollout` trên `main`. Trước khi train, dùng checkpoint Model V baseline để encode tập dữ liệu.
 
 ```bash
-cd src/world_model_grid
-uv run python model_v.py train
-uv run python model_v.py metrics
-uv run python model_v.py recon
+uv run python -m world_model_grid.collect_data encode train
+uv run python -m world_model_grid.collect_data encode val
+uv run python -m world_model_grid.model_m single
+uv run python -m world_model_grid.model_m rollout
 ```
 
-- `train`: cần dataset train và validation; log lên Weights & Biases, lưu checkpoint tốt nhất tại `weights/model_v_parameters.pth`.
-- `metrics`: nạp checkpoint và in metrics trên validation set.
-- `recon`: nạp checkpoint và validation set, lưu ảnh tại `results/model_v_recon.png`.
+Hai lệnh encode tạo `data/encoded_train_dataset.npz` và `data/encoded_val_dataset.npz`. Chúng thay observation trong `states` và `next_states` bằng latent, đồng thời giữ action, reward và nhãn termination.
 
-CLI nhận đúng ba mode `train`, `metrics` và `recon`. `val` là tên split dùng bên trong code, không phải mode CLI.
+`single` học từ từng transition và lưu checkpoint tốt nhất vào `weights/model_m_single_parameters.pth`. `rollout` khởi tạo từ checkpoint này, đưa latent dự đoán ở mỗi bước vào bước tiếp theo và lưu kết quả vào `weights/model_m_rollout_parameters.pth`. Horizon mặc định là 30. Dataset rollout lấy 30 bước đầu của các episode dài hơn 30 bước, nên các prefix này chỉ chứa bước an toàn.
 
-## 7. Lựa chọn thiết kế
+## Kho lưu trữ thí nghiệm
 
-| Lựa chọn | Lý do | Trạng thái |
-| --- | --- | --- |
-| CrossEntropy theo từng ô | Mỗi ô thuộc một trong ba lớp rời rạc: trống, vật cản hoặc agent. Decoder xuất logits cho ba lớp tại mỗi ô, nên CrossEntropy phù hợp với phân loại đa lớp theo ô. | Đang dùng trong train và validation. |
-| Class weight nghịch đảo tần suất | Lớp hiếm chịu loss lớn hơn để giảm bỏ sót vật cản. Trọng số được tính từ tần suất nhãn trong từng batch nên thay đổi theo batch; cách này có thể tăng dự đoán đá giả. | Đang dùng; trade-off được so sánh ở mục 8. |
-| Latent dimension = 16 | Nén observation 192 giá trị xuống vector 16 chiều, qua hidden layer 64. | Kích thước thử nghiệm ban đầu; chưa có so sánh để kết luận là tối ưu. |
-| Adam, learning rate 0.0015, batch size 256, 50 epochs | Cấu hình baseline hiện tại; checkpoint được chọn theo validation loss. | Cần tiếp tục đánh giá cùng các cấu hình khác. |
+**Model V v1, Runs 3–6.** Báo cáo so sánh trọng số vật cản gốc với trọng số lấy căn bậc hai. Trọng số gốc cho recall cao hơn nhưng dự đoán thêm vật cản ở ô trống. Lấy căn bậc hai cải thiện precision và F1 nhẹ. Baseline ưu tiên recall để giảm bỏ sót vật cản. Báo cáo bao gồm biểu đồ W&B và hai ví dụ reconstruction. [Báo cáo Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
 
-Model V là autoencoder xác định, chưa phải VAE và chưa được huấn luyện để dự đoán dynamics.
+## Cấu trúc mã nguồn
 
-## 8. Tóm tắt thí nghiệm class weight
-
-| Runs | Cách đặt trọng số đá | Kết quả quan sát |
-| --- | --- | --- |
-| 3–4 | Giữ nguyên, không lấy căn bậc hai | Obstacle recall cao hơn. Run 4 bắt được đá thật trong các mẫu minh họa nhưng sinh thêm đá giả. |
-| 5–6 | Lấy căn bậc hai trọng số đá | Ít đá giả hơn và obstacle F1 nhỉnh hơn một chút, nhưng obstacle recall thấp hơn; Run 6 có mẫu tái tạo sai đá thật. |
-
-Hiện tại chọn **không lấy căn bậc hai**: bỏ sót đá thật nguy hiểm hơn dự đoán thừa đá nếu map được dùng để lập kế hoạch sống sót. Bảng, biểu đồ W&B và ảnh reconstruction được ghi chi tiết tại [So sánh class weight của vật cản — Runs 3–6](docs/experiments/obstacle-class-weight-runs-03-06.md).
-
-## 9. Cấu trúc mã nguồn
-
-- `src/world_model_grid/config.py`: cấu hình môi trường, đường dẫn và siêu tham số.
-- `src/world_model_grid/env.py`: luật môi trường grid.
-- `src/world_model_grid/collect_data.py`: thu thập và lưu dữ liệu train/validation.
-- `src/world_model_grid/model_v.py`: dataset PyTorch, Model V, train/validation, metrics và hình reconstruction.
-- `src/world_model_grid/model_m.py`: phần Model M, chưa triển khai.
-- `src/world_model_grid/dream_train.py`: huấn luyện trong imagined environment, chưa triển khai.
-- `src/world_model_grid/evaluate.py`: đánh giá agent, chưa triển khai.
-- `tests/test_env.py`: kiểm thử môi trường.
-- `docs/experiments/`: ghi chú và hình ảnh thí nghiệm.
+- `src/world_model_grid/config.py` chứa cấu hình môi trường, đường dẫn và siêu tham số.
+- `src/world_model_grid/env.py` triển khai luật môi trường grid.
+- `src/world_model_grid/collect_data.py` thu thập và encode dữ liệu.
+- `src/world_model_grid/model_v.py` huấn luyện và đánh giá autoencoder.
+- `src/world_model_grid/model_m.py` huấn luyện mô hình dynamics.
+- `src/world_model_grid/dream_train.py` và `src/world_model_grid/evaluate.py` dành cho huấn luyện và đánh giá policy.
+- `tests/test_env.py` kiểm thử môi trường.
+- `docs/archive/` lưu các báo cáo và hình ảnh thí nghiệm cũ.

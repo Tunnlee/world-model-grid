@@ -19,7 +19,7 @@ Tài liệu này ghi lại thử nghiệm giảm class weight của lớp vật 
 
 ### Obstacle recall
 
-![Obstacle recall qua các epoch của Runs 3–6](../images/wandb-obstacle-recall.png)
+![Obstacle recall qua các epoch của Runs 3–6](images/wandb-obstacle-recall.png)
 
 *Chú thích: Runs 3–4 giữ recall cao hơn; Runs 5–6 nằm thấp hơn trong phần lớn quá trình.*
 
@@ -27,7 +27,7 @@ Tài liệu này ghi lại thử nghiệm giảm class weight của lớp vật 
 
 ### Obstacle precision
 
-![Obstacle precision qua các epoch của Runs 3–6](../images/wandb-obstacle-precision.png)
+![Obstacle precision qua các epoch của Runs 3–6](images/wandb-obstacle-precision.png)
 
 *Chú thích: Runs 5–6 đạt precision cao hơn các run dùng weight gốc.*
 
@@ -35,7 +35,7 @@ Tài liệu này ghi lại thử nghiệm giảm class weight của lớp vật 
 
 ### Obstacle F1
 
-![Obstacle F1 qua các epoch của Runs 3–6](../images/wandb-obstacle-f1.png)
+![Obstacle F1 qua các epoch của Runs 3–6](images/wandb-obstacle-f1.png)
 
 *Chú thích: Runs 5–6 nhỉnh hơn nhẹ; Run 4 vẫn khá gần nhóm này.*
 
@@ -43,7 +43,7 @@ Tài liệu này ghi lại thử nghiệm giảm class weight của lớp vật 
 
 ### Exact map
 
-![Exact-map accuracy qua các epoch của Runs 3–6](../images/wandb-exact-map.png)
+![Exact-map accuracy qua các epoch của Runs 3–6](images/wandb-exact-map.png)
 
 *Chú thích: Runs 5–6 kết thúc cao hơn Run 3; Run 4 cũng tiến gần nhóm này.*
 
@@ -51,7 +51,7 @@ Tài liệu này ghi lại thử nghiệm giảm class weight của lớp vật 
 
 ### Agent accuracy
 
-![Agent accuracy qua các epoch của Runs 3–6](../images/wandb-agent-accuracy.png)
+![Agent accuracy qua các epoch của Runs 3–6](images/wandb-agent-accuracy.png)
 
 *Chú thích: Các run nhìn chung giữ agent accuracy gần mức cao; Run 4 có vài lần tụt mạnh.*
 
@@ -59,7 +59,7 @@ Tài liệu này ghi lại thử nghiệm giảm class weight của lớp vật 
 
 ### Validation loss
 
-![Validation loss qua các epoch của Runs 3–6](../images/wandb-validation-loss.png)
+![Validation loss qua các epoch của Runs 3–6](images/wandb-validation-loss.png)
 
 *Chú thích: Loss giảm ở mọi run; Run 3 duy trì cao hơn về cuối và một số run có spike ngắn.*
 
@@ -67,7 +67,7 @@ Tài liệu này ghi lại thử nghiệm giảm class weight của lớp vật 
 
 ### Train loss
 
-![Train loss qua các epoch của Runs 3–6](../images/wandb-train-loss.png)
+![Train loss qua các epoch của Runs 3–6](images/wandb-train-loss.png)
 
 *Chú thích: Train loss giảm nhanh ở mọi run; Run 3 cao hơn các run còn lại về cuối.*
 
@@ -77,7 +77,7 @@ Tài liệu này ghi lại thử nghiệm giảm class weight của lớp vật 
 
 ### Run 6 — class weight đã lấy căn bậc hai
 
-![Ground truth và reconstruction của Run 6](../images/reconstruction-run-06.png)
+![Ground truth và reconstruction của Run 6](images/reconstruction-run-06.png)
 
 *Chú thích: Run 6 sinh ít đá giả hơn trong các mẫu so sánh.*
 
@@ -85,7 +85,7 @@ Tài liệu này ghi lại thử nghiệm giảm class weight của lớp vật 
 
 ### Run 4 — giữ nguyên class weight
 
-![Ground truth và reconstruction của Run 4](../images/reconstruction-run-04.png)
+![Ground truth và reconstruction của Run 4](images/reconstruction-run-04.png)
 
 *Chú thích: Run 4 dự đoán thừa đá tại một số ô trống.*
 
@@ -104,4 +104,4 @@ Vì vậy, ưu tiên recall cao hơn precision hoặc F1 nhỉnh hơn một chú
 
 Các chart và reconstruction ở đây minh họa các run hiện có; chưa phải so sánh nhiều seed. Cần đánh giá policy sống sót thực tế trước khi kết luận mức cải thiện tổng quát. Model V hiện mới tái tạo observation, chưa điều khiển agent, nên lợi ích an toàn ở trên là mục tiêu thiết kế cho planner tương lai chứ chưa phải kết quả survival đã đo.
 
-[Quay lại README](../../README.md)
+[Quay lại README](../../../README.md)
