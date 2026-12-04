@@ -290,18 +290,7 @@ class Trainer:
                 }
             )
 
-            if val_loss < best_val_loss:
-                best_val_loss = val_loss
-                torch.save(
-                    {
-                        "model": self.model.state_dict(),
-                        "optimizer": self.optimizer.state_dict(),
-                        "epoch": epoch + 1,
-                    },
-                    config.MODEL_V_PARAMETERS_PATH,
-                )
-
-            if patience is not None:
+            if patience is None:
                 if val_loss < best_val_loss:
                     best_val_loss = val_loss
                     torch.save(
@@ -312,6 +301,19 @@ class Trainer:
                         },
                         config.MODEL_V_PARAMETERS_PATH,
                     )
+
+            else:
+                if val_loss < best_val_loss:
+                    best_val_loss = val_loss
+                    torch.save(
+                        {
+                            "model": self.model.state_dict(),
+                            "optimizer": self.optimizer.state_dict(),
+                            "epoch": epoch + 1,
+                        },
+                        config.MODEL_V_PARAMETERS_PATH,
+                    )
+                    counter = 0
 
                 else:
                     counter += 1
@@ -334,7 +336,7 @@ def pipeline(model, optimizer, scheduler, device):
 
     with wandb.init(
         project="World-model-grid-model-v",
-        name="test-run-02",
+        name="long-run-01",
         config={
             "initial_learning_rate": config.V_LEARNING_RATE,
             "batch_size": config.V_BATCH_SIZE,
@@ -419,7 +421,7 @@ def main():
     vision_model = ModelV().to(device)
     optimizer = optim.Adam(vision_model.parameters(), lr=config.V_LEARNING_RATE)
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, mode="min", factor=0.5, patience=3, min_lr=1e-6
+        optimizer, mode="min", factor=0.5, patience=5, min_lr=1e-6
     )
 
     if sys.argv[1] == "train":
