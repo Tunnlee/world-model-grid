@@ -340,7 +340,7 @@ def pipeline(model, optimizer, scheduler, device):
         config={
             "initial_learning_rate": config.V_LEARNING_RATE,
             "batch_size": config.V_BATCH_SIZE,
-            "total_epochs": config.V_TOTAL_EPOCHS,
+            "total_epochs": f"Hard cap: {config.MAX_EPOCHS}",
         },
     ) as run:
         trainer = Trainer(
