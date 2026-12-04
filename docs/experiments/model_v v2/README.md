@@ -1,20 +1,18 @@
-# Model V v2 — Thí nghiệm tái tạo bản đồ
+# Model V v2 — Ba lượt train đầu
 
-## Ba lượt train đầu
+Ba lượt chạy này thử cùng Model V v2 với thời lượng train khác nhau. Động cơ ban đầu khi thực hiện thí nghiệm là vì tôi nhận ra các logs metric vẫn chưa hội tụ đẹp trên W&B.
 
-Mình thử cùng Model V v2 với ba thời lượng train để xem cho model học lâu hơn có giúp tái tạo chính xác nhiều bản đồ hơn và giảm bớt đá dự đoán dư hay không.
-
-### Thiết lập
+## Thiết lập
 
 Cả ba lượt dùng batch size `1024` và learning rate ban đầu `0.002`.
 
-| Lượt | Tên trên W&B | Cách dừng |
-| --- | --- | --- |
-| `test-run-01` | `test-run-01` | Chạy 80 epoch |
-| `test-run-02` | `test-run-02` | Chạy 100 epoch |
-| `test-run-03` | `long-run-01` | Early stopping với `patience=15` và giới hạn cứng 1.000 epoch |
+| Tên trên W&B | Cách dừng |
+| --- | --- |
+| `test-run-01` | Chạy 80 epoch |
+| `test-run-02` | Chạy 100 epoch |
+| `long-run-01` | Early stopping với `patience=15` và giới hạn cứng 1.000 epoch |
 
-### Kết quả ở epoch cuối được log
+## Kết quả ở epoch cuối được log
 
 | Metric | `test-run-01` | `test-run-02` | `long-run-01` |
 | --- | ---: | ---: | ---: |
@@ -27,13 +25,17 @@ Cả ba lượt dùng batch size `1024` và learning rate ban đầu `0.002`.
 | Agent accuracy ↑ | 99.40% | 99.97% | 99.97% |
 | Thời gian chạy | 29.6 phút | 33.8 phút | 107.5 phút |
 
-Từ lượt 01 sang lượt 02, số epoch cấu hình tăng từ 80 lên 100. `test-run-02` và `long-run-01` hiển thị cùng cấu hình trên W&B. Trong thực tế, `long-run-01` dừng ở epoch 331 với LR cuối là `0.000001`, còn `test-run-02` kết thúc ở LR `0.00025`.
+Exact-map accuracy và obstacle precision tăng rõ nhất qua ba lượt. Từ lượt đầu đến lượt cuối, exact-map tăng **8,69 điểm phần trăm**, còn precision tăng **7,06 điểm phần trăm**. Recall cũng tăng từ **97,33% lên 98,52%**.
 
-Exact-map accuracy và obstacle precision tăng rõ nhất qua ba lượt. Từ lượt đầu đến lượt cuối, exact-map tăng **8,69 điểm phần trăm**, còn precision tăng **7,06 điểm phần trăm**. Recall cũng tăng từ **97,33% lên 98,52%**. Model vừa giảm tỷ lệ đá giả trong các ô dự đoán là vật cản, vừa bắt được tỷ lệ vật cản thật cao hơn. Agent accuracy đạt 99,97% ở lượt 02 và giữ mức đó ở lượt cuối.
+## Thí nghiệm tiếp theo
 
-## Thử trọng số vật cản mũ ¾
+Thử thay riêng trọng số của lớp vật cản bằng `obstacle_weight ** 0.75`, với hy vọng tăng **obstacle recall**. Giữ trọng số hai lớp còn lại và các thiết lập train để dễ đối chiếu với lượt dùng trọng số gốc. Khi xem kết quả, đọc recall cùng precision và exact-map accuracy để biết có bắt thêm đá thật không, có sinh thêm đá giả không và bản đồ có được tái tạo tốt hơn không.
 
-Sau `long-run-01`, mình thử thay trọng số của lớp vật cản bằng `obstacle_weight ** 0.75` với hy vọng tăng recall. Kết quả cho thấy model tái tạo đúng nhiều bản đồ hơn và dự đoán ít đá giả hơn theo tỷ lệ, còn recall giảm nhẹ.
+Model V v1 từng thử lấy căn bậc hai trọng số vật cản. Các run đó tăng precision nhưng giảm recall, nên với mũ ¾ mình sẽ kiểm tra lại cả hai chỉ số trên v2. [Báo cáo Runs 3–6 của Model V v1](../../archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
+
+## Kết quả thử trọng số vật cản mũ ¾
+
+Ở lượt này, tôi so run `new-obstacle-class-weight(^0.75)` với `long-run-01`. Tôi muốn xem thay đổi trọng số có giúp model bắt được thêm vật cản thật hay không, đồng thời theo dõi precision và exact-map accuracy.
 
 ### Kết quả ở epoch cuối được log
 
@@ -56,6 +58,8 @@ Cột thay đổi giữ theo số liệu tổng hợp. Nếu trừ trực tiếp
 - **Ở epoch 100**, lượt mũ ¾ đã dẫn ở cả hai chỉ số. Exact-map accuracy đạt **16,59% so với 13,63%**, còn obstacle F1 đạt **85,11% so với 83,21%**.
 - **Exact-map accuracy cuối lượt** đạt **26,95%**, cao hơn cả mức tốt nhất **18,12%** của `long-run-01`.
 
-Lợi thế về exact-map accuracy và F1 đã xuất hiện ở epoch 100 và vẫn rõ khi lấy trung bình 20 epoch cuối. Đổi lại, tỷ lệ vật cản thật được nhận ra giảm từ **98,52% xuống 97,89%**. Với mục tiêu giảm bỏ sót vật cản, mình sẽ theo dõi riêng phần giảm recall này khi so sánh các cấu hình sau.
+### Biểu đồ W&B
 
-Trade-off giữa precision và recall cũng xuất hiện khi thử lấy căn bậc hai trọng số vật cản ở Model V v1. [Báo cáo Runs 3–6 của Model V v1](../../archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
+Trên biểu đồ, đường nâu là run mũ ¾, còn đường xanh lá là `long-run-01`. Exact Map và precision của run mũ ¾ tách lên khá rõ sau giai đoạn đầu. F1 cũng giữ được mức cao hơn về cuối, dù vẫn có vài lần tụt ngắn. Hai đường recall nằm sát nhau, với `long-run-01` nhỉnh hơn ở lần log cuối.
+
+Kết quả chưa đạt mục tiêu tăng recall. Tôi ghi nhận model bỏ sót thêm một phần nhỏ vật cản thật, trong khi precision, F1 và exact-map accuracy đều tăng. Run mũ ¾ cũng kết thúc sớm hơn 100 epoch và mất ít hơn khoảng 34 phút.
