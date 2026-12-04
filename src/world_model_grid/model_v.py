@@ -52,7 +52,7 @@ class ModelV(nn.Module):
 
 
 class BaseDataset(Dataset):
-    def __init__(self, data: np.ndarray, device: torch.device | None = None):
+    def __init__(self, data: np.ndarray, device: torch.device):
         concat = np.concatenate(data, axis=0)
         transformed_data = {
             "inputs": concat.reshape(-1, config.FLATTEN_DIM),
@@ -71,9 +71,7 @@ class BaseDataset(Dataset):
             setattr(self, key, torch.from_numpy(array).to(target))
 
     def compute_weight_distribution(self):
-        counts = bincount(self.targets.flatten(), min_length=config.NUM_CHANNELS).clamp(
-            min=1
-        )
+        counts = torch.bincount(self.targets.flatten(), minlength=config.NUM_CHANNELS)
         return counts.sum() / (config.NUM_CHANNELS * counts)
 
     def target_device(self):
@@ -87,7 +85,7 @@ class BaseDataset(Dataset):
 
 
 class DataManager:
-    def __init__(self, device: torch.device):
+    def __init__(self, device: torch.device | None = None):
         self.device = device
 
     def reset(self, mode):
@@ -139,9 +137,7 @@ class MetricTracker:
             lambda: torch.zeros((), device=self.device, dtype=torch.int64)
         )
 
-    def add_weighted(
-        self, key: str, batch_mean: torch.Tensor, counts: torch.Tensor | None = None
-    ):
+    def add_weighted(self, key: str, batch_mean: torch.Tensor, counts: torch.Tensor):
         self._weighted_keys.add(key)
         self._sums[key] += batch_mean.detach() * counts
         self._counts[key] += counts
@@ -149,8 +145,8 @@ class MetricTracker:
     def add_raw(
         self, key: str, batch_sum: torch.Tensor, counts: torch.Tensor | None = None
     ):
-        self._sums[key] += batch_mean.detach()
-        if count is not None:
+        self._sums[key] += batch_sum.detach()
+        if counts is not None:
             self._counts[key] += counts
 
     def update(self, logits, targs):
@@ -214,7 +210,7 @@ class Trainer:
 
     def train_epoch(self, train_loader):
         self.model.train()
-        tracker = Metrictracker()
+        tracker = MetricTracker(device=self.device)
         tracker.prefex = "train"
         criterion = nn.CrossEntropyLoss(weight=self.class_weight)
 
@@ -238,7 +234,7 @@ class Trainer:
 
     def val_epoch(self, val_loader):
         self.model.eval()
-        tracker = Metrictracker()
+        tracker = MetricTracker(device=self.device)
         tracker.prefix = "val"
         criterion = nn.CrossEntropyLoss(weight=self.class_weight)
 
@@ -258,18 +254,30 @@ class Trainer:
 
             return tracker.compute()
 
-    def fit(self, train_loader, val_loader, epochs: int = config.V_TOTAL_EPOCHS):
+    def fit(
+        self,
+        train_loader,
+        val_loader,
+        epochs: int | None = None,
+        patience: int | None = None,
+    ):
+        if epochs is None:
+            max_epochs = (
+                config.MAX_EPOCHS if patience is not None else config.V_TOTAL_EPOCHS
+            )
+
         best_val_loss = float("inf")
-        for epoch in range(epochs):
+        counter = 0
+        for epoch in range(max_epochs):
             train_metrics = self.train_epoch(train_loader)
             val_metrics = self.val_epoch(val_loader)
             train_loss = next(
                 value
                 for key, value in train_metrics.items()
-                if key.endswith("avg/loss")
+                if key.endswith("avg_loss")
             )
             val_loss = next(
-                value for key, value in val_metrics.items() if key.endswith("avg/loss")
+                value for key, value in val_metrics.items() if key.endswith("avg_loss")
             )
             self.scheduler.step(val_loss)
 
@@ -277,7 +285,7 @@ class Trainer:
                 {
                     **train_metrics,
                     **val_metrics,
-                    "epoch": epoch,
+                    "epoch": epoch + 1,
                     "learning_rate": self.optimizer.param_groups[0]["lr"],
                 }
             )
@@ -292,6 +300,24 @@ class Trainer:
                     },
                     config.MODEL_V_PARAMETERS_PATH,
                 )
+
+            if patience is not None:
+                if val_loss < best_val_loss:
+                    best_val_loss = val_loss
+                    torch.save(
+                        {
+                            "model": self.model.state_dict(),
+                            "optimizer": self.optimizer.state_dict(),
+                            "epoch": epoch + 1,
+                        },
+                        config.MODEL_V_PARAMETERS_PATH,
+                    )
+
+                else:
+                    counter += 1
+
+                if counter == patience:
+                    break
 
             print(
                 f"Epoch: {epoch + 1} | Train Loss: {train_loss:.9f} | Val Loss: {val_loss:.9f} | Best Val Loss: {best_val_loss:.9f}"
@@ -308,7 +334,7 @@ def pipeline(model, optimizer, scheduler, device):
 
     with wandb.init(
         project="World-model-grid-model-v",
-        name="test-run-01",
+        name="test-run-02",
         config={
             "initial_learning_rate": config.V_LEARNING_RATE,
             "batch_size": config.V_BATCH_SIZE,
@@ -323,7 +349,7 @@ def pipeline(model, optimizer, scheduler, device):
             class_weight=class_weight,
             device=device,
         )
-        trainer.fit(train_loader, val_loader, epochs=config.V_TOTAL_EPOCHS)
+        trainer.fit(train_loader, val_loader, patience=config.PATIENCE)
 
 
 def save_recon_samples(num_samples: int = 6) -> None:
@@ -331,7 +357,7 @@ def save_recon_samples(num_samples: int = 6) -> None:
     vision_model = ModelV().to(device)
     vision_model.load_state_dict(
         torch.load(
-            config.MODEL_V_PARAMETERS_PATH,
+            config.MODEL_V_PARAMETERS_PATH["model"],
             map_location=device,
             weights_only=True,
         )

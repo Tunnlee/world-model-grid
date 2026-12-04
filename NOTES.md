@@ -130,3 +130,16 @@ Ngày 14:
     HƯỚNG ĐI:
         BUG TO 😭😭 🥀
         TUẦN SAU VIẾT LẠI MODEL_M
+
+Ngày 15, 16, 17:
+    Đã làm:
+        Viết lại model_v và model_m theo cấu trúc:
+            BaseDataset
+            DataManager
+            Model
+            MetricTracker
+            Trainer
+            main()
+    Hướng đi:
+        Fine-tune lại model_v và train model_m
+        Qua nhuc dau roi
