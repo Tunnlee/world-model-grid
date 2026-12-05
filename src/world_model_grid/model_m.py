@@ -532,7 +532,7 @@ class Trainer:
 
     def single_fit(self, train_loader, val_loader, epochs, patience: int | None = None):
         if patience is None:
-            max_epochs = epochs if epochs is not None else config.V_TOTAL_EPOCHS
+            max_epochs = epochs if epochs is not None else config.M_TOTAL_EPOCHS
         else:
             max_epochs = epochs if epochs is not None else config.MAX_EPOCHS
 
@@ -559,16 +559,17 @@ class Trainer:
                 }
             )
 
-            if val_loss < best_val_loss:
-                best_val_loss = val_loss
-                torch.save(
-                    {
-                        "model": self.model.state_dict(),
-                        "optimizer": self.optimizer.state_dict(),
-                        "epoch": epoch + 1,
-                    },
-                    config.MODEL_M_SINGLE_PARAMETERS_PATH,
-                )
+            if patience is None:
+                if val_loss < best_val_loss:
+                    best_val_loss = val_loss
+                    torch.save(
+                        {
+                            "model": self.model.state_dict(),
+                            "optimizer": self.optimizer.state_dict(),
+                            "epoch": epoch + 1,
+                        },
+                        config.MODEL_M_SINGLE_PARAMETERS_PATH,
+                    )
 
             else:
                 if val_loss < best_val_loss:
@@ -596,7 +597,7 @@ class Trainer:
     def rollout_fit(self, train_loader, val_loader, epochs, horizon, patience: int | None = None):
     
         if patience is None:
-            max_epochs = epochs if epochs is not None else config.V_TOTAL_EPOCHS
+            max_epochs = epochs if epochs is not None else config.M_TOTAL_EPOCHS
         else:
             max_epochs = epochs if epochs is not None else config.MAX_EPOCHS
 
@@ -622,16 +623,17 @@ class Trainer:
                 }
             )
 
-            if val_loss < best_val_loss:
-                best_val_loss = val_loss
-                torch.save(
-                    {
-                        "model": self.model.state_dict(),
-                        "optimizer": self.optimizer.state_dict(),
-                        "epoch": epoch + 1,
-                    },
-                    config.MODEL_M_ROLLOUT_PARAMETERS_PATH,
-                )
+            if patience is None:
+                if val_loss < best_val_loss:
+                    best_val_loss = val_loss
+                    torch.save(
+                        {
+                            "model": self.model.state_dict(),
+                            "optimizer": self.optimizer.state_dict(),
+                            "epoch": epoch + 1,
+                        },
+                        config.MODEL_M_ROLLOUT_PARAMETERS_PATH,
+                    )
 
             else:
                 if val_loss < best_val_loss:
@@ -670,11 +672,11 @@ def single_step_pipeline(model, optimizer, scheduler, device):
         config={
             "initial_learning_rate": config.M_LEARNING_RATE,
             "batch_size": config.M_BATCH_SIZE,
-            "total_epochs": config.M_TOTAL_EPOCHS,
+            "epoch_cap": config.MAX_EPOCHS,
         },
     ) as run:
         trainer = Trainer(model, optimizer, scheduler, run, device, pos_weight)
-        trainer.single_fit(train_loader, val_loader, epochs=config.M_TOTAL_EPOCHS, patience = config.PATIENCE)
+        trainer.single_fit(train_loader, val_loader, epochs=config.MAX_EPOCHS, patience = config.PATIENCE)
 
 
 def rollout_pipeline(model, optimizer, scheduler, device):
@@ -697,14 +699,14 @@ def rollout_pipeline(model, optimizer, scheduler, device):
         config={
             "initial_learning_rate": optimizer.param_groups[0]["lr"],
             "batch_size": config.M_BATCH_SIZE,
-            "total_epochs": config.M_TOTAL_EPOCHS,
+            "epoch_cap": config.MAX_EPOCHS,
         },
     ) as run:
         trainer = Trainer(model, optimizer, scheduler, run, device, pos_weight)
         trainer.rollout_fit(
             train_loader,
             val_loader,
-            epochs=config.M_TOTAL_EPOCHS,
+            epochs=config.MAX_EPOCHS,
             horizon=config.M_ROLLOUT_LENGTH,
             patience = config.PATIENCE
         )

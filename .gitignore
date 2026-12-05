@@ -16,3 +16,6 @@ data/
 
 #WandB
 wandb/
+
+
+echo "*.pth" >> .gitignore
