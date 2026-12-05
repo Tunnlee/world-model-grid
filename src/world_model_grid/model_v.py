@@ -72,7 +72,9 @@ class BaseDataset(Dataset):
 
     def compute_weight_distribution(self):
         counts = torch.bincount(self.targets.flatten(), minlength=config.NUM_CHANNELS)
-        return counts.sum() / (config.NUM_CHANNELS * counts)
+        class_weight = counts.sum() / (config.NUM_CHANNELS * counts)
+        class_weight[1] = class_weight[1] ** 0.75
+        return class_weight
 
     def target_device(self):
         return self.device_target
@@ -336,7 +338,7 @@ def pipeline(model, optimizer, scheduler, device):
 
     with wandb.init(
         project="World-model-grid-model-v",
-        name="long-run-01",
+        name="new-obstacle-class-weight(^0.75)-03",
         config={
             "initial_learning_rate": config.V_LEARNING_RATE,
             "batch_size": config.V_BATCH_SIZE,
@@ -421,7 +423,7 @@ def main():
     vision_model = ModelV().to(device)
     optimizer = optim.Adam(vision_model.parameters(), lr=config.V_LEARNING_RATE)
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, mode="min", factor=0.5, patience=5, min_lr=1e-6
+        optimizer, mode="min", factor=0.5, patience=3, min_lr=1e-6
     )
 
     if sys.argv[1] == "train":
