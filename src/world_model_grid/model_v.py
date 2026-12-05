@@ -360,6 +360,13 @@ def pipeline(model, optimizer, scheduler, device):
         )
         trainer.fit(train_loader, val_loader, patience=config.PATIENCE)
 
+        artifact = wandb.Artifact("model-v", type="model")
+        artifact.add_file(
+        config.MODEL_V_PARAMETERS_PATH,
+        name="model_v_parameters.pth",
+        )
+        run.log_artifact(artifact, aliases=["latest", "best"])
+
 
 def save_recon_samples(num_samples: int = 6) -> None:
     device = torch.device("cpu")

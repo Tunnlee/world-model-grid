@@ -678,14 +678,15 @@ def single_step_pipeline(model, optimizer, scheduler, device):
         trainer = Trainer(model, optimizer, scheduler, run, device, pos_weight)
         trainer.single_fit(train_loader, val_loader, epochs=config.MAX_EPOCHS, patience = config.PATIENCE)
 
+        artifact = wandb.Artifact("model-m-single", type="model")
+        artifact.add_file(
+        config.MODEL_M_SINGLE_PARAMETERS_PATH,
+        name="model_m_single_parameters.pth",
+        )           
+        run.log_artifact(artifact, aliases=["latest", "best"])
+
 
 def rollout_pipeline(model, optimizer, scheduler, device):
-    checkpoint = torch.load(
-        config.MODEL_M_SINGLE_PARAMETERS_PATH, map_location=device, weights_only=True
-    )
-    model.load_state_dict(checkpoint["model"])
-    optimizer.load_state_dict(checkpoint["optimizer"])
-
     manager = DataManager(device)
     manager.reset(mode="train", rollout=True)
     train_loader = manager.get_dataloader()
@@ -697,11 +698,20 @@ def rollout_pipeline(model, optimizer, scheduler, device):
         project="World-model-grid-model-m",
         name="test-run-01",
         config={
-            "initial_learning_rate": optimizer.param_groups[0]["lr"],
             "batch_size": config.M_BATCH_SIZE,
             "epoch_cap": config.MAX_EPOCHS,
         },
     ) as run:
+        artifact = run.use_artifact("model-m-single:v0", type="model")
+        path = artifact.file(root=config.WANDB_WEIGHTS_DIR)
+        checkpoint = torch.load(path, map_location=device, weights_only=True)
+
+        model.load_state_dict(checkpoint["model"])
+        optimizer.load_state_dict(checkpoint["optimizer"])
+
+        run.config["initial_learning_rate"] = optimizer.param_groups[0]["lr"]
+
+
         trainer = Trainer(model, optimizer, scheduler, run, device, pos_weight)
         trainer.rollout_fit(
             train_loader,
@@ -710,6 +720,13 @@ def rollout_pipeline(model, optimizer, scheduler, device):
             horizon=config.M_ROLLOUT_LENGTH,
             patience = config.PATIENCE
         )
+
+        artifact = wandb.Artifact("model-m-rollout", type="model")
+        artifact.add_file(
+        config.MODEL_M_ROLLOUT_PARAMETERS_PATH,
+        name="model_m_rollout_parameters.pth",
+        )
+        run.log_artifact(artifact, aliases=["latest", "best"])
 
 
 def main():

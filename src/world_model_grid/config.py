@@ -51,6 +51,9 @@ MODEL_M_ROLLOUT_PARAMETERS_PATH = os.path.join(
     WEIGHT_DIR, "model_m_rollout_parameters.pth"
 )
 
+
+WANDB_WEIGHTS_DIR = os.path.join(WEIGHT_DIR, "wandb")
+
 # 5 Collect data
 TOTAL_EPISODES_TRAIN = 100000
 TOTAL_EPISODES_VAL = 10000
