@@ -428,7 +428,7 @@ def main():
     vision_model = ModelV().to(device)
     optimizer = optim.Adam(vision_model.parameters(), lr=config.V_LEARNING_RATE)
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, mode="min", factor=0.5, patience=3, min_lr=1e-6
+        optimizer, mode="min", factor=0.5, patience=5, min_lr=1e-6
     )
 
     if sys.argv[1] == "train":
