@@ -8,7 +8,7 @@ Dự án lấy cảm hứng từ *World Models* của David Ha và Jürgen Schmi
 
 - **Môi trường** `GridEnv8x8` có 5–10 vật cản tĩnh và một agent với bốn hành động. Observation là mảng `float32` shape `(3, 8, 8)`, với ba kênh one-hot cho ô trống, vật cản và agent. Bước an toàn thưởng `+1`. Va chạm hoặc ra ngoài biên thưởng `-10` và bật `terminated`. Episode sống đến giới hạn 100 bước sẽ bật `truncated`.
 - **Model V** là autoencoder xác định, nén 192 giá trị của observation xuống latent 16 chiều. Decoder dự đoán ba lớp cho mỗi ô bằng cross-entropy có trọng số lớp.
-- **Model M** nhận latent hiện tại và action one-hot để dự đoán latent kế tiếp, reward và termination logit. Pipeline trên `main` hỗ trợ huấn luyện một bước rồi fine-tune rollout nhiều bước.
+- **Model M** nhận latent hiện tại và action one-hot để dự đoán latent kế tiếp, reward và termination logit. Pipeline hỗ trợ huấn luyện một bước rồi fine-tune rollout nhiều bước.
 - **Policy** sẽ được huấn luyện trong môi trường tưởng tượng, sau đó đánh giá theo khả năng sống sót.
 
 ## Cài đặt và chạy test
@@ -20,9 +20,19 @@ uv sync --locked
 uv run pytest
 ```
 
+Các lệnh train dùng Weights & Biases để log. Đặt `WANDB_MODE=offline` khi muốn lưu log trên máy.
+
 ## Thu thập dữ liệu
 
-Collector tạo 100.000 episode train hoặc 10.000 episode validation. Mỗi split gồm 70% episode dùng policy ngẫu nhiên và 30% dùng random walk ưu tiên hành động an toàn ở bước kế tiếp. Gọi trực tiếp `collect()` để tạo từng split.
+Collector tạo 100.000 episode train hoặc 10.000 episode validation. Mỗi split gồm 70% episode dùng policy ngẫu nhiên và 30% dùng random walk ưu tiên hành động an toàn ở bước kế tiếp. Trên `rewrite-model-v`, dùng CLI để tạo từng split.
+
+```bash
+mkdir -p data
+uv run python -m world_model_grid.collect_data collect train
+uv run python -m world_model_grid.collect_data collect val
+```
+
+Trên `main`, gọi trực tiếp `collect()`.
 
 ```bash
 mkdir -p data
@@ -50,13 +60,21 @@ uv run python -m world_model_grid.model_v recon
 
 ### Bản đang thử trên `rewrite-model-v`
 
-Bản viết lại thêm một lớp `Linear(64, 64)` vào encoder và một lớp vào decoder, dùng SiLU và tính class weight một lần từ tập train. Cấu hình thử nghiệm dùng batch size `1024`, LR `0.002`, scheduler `ReduceLROnPlateau` và early stopping. CLI hiện có mode `train` và `recon`.
+Bản viết lại thêm một lớp `Linear(64, 64)` vào encoder và một lớp vào decoder, dùng SiLU và tính class weight một lần từ tập train. Cấu hình hiện tại lấy riêng trọng số vật cản lũy thừa `0.75`, dùng Adam với batch size `1024` và LR ban đầu `0.002`. Scheduler `ReduceLROnPlateau` dùng `patience=3` và `factor=0.5`. Early stopping dùng `patience=15` với giới hạn 1.000 epoch.
 
-Checkpoint trên nhánh này bọc weights trong key `model` cùng optimizer state và epoch. Đường đọc checkpoint của `recon` và `collect_data.encode()` còn cần cập nhật để dùng định dạng đó. Khi chuyển sang encoder mới, cần encode lại hai split và huấn luyện lại Model M theo latent mới. [Nhánh `rewrite-model-v`](https://github.com/Tunnlee/world-model-grid/tree/rewrite-model-v)
+```bash
+uv run python -m world_model_grid.model_v train
+uv run python -m world_model_grid.model_v recon
+```
+
+- `train` dùng hai split dữ liệu thô, log `train/avg_loss` và `val/avg_loss` riêng, rồi lưu checkpoint có validation loss thấp nhất vào `weights/model_v_parameters.pth`. Lệnh này có thể ghi đè checkpoint đi kèm repo.
+- `recon` dùng checkpoint và tập validation để tạo ảnh reconstruction trên CPU tại `results/model_v_recon.png`.
+
+Checkpoint trên nhánh này bọc weights trong key `model` cùng optimizer state và epoch. `recon` và `collect_data.encode()` đọc weights từ key này. [Báo cáo các lượt train và thử nghiệm trọng số vật cản của Model V v2](docs/experiments/model_v%20v2/README.md)
 
 ## Model M
 
-Các lệnh dưới đây áp dụng cho pipeline `single` và `rollout` trên `main`. Trước khi train, dùng checkpoint Model V baseline để encode tập dữ liệu.
+Các lệnh dưới đây áp dụng cho pipeline `single` và `rollout` trên cả `main` và `rewrite-model-v`. Trước khi train, encode hai split bằng checkpoint Model V của nhánh đang dùng. Khi đổi encoder, cần encode lại hai split và huấn luyện lại Model M theo latent mới.
 
 ```bash
 uv run python -m world_model_grid.collect_data encode train
@@ -67,7 +85,9 @@ uv run python -m world_model_grid.model_m rollout
 
 Hai lệnh encode tạo `data/encoded_train_dataset.npz` và `data/encoded_val_dataset.npz`. Chúng thay observation trong `states` và `next_states` bằng latent, đồng thời giữ action, reward và nhãn termination.
 
-`single` học từ từng transition và lưu checkpoint tốt nhất vào `weights/model_m_single_parameters.pth`. `rollout` khởi tạo từ checkpoint này, đưa latent dự đoán ở mỗi bước vào bước tiếp theo và lưu kết quả vào `weights/model_m_rollout_parameters.pth`. Horizon mặc định là 30. Dataset rollout lấy 30 bước đầu của các episode dài hơn 30 bước, nên các prefix này chỉ chứa bước an toàn.
+Cả hai giai đoạn train dùng batch size `1024` và `20` epoch. `single` khởi tạo Adam với LR `0.003`.
+
+`single` học từ từng transition và lưu checkpoint tốt nhất vào `weights/model_m_single_parameters.pth`. `rollout` nạp model và optimizer từ checkpoint này, đưa latent dự đoán ở mỗi bước vào bước tiếp theo và lưu checkpoint tốt nhất vào `weights/model_m_rollout_parameters.pth`. Horizon mặc định là 30. Dataset rollout lấy 30 bước đầu của các episode dài hơn 30 bước, nên các prefix này chỉ chứa bước an toàn.
 
 ## Kho lưu trữ thí nghiệm
 
