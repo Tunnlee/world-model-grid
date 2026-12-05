@@ -151,6 +151,11 @@ class MetricTracker:
         if counts is not None:
             self._counts[key] += counts
 
+    def metric_key(self, name: str):
+        if not self.prefix:
+            return name
+        return f"{self.prefix}/{name}"
+
     def update(self, logits, targs):
         self._has_updated = True
         batch_size = torch.tensor(
@@ -173,7 +178,7 @@ class MetricTracker:
 
     def compute(self):
         metrics = {
-            key: (self._sums[key] / self._counts[key]).item()
+            self.metric_key(key): (self._sums[key] / self._counts[key]).item()
             for key in self._weighted_keys
         }
         if not self._has_updated:
@@ -190,11 +195,11 @@ class MetricTracker:
 
         metrics.update(
             {
-                "agent_accuracy": agent_accuracy.item(),
-                "exact_map": exact_map.item(),
-                "obs_recall": obs_recall.item(),
-                "obs_precision": obs_precision.item(),
-                "obstacle_f1": obstacle_f1.item(),
+                self.metric_key("agent_accuracy"): agent_accuracy.item(),
+                self.metric_key("exact_map"): exact_map.item(),
+                self.metric_key("obs_recall"): obs_recall.item(),
+                self.metric_key("obs_precision"): obs_precision.item(),
+                self.metric_key("obstacle_f1"): obstacle_f1.item(),
             }
         )
 
@@ -213,7 +218,7 @@ class Trainer:
     def train_epoch(self, train_loader):
         self.model.train()
         tracker = MetricTracker(device=self.device)
-        tracker.prefex = "train"
+        tracker.prefix = "train"
         criterion = nn.CrossEntropyLoss(weight=self.class_weight)
 
         for inputs, targets in train_loader:
@@ -263,10 +268,10 @@ class Trainer:
         epochs: int | None = None,
         patience: int | None = None,
     ):
-        if epochs is None:
-            max_epochs = (
-                config.MAX_EPOCHS if patience is not None else config.V_TOTAL_EPOCHS
-            )
+        if patience is None:
+            max_epochs = epochs if epochs is not None else config.V_TOTAL_EPOCHS
+        else:
+            max_epochs = epochs if epochs is not None else config.MAX_EPOCHS
 
         best_val_loss = float("inf")
         counter = 0
@@ -357,14 +362,14 @@ def pipeline(model, optimizer, scheduler, device):
 
 
 def save_recon_samples(num_samples: int = 6) -> None:
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cpu")
     vision_model = ModelV().to(device)
     vision_model.load_state_dict(
         torch.load(
-            config.MODEL_V_PARAMETERS_PATH["model"],
+            config.MODEL_V_PARAMETERS_PATH,
             map_location=device,
             weights_only=True,
-        )
+        )["model"]
     )
     vision_model.eval()
     manager = DataManager(device=device)

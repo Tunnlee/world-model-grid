@@ -176,7 +176,7 @@ class DataManager:
         self.dataset = BaseDataset(
             processed_data,
             device=self.device,
-            horizon=self.horizon if self.rollout else None,
+            horizon=self.horizon,
         )
 
     def get_pos_weight(self):
@@ -405,7 +405,7 @@ class Trainer:
                 preds, targets
             )
 
-            tracker.add_weighted("total_loss", total_loss, batch_size)
+            tracker.add_weighted("avg_loss", total_loss, batch_size)
             tracker.add_weighted("state_loss", state_loss, batch_size)
             tracker.add_weighted("reward_loss", reward_loss, batch_size)
             tracker.add_weighted("term_loss", term_loss, batch_size)
@@ -437,7 +437,7 @@ class Trainer:
                     preds, targets
                 )
 
-                tracker.add_weighted("total_loss", total_loss, batch_size)
+                tracker.add_weighted("avg_loss", total_loss, batch_size)
                 tracker.add_weighted("state_loss", state_loss, batch_size)
                 tracker.add_weighted("reward_loss", reward_loss, batch_size)
                 tracker.add_weighted("term_loss", term_loss, batch_size)
@@ -474,7 +474,7 @@ class Trainer:
                     preds, horizon_target
                 )
 
-                tracker.add_weighted(f"total_loss", loss, batch_size)
+                tracker.add_weighted(f"avg_loss", loss, batch_size)
                 tracker.add_weighted(f"state_loss", state_loss, batch_size)
                 tracker.add_weighted(f"reward_loss", reward_loss, batch_size)
                 tracker.add_weighted(f"term_loss", term_loss, batch_size)
@@ -521,7 +521,7 @@ class Trainer:
                     )
                     tracker.update(current_z, preds, horizon_target, include_term=False)
 
-                    tracker.add_weighted(f"total_loss", loss, batch_size)
+                    tracker.add_weighted(f"avg_loss", loss, batch_size)
                     tracker.add_weighted(f"state_loss", state_loss, batch_size)
                     tracker.add_weighted(f"reward_loss", reward_loss, batch_size)
                     tracker.add_weighted(f"term_loss", term_loss, batch_size)
@@ -535,10 +535,11 @@ class Trainer:
         for epoch in range(epochs):
             train_metrics = self.single_train_epoch(train_loader)
             val_metrics = self.single_val_epoch(val_loader)
+            train_loss = next(value for key, value in train_metrics.items() if key.endswith(("avg_loss")))
             val_loss = next(
                 value
                 for key, value in val_metrics.items()
-                if key.endswith("total_loss")
+                if key.endswith("avg_loss")
             )
             self.scheduler.step(val_loss)
 
@@ -567,10 +568,11 @@ class Trainer:
         for epoch in range(epochs):
             train_metrics = self.rollout_train_epoch(train_loader, horizon)
             val_metrics = self.rollout_val_epoch(val_loader, horizon)
+            train_loss = next(value for key, value in train_metrics.items() if key.endswith(("avg_loss")))
             val_loss = next(
                 value
                 for key, value in val_metrics.items()
-                if key.endswith("total_loss")
+                if key.endswith("avg_loss")
             )
             self.scheduler.step(val_loss)
 

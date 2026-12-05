@@ -164,7 +164,7 @@ def encode(mode):
     vision_model.load_state_dict(
         torch.load(
             config.MODEL_V_PARAMETERS_PATH, map_location=device, weights_only=True
-        )
+        )["model"]
     )
     vision_model.eval()
 
@@ -195,6 +195,6 @@ def encode(mode):
 
 if __name__ == "__main__":
     if sys.argv[1] == "collect":
-        main(sys.argv[2].strip().lower())
+        collect(sys.argv[2].strip().lower())
     if sys.argv[1] == "encode":
         encode(sys.argv[2].strip().lower())
