@@ -530,9 +530,16 @@ class Trainer:
 
             return tracker.compute()
 
-    def single_fit(self, train_loader, val_loader, epochs):
+    def single_fit(self, train_loader, val_loader, epochs, patience: int | None = None):
+        if patience is None:
+            max_epochs = epochs if epochs is not None else config.V_TOTAL_EPOCHS
+        else:
+            max_epochs = epochs if epochs is not None else config.MAX_EPOCHS
+
+
         best_val_loss = float("inf")
-        for epoch in range(epochs):
+        counter = 0
+        for epoch in range(max_epochs):
             train_metrics = self.single_train_epoch(train_loader)
             val_metrics = self.single_val_epoch(val_loader)
             train_loss = next(value for key, value in train_metrics.items() if key.endswith(("avg_loss")))
@@ -547,7 +554,7 @@ class Trainer:
                 {
                     **train_metrics,
                     **val_metrics,
-                    "epoch": epoch,
+                    "epoch": epoch+1,
                     "learning_rate": self.optimizer.param_groups[0]["lr"],
                 }
             )
@@ -558,14 +565,44 @@ class Trainer:
                     {
                         "model": self.model.state_dict(),
                         "optimizer": self.optimizer.state_dict(),
+                        "epoch": epoch + 1,
                     },
-                    config.MODEL_M_SINGLE_PARAMETERS_PATH,
+                    config.MODEL_V_PARAMETERS_PATH,
                 )
 
-    def rollout_fit(self, train_loader, val_loader, epochs, horizon):
+            else:
+                if val_loss < best_val_loss:
+                    best_val_loss = val_loss
+                    torch.save(
+                        {
+                            "model": self.model.state_dict(),
+                            "optimizer": self.optimizer.state_dict(),
+                            "epoch": epoch + 1,
+                        },
+                        config.MODEL_V_PARAMETERS_PATH,
+                    )
+                    counter = 0
+
+                else:
+                    counter += 1
+
+                if counter == patience:
+                    break
+
+            print(
+                f"Epoch: {epoch + 1} | Train Loss: {train_loss:.9f} | Val Loss: {val_loss:.9f} | Best Val Loss: {best_val_loss:.9f}"
+            )
+
+    def rollout_fit(self, train_loader, val_loader, epochs, horizon, patience: int | None = None):
+    
+        if patience is None:
+            max_epochs = epochs if epochs is not None else config.V_TOTAL_EPOCHS
+        else:
+            max_epochs = epochs if epochs is not None else config.MAX_EPOCHS
 
         best_val_loss = float("inf")
-        for epoch in range(epochs):
+        counter = 0
+        for epoch in range(max_epochs):
             train_metrics = self.rollout_train_epoch(train_loader, horizon)
             val_metrics = self.rollout_val_epoch(val_loader, horizon)
             train_loss = next(value for key, value in train_metrics.items() if key.endswith(("avg_loss")))
@@ -580,7 +617,7 @@ class Trainer:
                 {
                     **train_metrics,
                     **val_metrics,
-                    "epoch": epoch,
+                    "epoch": epoch+1,
                     "learning_rate": self.optimizer.param_groups[0]["lr"],
                 }
             )
@@ -591,10 +628,33 @@ class Trainer:
                     {
                         "model": self.model.state_dict(),
                         "optimizer": self.optimizer.state_dict(),
+                        "epoch": epoch + 1,
                     },
-                    config.MODEL_M_ROLLOUT_PARAMETERS_PATH,
+                    config.MODEL_V_PARAMETERS_PATH,
                 )
 
+            else:
+                if val_loss < best_val_loss:
+                    best_val_loss = val_loss
+                    torch.save(
+                        {
+                            "model": self.model.state_dict(),
+                            "optimizer": self.optimizer.state_dict(),
+                            "epoch": epoch + 1,
+                        },
+                        config.MODEL_V_PARAMETERS_PATH,
+                    )
+                    counter = 0
+
+                else:
+                    counter += 1
+
+                if counter == patience:
+                    break
+
+            print(
+                f"Epoch: {epoch + 1} | Train Loss: {train_loss:.9f} | Val Loss: {val_loss:.9f} | Best Val Loss: {best_val_loss:.9f}"
+            )
 
 def single_step_pipeline(model, optimizer, scheduler, device):
     manager = DataManager(device)
@@ -614,7 +674,7 @@ def single_step_pipeline(model, optimizer, scheduler, device):
         },
     ) as run:
         trainer = Trainer(model, optimizer, scheduler, run, device, pos_weight)
-        trainer.single_fit(train_loader, val_loader, epochs=config.M_TOTAL_EPOCHS)
+        trainer.single_fit(train_loader, val_loader, epochs=config.M_TOTAL_EPOCHS, patience = config.PATIENCE)
 
 
 def rollout_pipeline(model, optimizer, scheduler, device):
@@ -646,6 +706,7 @@ def rollout_pipeline(model, optimizer, scheduler, device):
             val_loader,
             epochs=config.M_TOTAL_EPOCHS,
             horizon=config.M_ROLLOUT_LENGTH,
+            patience = config.PATIENCE
         )
 
 
@@ -654,7 +715,7 @@ def main():
     dynamic_model = ModelM().to(device)
     optimizer = optim.Adam(dynamic_model.parameters(), lr=config.M_LEARNING_RATE)
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, mode="min", factor=0.5, patience=3, min_lr=1e-6
+        optimizer, mode="min", factor=0.5, patience=5, min_lr=1e-6
     )
 
     if sys.argv[1] == "single":
