@@ -67,3 +67,13 @@ Cột thay đổi giữ theo số liệu tổng hợp. Nếu trừ trực tiếp
 Trên biểu đồ, đường nâu là run mũ ¾, còn đường xanh lá là `long-run-01`. Exact Map và precision của run mũ ¾ tách lên khá rõ sau giai đoạn đầu. F1 cũng giữ được mức cao hơn về cuối, dù vẫn có vài lần tụt ngắn. Hai đường recall nằm sát nhau, với `long-run-01` nhỉnh hơn ở lần log cuối.
 
 Kết quả chưa đạt mục tiêu tăng recall. Tôi ghi nhận model bỏ sót thêm một phần nhỏ vật cản thật, trong khi precision, F1 và exact-map accuracy đều tăng. Run mũ ¾ cũng kết thúc sớm hơn 100 epoch và mất ít hơn khoảng 34 phút.
+
+### Chạy lại với seed khác
+
+Sau run mũ ¾ chạy 231 epoch, tôi thử lại với vài seed khác. Các lượt chạy lại đều cho kết quả kém xa run đầu.
+
+Biểu đồ `learning_rate` trên W&B cho thấy các lượt chạy lại hạ LR sớm hơn run đầu. Tôi chưa rõ vì sao kết quả chênh nhiều như vậy, và riêng biểu đồ LR chưa đủ để xác định nguyên nhân. Khả năng lặp lại giữa các seed là hạn chế của thí nghiệm hiện tại.
+
+### Hướng đi với Model M
+
+Tôi dự định dùng checkpoint tốt nhất của run mũ ¾ chạy 231 epoch. File checkpoint đã dùng để kiểm tra validation được lưu ở epoch 216. Tôi sẽ freeze Model V ở checkpoint này và dùng cùng encoder để encode cả tập train và validation. Sau đó tôi sẽ dùng hai tập latent đó để train Model M một bước trước khi chạy rollout.
