@@ -567,7 +567,7 @@ class Trainer:
                         "optimizer": self.optimizer.state_dict(),
                         "epoch": epoch + 1,
                     },
-                    config.MODEL_V_PARAMETERS_PATH,
+                    config.MODEL_M_SINGLE_PARAMETERS_PATH,
                 )
 
             else:
@@ -579,7 +579,7 @@ class Trainer:
                             "optimizer": self.optimizer.state_dict(),
                             "epoch": epoch + 1,
                         },
-                        config.MODEL_V_PARAMETERS_PATH,
+                        config.MODEL_M_SINGLE_PARAMETERS_PATH,
                     )
                     counter = 0
 
@@ -630,7 +630,7 @@ class Trainer:
                         "optimizer": self.optimizer.state_dict(),
                         "epoch": epoch + 1,
                     },
-                    config.MODEL_V_PARAMETERS_PATH,
+                    config.MODEL_M_ROLLOUT_PARAMETERS_PATH,
                 )
 
             else:
@@ -642,7 +642,7 @@ class Trainer:
                             "optimizer": self.optimizer.state_dict(),
                             "epoch": epoch + 1,
                         },
-                        config.MODEL_V_PARAMETERS_PATH,
+                        config.MODEL_M_ROLLOUT_PARAMETERS_PATH,
                     )
                     counter = 0
 
