@@ -9,11 +9,7 @@ Cả ba lượt dùng batch size `1024` và learning rate ban đầu `0.002`.
 | Tên trên W&B | Cách dừng |
 | --- | --- |
 | `test-run-01` | Chạy 80 epoch |
-<<<<<<< Updated upstream
 | `test-run-02` | Chạy 100 epoch |
-=======
-| `test-run-02` | `test-run-02` | Chạy 100 epoch |
->>>>>>> Stashed changes
 | `long-run-01` | Early stopping với `patience=15` và giới hạn cứng 1.000 epoch |
 
 ## Kết quả ở epoch cuối được log
@@ -30,11 +26,8 @@ Cả ba lượt dùng batch size `1024` và learning rate ban đầu `0.002`.
 | Thời gian chạy | 29.6 phút | 33.8 phút | 107.5 phút |
 
 Exact-map accuracy và obstacle precision tăng rõ nhất qua ba lượt. Từ lượt đầu đến lượt cuối, exact-map tăng **8,69 điểm phần trăm**, còn precision tăng **7,06 điểm phần trăm**. Recall cũng tăng từ **97,33% lên 98,52%**.
-<<<<<<< Updated upstream
-=======
 
 ![W&B Log](Images/1796379202522_62997682325115431_7800274134629818808_49a9fcbfc039b5ff9a3a363c75022d7e.jpg)
->>>>>>> Stashed changes
 
 ## Thí nghiệm tiếp theo
 
@@ -68,6 +61,8 @@ Cột thay đổi giữ theo số liệu tổng hợp. Nếu trừ trực tiếp
 - **Exact-map accuracy cuối lượt** đạt **26,95%**, cao hơn cả mức tốt nhất **18,12%** của `long-run-01`.
 
 ### Biểu đồ W&B
+
+![Biểu đồ W&B so sánh run mũ ¾ với long-run-01](Images/1796404525972_62997682325115431_7800274134629818808_73e0ddee6e3adfdb561605ac7f0236cb.jpg)
 
 Trên biểu đồ, đường nâu là run mũ ¾, còn đường xanh lá là `long-run-01`. Exact Map và precision của run mũ ¾ tách lên khá rõ sau giai đoạn đầu. F1 cũng giữ được mức cao hơn về cuối, dù vẫn có vài lần tụt ngắn. Hai đường recall nằm sát nhau, với `long-run-01` nhỉnh hơn ở lần log cuối.
 
