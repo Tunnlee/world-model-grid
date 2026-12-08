@@ -18,4 +18,4 @@ data/
 wandb/
 
 
-echo "*.pth" >> .gitignore
+*.pth
