@@ -22,6 +22,7 @@ class ModelM(nn.Module):
     def __init__(
         self,
         hidden_dim=config.M_HIDDEN_DIM,
+        end_dim = config.M_END_DIM,
         latent_dim=config.LATENT_DIM,
         num_action=config.NUM_ACTION,
     ):
@@ -30,7 +31,10 @@ class ModelM(nn.Module):
             nn.Linear(latent_dim + num_action, hidden_dim),
             nn.LayerNorm(hidden_dim),
             nn.SiLU(),
-            nn.Linear(hidden_dim, hidden_dim),
+            nn.Linear(hidden_dim, end_dim),
+            nn.LayerNorm(end_dim),
+            nn.SiLU(),
+            nn.Linear(end_dim, hidden_dim),
             nn.LayerNorm(hidden_dim),
             nn.SiLU(),
         )
@@ -97,8 +101,7 @@ class BaseDataset(Dataset):
 
         if termination_counts == 0 or safe_counts == 0:
             return self.terminations.new_tensor(1.0)
-        pos_weight = safe_counts / (termination_counts + 1e-8)
-        return pos_weight
+        return safe_counts / (termination_counts + 1e-8)
 
     def __len__(self):
         return self.rewards.shape[0]
@@ -126,14 +129,14 @@ class BaseDataset(Dataset):
 class DataManager:
     def __init__(
         self,
-        device: torch.device | None = None,
+        device: torch.device = torch.device("cpu"),
     ):
         self.device = device
 
-    def reset(self, mode: str, rollout: bool = False, horizon: int | None = None):
+    def reset(self, mode: str, rollout: bool = False, horizon: int = config.M_ROLLOUT_LENGTH):
         self.rollout = rollout
         if rollout:
-            self.horizon = horizon if horizon is not None else config.M_ROLLOUT_LENGTH
+            self.horizon = horizon
         else:
             self.horizon = None
 
@@ -184,7 +187,6 @@ class DataManager:
 
     def get_dataloader(self, batch_size: int = config.M_BATCH_SIZE):
         pin_memory = (
-            self.device is not None
             and self.device.type == "cuda"
             and self.dataset.target_device().type == "cpu"
         )
@@ -198,7 +200,7 @@ class DataManager:
 
 
 class MetricTracker:
-    def __init__(self, device: torch.device | None = None):
+    def __init__(self, device: torch.device = torch.device("cpu")):
         self.device = device
         self.reset()
 
@@ -668,7 +670,7 @@ def single_step_pipeline(model, optimizer, scheduler, device):
 
     with wandb.init(
         project="World-model-grid-model-m",
-        name="test-run-01",
+        name="single-new-architect-01",
         config={
             "initial_learning_rate": config.M_LEARNING_RATE,
             "batch_size": config.M_BATCH_SIZE,
@@ -676,7 +678,7 @@ def single_step_pipeline(model, optimizer, scheduler, device):
         },
     ) as run:
         trainer = Trainer(model, optimizer, scheduler, run, device, pos_weight)
-        trainer.single_fit(train_loader, val_loader, epochs=config.MAX_EPOCHS, patience = config.PATIENCE)
+        trainer.single_fit(train_loader, val_loader, epochs=config.M_TOTAL_EPOCHS)
 
         artifact = wandb.Artifact("model-m-single", type="model")
         artifact.add_file(
@@ -696,7 +698,7 @@ def rollout_pipeline(model, optimizer, scheduler, device):
 
     with wandb.init(
         project="World-model-grid-model-m",
-        name="test-run-01",
+        name="rollout-run-01",
         config={
             "batch_size": config.M_BATCH_SIZE,
             "epoch_cap": config.MAX_EPOCHS,

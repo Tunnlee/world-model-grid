@@ -143,3 +143,12 @@ Ngày 15, 16, 17:
     Hướng đi:
         Fine-tune lại model_v và train model_m
         Qua nhuc dau roi
+
+Ngày 18,19:
+    Fine tune và làm ablation với model V
+    Train Mode M
+
+Ngày 20:
+    Chỉnh sửa architect Model M vì không tìm ra được lỗi khiến metric không như mong muốn
+
+Ngày 21:

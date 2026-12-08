@@ -87,7 +87,7 @@ class BaseDataset(Dataset):
 
 
 class DataManager:
-    def __init__(self, device: torch.device | None = None):
+    def __init__(self, device: torch.device = torch.device("cpu")):
         self.device = device
 
     def reset(self, mode):
@@ -110,7 +110,6 @@ class DataManager:
 
     def get_dataloader(self, batch_size: int = config.V_BATCH_SIZE):
         pin_memory = (
-            self.device is not None
             and self.device.type == "cuda"
             and self.dataset.target_device().type == "cpu"
         )
@@ -124,7 +123,7 @@ class DataManager:
 
 
 class MetricTracker:
-    def __init__(self, device):
+    def __init__(self, device: torch.device = torch.device("cpu")):
         self.device = device
         self.reset()
 
