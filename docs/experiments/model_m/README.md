@@ -1,4 +1,4 @@
-# Model M — Hai lượt train đầu
+# Model M — Baseline một bước và rollout
 
 Tôi dùng hai lượt train một bước đầu tiên để lấy mốc cho các thí nghiệm Model M. Cả hai được ghi trong project `World-model-grid-model-m` trên W&B.
 
@@ -39,3 +39,11 @@ Cả hai lượt bắt được khoảng **79–80%** số bước termination t
 ## Checkpoint trên W&B
 
 Khi đối chiếu sáu phiên bản artifact trong project, alias `best` của `model-m-single` đang trỏ tới checkpoint của `test-run-02`. Alias được gán khi mỗi lượt upload checkpoint tốt nhất của mình. Để so chất lượng hai checkpoint, cần đối chiếu validation loss tại epoch đã lưu của từng checkpoint. Bảng trên ghi số liệu ở epoch cuối mỗi lượt.
+
+## Rollout — `rollout-run-01`
+
+Ở đầu run, state loss có lúc tăng lên gần 2,9. Trong đoạn đó, term loss, reward loss và safe reward MAE giảm sau cú nhảy đầu run. Cosine similarity cũng giảm, còn step-copy ratio tăng lên gần 1. Khi state loss hạ dần, term loss và hai chỉ số reward lại tăng.
+
+Điều tôi thấy lạ nhất là **cả sáu đường validation cùng chững lại** vào khoảng `Step` 25–40 trên W&B. Trục này đánh số các lần log theo epoch. Từ đó, state loss giữ quanh 2,37, step-copy ratio quanh 0,96 và cosine similarity quanh 0,18. Term loss giữ quanh 2,65, reward loss quanh 7,3 và safe reward MAE quanh 1,23.
+
+Nhìn các đường phẳng cùng lúc, tôi nghi optimizer đã tìm được một nghiệm thỏa hiệp giữa dự đoán state, reward và termination rồi khó thoát khỏi vùng đó. Tôi tạm để ngỏ nguyên nhân.
