@@ -22,7 +22,7 @@ class ModelM(nn.Module):
     def __init__(
         self,
         hidden_dim=config.M_HIDDEN_DIM,
-        end_dim = config.M_END_DIM,
+        end_dim=config.M_END_DIM,
         latent_dim=config.LATENT_DIM,
         num_action=config.NUM_ACTION,
     ):
@@ -133,7 +133,9 @@ class DataManager:
     ):
         self.device = device
 
-    def reset(self, mode: str, rollout: bool = False, horizon: int = config.M_ROLLOUT_LENGTH):
+    def reset(
+        self, mode: str, rollout: bool = False, horizon: int = config.M_ROLLOUT_LENGTH
+    ):
         self.rollout = rollout
         if rollout:
             self.horizon = horizon
@@ -187,8 +189,7 @@ class DataManager:
 
     def get_dataloader(self, batch_size: int = config.M_BATCH_SIZE):
         pin_memory = (
-            and self.device.type == "cuda"
-            and self.dataset.target_device().type == "cpu"
+            self.device.type == "cuda" and self.dataset.target_device().type == "cpu"
         )
 
         return DataLoader(
@@ -356,9 +357,9 @@ class Trainer:
         model: ModelM,
         optimizer: optim.Optimizer,
         scheduler: optim.lr_scheduler,
-        run: wandb.run,
         device: torch.device,
         pos_weight: torch.Tensor,
+        run: wandb.run | None = None,
     ):
 
         self.model = model.to(device)
@@ -538,17 +539,18 @@ class Trainer:
         else:
             max_epochs = epochs if epochs is not None else config.MAX_EPOCHS
 
-
         best_val_loss = float("inf")
         counter = 0
         for epoch in range(max_epochs):
             train_metrics = self.single_train_epoch(train_loader)
             val_metrics = self.single_val_epoch(val_loader)
-            train_loss = next(value for key, value in train_metrics.items() if key.endswith(("avg_loss")))
-            val_loss = next(
+            train_loss = next(
                 value
-                for key, value in val_metrics.items()
-                if key.endswith("avg_loss")
+                for key, value in train_metrics.items()
+                if key.endswith(("avg_loss"))
+            )
+            val_loss = next(
+                value for key, value in val_metrics.items() if key.endswith("avg_loss")
             )
             self.scheduler.step(val_loss)
 
@@ -556,7 +558,7 @@ class Trainer:
                 {
                     **train_metrics,
                     **val_metrics,
-                    "epoch": epoch+1,
+                    "epoch": epoch + 1,
                     "learning_rate": self.optimizer.param_groups[0]["lr"],
                 }
             )
@@ -596,8 +598,10 @@ class Trainer:
                 f"Epoch: {epoch + 1} | Train Loss: {train_loss:.9f} | Val Loss: {val_loss:.9f} | Best Val Loss: {best_val_loss:.9f}"
             )
 
-    def rollout_fit(self, train_loader, val_loader, epochs, horizon, patience: int | None = None):
-    
+    def rollout_fit(
+        self, train_loader, val_loader, epochs, horizon, patience: int | None = None
+    ):
+
         if patience is None:
             max_epochs = epochs if epochs is not None else config.M_TOTAL_EPOCHS
         else:
@@ -608,11 +612,13 @@ class Trainer:
         for epoch in range(max_epochs):
             train_metrics = self.rollout_train_epoch(train_loader, horizon)
             val_metrics = self.rollout_val_epoch(val_loader, horizon)
-            train_loss = next(value for key, value in train_metrics.items() if key.endswith(("avg_loss")))
-            val_loss = next(
+            train_loss = next(
                 value
-                for key, value in val_metrics.items()
-                if key.endswith("avg_loss")
+                for key, value in train_metrics.items()
+                if key.endswith(("avg_loss"))
+            )
+            val_loss = next(
+                value for key, value in val_metrics.items() if key.endswith("avg_loss")
             )
             self.scheduler.step(val_loss)
 
@@ -620,7 +626,7 @@ class Trainer:
                 {
                     **train_metrics,
                     **val_metrics,
-                    "epoch": epoch+1,
+                    "epoch": epoch + 1,
                     "learning_rate": self.optimizer.param_groups[0]["lr"],
                 }
             )
@@ -659,6 +665,7 @@ class Trainer:
             print(
                 f"Epoch: {epoch + 1} | Train Loss: {train_loss:.9f} | Val Loss: {val_loss:.9f} | Best Val Loss: {best_val_loss:.9f}"
             )
+
 
 def single_step_pipeline(model, optimizer, scheduler, device):
     manager = DataManager(device)
@@ -677,14 +684,14 @@ def single_step_pipeline(model, optimizer, scheduler, device):
             "epoch_cap": config.MAX_EPOCHS,
         },
     ) as run:
-        trainer = Trainer(model, optimizer, scheduler, run, device, pos_weight)
+        trainer = Trainer(model, optimizer, scheduler, device, pos_weight, run)
         trainer.single_fit(train_loader, val_loader, epochs=config.M_TOTAL_EPOCHS)
 
         artifact = wandb.Artifact("model-m-single", type="model")
         artifact.add_file(
-        config.MODEL_M_SINGLE_PARAMETERS_PATH,
-        name="model_m_single_parameters.pth",
-        )           
+            config.MODEL_M_SINGLE_PARAMETERS_PATH,
+            name="model_m_single_parameters.pth",
+        )
         run.log_artifact(artifact, aliases=["latest", "best"])
 
 
@@ -704,7 +711,7 @@ def rollout_pipeline(model, optimizer, scheduler, device):
             "epoch_cap": config.MAX_EPOCHS,
         },
     ) as run:
-        artifact = run.use_artifact("model-m-single:v0", type="model")
+        artifact = run.use_artifact("model-m-single:v3", type="model")
         path = artifact.file(root=config.WANDB_WEIGHTS_DIR)
         checkpoint = torch.load(path, map_location=device, weights_only=True)
 
@@ -713,22 +720,45 @@ def rollout_pipeline(model, optimizer, scheduler, device):
 
         run.config["initial_learning_rate"] = optimizer.param_groups[0]["lr"]
 
-
-        trainer = Trainer(model, optimizer, scheduler, run, device, pos_weight)
+        trainer = Trainer(model, optimizer, scheduler, device, pos_weight, run)
         trainer.rollout_fit(
             train_loader,
             val_loader,
-            epochs=config.MAX_EPOCHS,
+            epochs=config.M_TOTAL_EPOCHS,
             horizon=config.M_ROLLOUT_LENGTH,
-            patience = config.PATIENCE
         )
 
         artifact = wandb.Artifact("model-m-rollout", type="model")
         artifact.add_file(
-        config.MODEL_M_ROLLOUT_PARAMETERS_PATH,
-        name="model_m_rollout_parameters.pth",
+            config.MODEL_M_ROLLOUT_PARAMETERS_PATH,
+            name="model_m_rollout_parameters.pth",
         )
         run.log_artifact(artifact, aliases=["latest", "best"])
+
+
+def metrics(model, optimizer, scheduler, device):
+    manager = DataManager(device)
+    manager.reset(mode="train", rollout=False)
+    pos_weight = manager.get_pos_weight()
+    manager.reset(mode="val", rollout=False)
+    val_loader = manager.get_dataloader()
+
+    api = wandb.Api()
+    artifact = api.artifact("World-model-grid-model-m/model-m-rollout:v3", type = "model")
+    path = artifact.file(root=config.WANDB_WEIGHTS_DIR)
+    checkpoint = torch.load(path, map_location=device, weights_only=True)
+    model.load_state_dict(checkpoint["model"])
+
+    trainer = Trainer(
+        model=model,
+        optimizer=optimizer,
+        scheduler=scheduler,
+        pos_weight=pos_weight,
+        device=device,
+    )
+    val_metrics = trainer.single_val_epoch(val_loader)
+    for key, name in val_metrics.items():
+        print(f"{key}: {name}")
 
 
 def main():
@@ -743,6 +773,8 @@ def main():
         single_step_pipeline(dynamic_model, optimizer, scheduler, device)
     elif sys.argv[1] == "rollout":
         rollout_pipeline(dynamic_model, optimizer, scheduler, device)
+    elif sys.argv[1] == "metrics":
+        metrics(dynamic_model, optimizer, scheduler, device)
 
 
 if __name__ == "__main__":
