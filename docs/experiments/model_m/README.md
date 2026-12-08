@@ -47,3 +47,9 @@ Khi đối chiếu sáu phiên bản artifact trong project, alias `best` của 
 Điều tôi thấy lạ nhất là **cả sáu đường validation cùng chững lại** vào khoảng `Step` 25–40 trên W&B. Trục này đánh số các lần log theo epoch. Từ đó, state loss giữ quanh 2,37, step-copy ratio quanh 0,96 và cosine similarity quanh 0,18. Term loss giữ quanh 2,65, reward loss quanh 7,3 và safe reward MAE quanh 1,23.
 
 Nhìn các đường phẳng cùng lúc, tôi nghi optimizer đã tìm được một nghiệm thỏa hiệp giữa dự đoán state, reward và termination rồi khó thoát khỏi vùng đó. Tôi tạm để ngỏ nguyên nhân.
+
+### Hai lượt rollout từ cùng baseline
+
+Cả hai lượt bắt đầu từ cùng baseline và đều mang tên `rollout-run-01` trên W&B. Sau đoạn dao động đầu run, hai lượt chững lại ở hai mức khác nhau. Đường đỏ có state loss quanh **2,37**, step-copy ratio **0,96** và cosine similarity **0,18**. Đường tím lần lượt quanh **4,1**, **1,02** và **−0,05**. Ratio trên 1 nghĩa là ở lượt tím, dự đoán state có sai số cao hơn phép giữ nguyên latent của bước rollout trước.
+
+Lượt tím có term loss thấp hơn, khoảng **2,25 so với 2,65**. Reward loss của hai lượt khá sát nhau quanh 7, còn lượt đỏ có safe reward MAE thấp hơn, khoảng **1,23 so với 1,30**. Tôi tạm để ngỏ vì sao hai lượt từ cùng baseline lại cho kết quả khác nhau rõ nhất ở state.
