@@ -93,6 +93,13 @@ Cả hai giai đoạn train dùng batch size `1024` và `20` epoch. `single` kh�
 
 **Model V v1, Runs 3–6.** Báo cáo so sánh trọng số vật cản gốc với trọng số lấy căn bậc hai. Trọng số gốc cho recall cao hơn nhưng dự đoán thêm vật cản ở ô trống. Lấy căn bậc hai cải thiện precision và F1 nhẹ. Baseline ưu tiên recall để giảm bỏ sót vật cản. Báo cáo bao gồm biểu đồ W&B và hai ví dụ reconstruction. [Báo cáo Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
 
+## Future work
+
+Thử tách bản đồ vật cản bất biến khỏi phần trạng thái thay đổi theo từng bước.
+
+1. **Model V** dùng một encoder cho kênh vật cản và một encoder cho kênh agent. Encoder thứ ba tổng hợp hai latent thành biểu diễn chung. Khi rollout, latent bản đồ được encode từ đầu episode và dùng lại ở mọi bước.
+2. **Model M** nhận biểu diễn chung và action để dự đoán thay đổi của latent agent, reward và termination ở mỗi bước. Latent agent vừa dự đoán được ghép lại với latent bản đồ cho bước kế tiếp. Reward và termination tiếp tục được học từ dữ liệu.
+
 ## Cấu trúc mã nguồn
 
 - `src/world_model_grid/config.py` chứa cấu hình môi trường, đường dẫn và siêu tham số.
