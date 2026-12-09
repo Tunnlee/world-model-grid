@@ -110,8 +110,7 @@ class DataManager:
 
     def get_dataloader(self, batch_size: int = config.V_BATCH_SIZE):
         pin_memory = (
-            and self.device.type == "cuda"
-            and self.dataset.target_device().type == "cpu"
+            self.device.type == "cuda" and self.dataset.target_device().type == "cpu"
         )
 
         return DataLoader(
@@ -361,8 +360,8 @@ def pipeline(model, optimizer, scheduler, device):
 
         artifact = wandb.Artifact("model-v", type="model")
         artifact.add_file(
-        config.MODEL_V_PARAMETERS_PATH,
-        name="model_v_parameters.pth",
+            config.MODEL_V_PARAMETERS_PATH,
+            name="model_v_parameters.pth",
         )
         run.log_artifact(artifact, aliases=["latest", "best"])
 

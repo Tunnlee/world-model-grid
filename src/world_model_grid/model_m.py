@@ -744,7 +744,7 @@ def metrics(model, optimizer, scheduler, device):
     val_loader = manager.get_dataloader()
 
     api = wandb.Api()
-    artifact = api.artifact("World-model-grid-model-m/model-m-rollout:v3", type = "model")
+    artifact = api.artifact("World-model-grid-model-m/model-m-rollout:v3", type="model")
     path = artifact.file(root=config.WANDB_WEIGHTS_DIR)
     checkpoint = torch.load(path, map_location=device, weights_only=True)
     model.load_state_dict(checkpoint["model"])

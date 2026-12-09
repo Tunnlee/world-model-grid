@@ -152,3 +152,12 @@ Ngày 20:
     Chỉnh sửa architect Model M vì không tìm ra được lỗi khiến metric không như mong muốn
 
 Ngày 21:
+        Đã học
+        Học về các thuật toán: Tree climbing, random search, CEM continuous và Categorical
+    Lưu ý về 2 loại CEM:
+        Đối tượng sample: W&B
+        Đối tượng cập nhật: mean, std
+        Đối tượng sample: action
+        Đối tượng cập nhật: P
+
+    
