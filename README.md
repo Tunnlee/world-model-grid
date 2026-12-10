@@ -9,7 +9,7 @@ Dự án lấy cảm hứng từ *World Models* của David Ha và Jürgen Schmi
 - **Môi trường** `GridEnv8x8` có 5–10 vật cản tĩnh và một agent với bốn hành động. Observation là mảng `float32` shape `(3, 8, 8)`, với ba kênh one-hot cho ô trống, vật cản và agent. Bước an toàn thưởng `+1`. Va chạm hoặc ra ngoài biên thưởng `-10` và bật `terminated`. Episode sống đến giới hạn 100 bước sẽ bật `truncated`.
 - **Model V** là autoencoder xác định, nén 192 giá trị của observation xuống latent 16 chiều. Decoder dự đoán ba lớp cho mỗi ô bằng cross-entropy có trọng số lớp.
 - **Model M** nhận latent hiện tại và action one-hot để dự đoán latent kế tiếp, reward và termination logit. Pipeline hỗ trợ huấn luyện một bước rồi fine-tune rollout nhiều bước.
-- **Policy** có Controller tuyến tính và luồng huấn luyện bằng CEM trong môi trường tưởng tượng. Luồng train còn vướng lỗi ở thế hệ đầu tiên, còn phần đánh giá khả năng sống sót trong môi trường thật đang để trống.
+- **Policy** có Controller tuyến tính và một lượt baseline huấn luyện bằng CEM trong môi trường tưởng tượng. Phần đánh giá khả năng sống sót trong môi trường thật đang để trống.
 
 ## Cài đặt và chạy test
 
@@ -103,7 +103,7 @@ Các phiên bản artifact đã ghim cần có sẵn trong W&B và được trai
 uv run python -m world_model_grid.dream_train
 ```
 
-Luồng này dự kiến nạp `model-m-single:v3`, lưu bộ tham số Controller tốt nhất tại `weights/controller_parameters.pth` và log artifact `controller` trong project `World-model-grid-controller`. Tên artifact hiện được tìm trong project Controller, trong khi Model M được log ở project `World-model-grid-model-m`. Bộ lấy mẫu CEM hiện chỉ cấp 64 weights và còn thiếu 4 bias cho thế hệ đầu tiên. `evaluate.py` đang để trống, nên bước đánh giá policy trên `GridEnv8x8` vẫn chưa có.
+Luồng này nạp `model-m-single:v3` từ project `World-model-grid-model-m`, lưu bộ tham số Controller tốt nhất tại `weights/controller_parameters.pth` và log artifact `controller` trong project `World-model-grid-controller`. `evaluate.py` đang để trống, nên bước đánh giá policy trên `GridEnv8x8` vẫn chưa có. [Báo cáo Controller](docs/experiments/controller/README.md)
 
 ## Kho lưu trữ thí nghiệm
 
