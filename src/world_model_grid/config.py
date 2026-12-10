@@ -51,6 +51,7 @@ MODEL_M_ROLLOUT_PARAMETERS_PATH = os.path.join(
     WEIGHT_DIR, "model_m_rollout_parameters.pth"
 )
 
+CONTROLLER_PARAMETERS_PATH = os.path.join(WEIGHT_DIR, "controller_parameters.pth")
 
 WANDB_WEIGHTS_DIR = os.path.join(WEIGHT_DIR, "wandb")
 
@@ -84,4 +85,7 @@ PATIENCE = 15
 # 8 Controller
 POPULATION = 1000
 N_GENERATIONS = 150
-NUM_PARAMS = NUM_ACTION*LATENT_DIM
+N_STATE = 64
+ELITE_SIZE = int(N_GENERATIONS * 0.1)
+C_ROLLOUT_LENGTH = 15
+NUM_PARAMS = NUM_ACTION * LATENT_DIM
