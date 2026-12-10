@@ -179,7 +179,9 @@ def dream_pipeline(model, device):
             "Population size": config.POPULATION,
         },
     ) as run:
-        artifact = run.use_artifact("model-m-single:v3", type="model")
+        artifact = run.use_artifact(
+            f"{run.entity}/World-model-grid-model-m/model-m-single:v3", type="model"
+        )
         path = artifact.file(root=config.WANDB_WEIGHTS_DIR)
         checkpoint = torch.load(path, map_location=device, weights_only=True)
 

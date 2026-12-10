@@ -681,6 +681,7 @@ def single_step_pipeline(model, optimizer, scheduler, device):
         config={
             "initial_learning_rate": config.M_LEARNING_RATE,
             "batch_size": config.M_BATCH_SIZE,
+            "epoch_run": config.M_TOTAL_EPOCHS,
             "epoch_cap": config.MAX_EPOCHS,
         },
     ) as run:
@@ -708,6 +709,7 @@ def rollout_pipeline(model, optimizer, scheduler, device):
         name="rollout-run-01",
         config={
             "batch_size": config.M_BATCH_SIZE,
+            "epoch_run": config.M_TOTAL_EPOCHS,
             "epoch_cap": config.MAX_EPOCHS,
         },
     ) as run:
