@@ -160,4 +160,19 @@ Ngày 21:
         Đối tượng sample: action
         Đối tượng cập nhật: P
 
-    
+Ngày 22:
+    Đã học:
+        Các functions, method quản lý tensor
+        Cách tính song song vào chiều ngoài cùng của tensor
+    Đã làm:
+        Code cem, dream_rollout và các hàm hỗ trợ tính toán
+        HOÀN THÀNH MẢNH GHÉP
+
+ĐẠO TÂM VIÊN MÃN
+
+Thần nhãn khai quang thu vạn tượng,
+Nhất niệm diễn mộng đoán thiên cơ.
+Tâm pháp đại thành khai sinh lộ,
+Vạn điểu xuất hải, phá vân tiêu!
+
+Chư vị, hẹn ngày tái ngộ
