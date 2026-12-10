@@ -19,3 +19,6 @@ wandb/
 
 
 *.pth
+
+# User-supplied local demo sprites
+/assets/sprites/

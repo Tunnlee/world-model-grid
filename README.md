@@ -105,11 +105,39 @@ uv run python -m world_model_grid.dream_train
 
 Luồng này nạp `model-m-single:v3` từ project `World-model-grid-model-m`, lưu bộ tham số Controller tốt nhất tại `weights/controller_parameters.pth` và log artifact `controller` trong project `World-model-grid-controller`. `evaluate.py` đang để trống, nên bước đánh giá policy trên `GridEnv8x8` vẫn chưa có. [Báo cáo Controller](docs/experiments/controller/README.md)
 
+## Demo Reality & Dream
+
+`graphic.py` mở cửa sổ desktop **Khai Thiên Lập Địa** để quan sát cùng một Controller trong hai môi trường. **Reality** encode observation thật bằng Model V rồi thực hiện action trong `GridEnv8x8`. **Dream** bắt đầu từ cùng latent, sau đó dùng dự đoán của Model M cho bước kế tiếp và decode latent để hiển thị.
+
+- **Independent (Độc lập)** chọn action riêng từ state của mỗi thế giới. Khi một bên kết thúc, bên còn lại tiếp tục.
+- **Synchronized (Đồng bộ)** dùng action của Reality cho cả hai bên để so sánh cùng một chuỗi hành động. Phần so sánh kết thúc khi Reality hết action.
+
+Cài dependencies và tạo thư mục checkpoint:
+
+```bash
+uv sync --locked
+mkdir -p weights
+```
+
+Đặt checkpoint Model V dùng để encode dữ liệu train Model M tại `weights/model_v_parameters.pth`. Chuẩn bị thêm `weights/model_m_single_parameters.pth` và `weights/controller_parameters.pth` từ các artifact tương ứng. [Checkpoint và yêu cầu hệ thống](docs/graphic-demo.md#chuẩn-bị-checkpoint)
+
+```bash
+uv run graphic.py
+```
+
+Sau bước chuẩn bị, demo chạy offline. Đóng cửa sổ để dừng cả demo và server localhost. [Hướng dẫn chạy demo](docs/graphic-demo.md)
+
 ## Kho lưu trữ thí nghiệm
 
 **Model V v1, Runs 3–6.** Báo cáo so sánh trọng số vật cản gốc với trọng số lấy căn bậc hai. Trọng số gốc cho recall cao hơn nhưng dự đoán thêm vật cản ở ô trống. Lấy căn bậc hai cải thiện precision và F1 nhẹ. Baseline ưu tiên recall để giảm bỏ sót vật cản. Báo cáo bao gồm biểu đồ W&B và hai ví dụ reconstruction. [Báo cáo Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
 
 **Model M.** Báo cáo ghi lại hai lượt train một bước làm baseline và hai lượt rollout từ cùng baseline. Các lượt rollout chững lại ở những mức khác nhau, với chênh lệch rõ nhất ở dự đoán state. [Báo cáo Model M](docs/experiments/model_m/README.md)
+
+## AI Use
+
+I designed and implemented the core machine learning components as part of my own study of world models and reinforcement learning. This includes Model V, Model M, the Controller, and their training pipelines. I used AI to explain concepts, discuss architecture, debug issues, and reason about tensor shapes and operations.
+
+OpenAI Codex primarily implemented the Reality & Dream graphical demo based on my specification, functional requirements, visual direction, and iterative feedback. I chose this division of work so I could focus my learning on world models and reinforcement learning.
 
 ## Future work
 
