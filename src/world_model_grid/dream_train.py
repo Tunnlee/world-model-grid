@@ -28,6 +28,7 @@ class DreamTrainer:
         model: ModelM,
         device: torch.device = torch.device("cpu"),
     ):
+    
         self.controller = controller
         self.model = model
         self.device = device
@@ -51,10 +52,10 @@ class DreamTrainer:
         bias = param[:, 64:].reshape(-1, config.NUM_ACTION)
         return weights, bias
 
-    
+    def get_act()
 
     def rollout(self):
-
+        pass
 
     def CEM(self):
         pass
@@ -62,7 +63,7 @@ class DreamTrainer:
     def gen_fit(
         self,
         initial_states,
-        n_gen=config.N_GENERATIONS,
+        n_gen: int = config.N_GENERATIONS,
         pop_size: int = config.POPULATION,
     ):
 
