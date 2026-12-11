@@ -1,3 +1,10 @@
+"""
+
+Notes
+-----
+Tensor rollout dùng thứ tự ứng viên, state khởi đầu, chiều latent.
+"""
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -16,15 +23,52 @@ else:
 
 
 class Controller(nn.Module):
+    """
+
+    Attributes
+    ----------
+    backbone : torch.nn.Linear
+        Ma trận và bias ánh xạ từ latent sang action logits.
+    """
     def __init__(self, z_dim=config.LATENT_DIM, a_dim=config.NUM_ACTION):
+        """
+
+        Parameters
+        ----------
+        z_dim : int, optional
+            Số chiều latent.
+        a_dim : int, optional
+            Số action.
+        """
         super().__init__()
         self.backbone = nn.Linear(z_dim, a_dim)
 
     def forward(self, x):
+        """
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Latent với chiều cuối bằng z_dim.
+
+        Returns
+        -------
+        torch.Tensor
+            Logit action với chiều cuối bằng a_dim.
+        """
         return self.backbone(x)
 
 
 class DreamTrainer:
+    """
+
+    Attributes
+    ----------
+    mean, std : torch.Tensor
+        Trung bình và độ lệch chuẩn của phân phối tham số CEM.
+    model : ModelM
+        Dynamics model chấm các rollout tưởng tượng.
+    """
     def __init__(
         self,
         model: ModelM,
@@ -35,6 +79,23 @@ class DreamTrainer:
         device: torch.device = torch.device("cpu"),
     ):
 
+        """
+
+        Parameters
+        ----------
+        model : ModelM
+            Dynamics model đã được nạp weights.
+        run : wandb.Run
+            Lượt chạy W&B dùng để log metric.
+        n_state : int, optional
+            Số latent khởi đầu lấy mẫu mỗi thế hệ.
+        pop_size : int, optional
+            Số bộ tham số Controller mỗi thế hệ.
+        elite_size : int, optional
+            Số ứng viên được giữ để cập nhật phân phối.
+        device : torch.device
+            Thiết bị dùng cho tensor và phép tính.
+        """
         self.model = model
         self.run = run
         self.device = device
@@ -46,6 +107,13 @@ class DreamTrainer:
         self.reset()
 
     def reset(self, **kwargs):
+        """
+
+        Parameters
+        ----------
+        **kwargs : object
+            Giá trị thay thế theo tên thuộc tính hiện có.
+        """
         for key, value in kwargs.items():
             if key in vars(self).keys():
                 setattr(self, key, value)
@@ -58,10 +126,36 @@ class DreamTrainer:
         )
 
     def sampler(self, pop_size: int):
+        """
+
+        Parameters
+        ----------
+        pop_size : int
+            Số bộ tham số lấy mẫu.
+
+        Returns
+        -------
+        torch.Tensor
+            Tham số ứng viên, shape (pop_size, NUM_PARAMS).
+        """
         dist = torch.distributions.Normal(self.mean, self.std)
         return dist.sample((pop_size,))
 
     def param_slice(self, param):
+        """
+
+        Parameters
+        ----------
+        param : torch.Tensor
+            Tham số ứng viên, mỗi hàng chứa 64 weights rồi đến bias.
+
+        Returns
+        -------
+        weights : torch.Tensor
+            Shape (pop_size, num_action, latent_dim).
+        bias : torch.Tensor
+            Shape (pop_size, num_action).
+        """
         weights = param[:, :64].reshape(
             -1, config.NUM_ACTION, config.LATENT_DIM
         )  # (1000,4,16)
@@ -71,6 +165,22 @@ class DreamTrainer:
     def get_action(self, x, weight, bias):
         # x: (1000, 64, 16), w: (10000, 4, 16), b: (1000,4)
         # target: (1000,64,4)
+        """
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Latent theo từng ứng viên, shape (pop_size, n_state, latent_dim).
+        weight : torch.Tensor
+            Weights theo ứng viên, shape (pop_size, num_action, latent_dim).
+        bias : torch.Tensor
+            Bias theo ứng viên, shape (pop_size, num_action).
+
+        Returns
+        -------
+        torch.Tensor
+            Action one-hot float32, shape (pop_size, n_state, num_action).
+        """
         logits = torch.bmm(x, weight.transpose(1, 2)) + bias.unsqueeze(1)
         return F.one_hot(logits.argmax(dim=-1), num_classes=config.NUM_ACTION).to(
             torch.float32
@@ -84,6 +194,24 @@ class DreamTrainer:
         bias: torch.Tensor,
         horizon: int = config.C_ROLLOUT_LENGTH,
     ):
+        """
+
+        Parameters
+        ----------
+        initial_state : torch.Tensor
+            Tập latent khởi đầu, shape (n_states, latent_dim).
+        weight : torch.Tensor
+            Weights theo ứng viên, shape (pop_size, num_action, latent_dim).
+        bias : torch.Tensor
+            Bias theo ứng viên, shape (pop_size, num_action).
+        horizon : int
+            Số transition liên tiếp trong mỗi rollout.
+
+        Returns
+        -------
+        torch.Tensor
+            Tổng reward trung bình qua các state của mỗi ứng viên, shape (pop_size,).
+        """
         states = (
             initial_state.unsqueeze(0).expand(self.pop_size, self.n_state, -1).clone()
         )  # (1000,64,16)
@@ -112,6 +240,24 @@ class DreamTrainer:
         )  # (1000,64)
 
     def gen_step(self, initial_state: torch.Tensor):
+        """
+
+        Parameters
+        ----------
+        initial_state : torch.Tensor
+            Tập latent khởi đầu, shape (n_states, latent_dim).
+
+        Returns
+        -------
+        best_score : float
+            Điểm cao nhất trong thế hệ.
+        mean_score : float
+            Điểm trung bình của thế hệ.
+        best_w : torch.Tensor
+            Weights của ứng viên có điểm cao nhất.
+        best_b : torch.Tensor
+            Bias của ứng viên có điểm cao nhất.
+        """
         param = self.sampler(self.pop_size)
         weight, bias = self.param_slice(param)
 
@@ -133,6 +279,15 @@ class DreamTrainer:
     def cross_entropy_method(
         self, initial_state: torch.Tensor, n_gen: int = config.N_GENERATIONS
     ):
+        """
+
+        Parameters
+        ----------
+        initial_state : torch.Tensor
+            Tập latent khởi đầu, shape (n_states, latent_dim).
+        n_gen : int, optional
+            Số thế hệ tối ưu CEM.
+        """
         best = float("-inf")
         for gen in range(n_gen):
             best_score, mean_score, best_w, best_b = self.gen_step(initial_state)
@@ -165,6 +320,15 @@ class DreamTrainer:
 
 
 def dream_pipeline(model, device):
+    """
+
+    Parameters
+    ----------
+    model : ModelM
+        Dynamics model tương thích với checkpoint single-step.
+    device : torch.device
+        Thiết bị dùng cho tensor và phép tính.
+    """
     manager = DataManager(device)
     manager.reset(mode="train", rollout=False)
     initial_states = manager.dataset.states[
@@ -199,6 +363,12 @@ def dream_pipeline(model, device):
 
 
 def main():
+    """
+
+    Returns
+    -------
+    None
+    """
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     dynamic_model = ModelM().to(device).eval()
 

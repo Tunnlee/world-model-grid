@@ -141,6 +141,18 @@ def collect(mode: str) -> None:
 
 
 def encode(mode):
+    """
+
+    Parameters
+    ----------
+    mode : {"train", "val"}
+        Split dữ liệu thô cần encode.
+
+    Raises
+    ------
+    FileNotFoundError
+        Dataset thô hoặc checkpoint Model V local chưa có.
+    """
     import torch
     import numpy as np
 

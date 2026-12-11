@@ -1,3 +1,10 @@
+"""
+
+Notes
+-----
+Tọa độ ô có thứ tự hàng, cột. Observation có thứ tự kênh, hàng, cột.
+"""
+
 import numpy as np
 
 if __package__:

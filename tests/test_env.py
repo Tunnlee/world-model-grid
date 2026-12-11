@@ -1,3 +1,10 @@
+"""
+
+Notes
+-----
+Các test đặt seed cố định và chỉ định tọa độ khi cần tình huống va chạm cụ thể.
+"""
+
 import numpy as np
 import pytest
 from world_model_grid import config

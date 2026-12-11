@@ -87,7 +87,7 @@ uv run python -m world_model_grid.model_m metrics
 
 Hai lệnh encode tạo `data/encoded_train_dataset.npz` và `data/encoded_val_dataset.npz`. Chúng thay observation trong `states` và `next_states` bằng latent, đồng thời giữ action, reward và nhãn termination.
 
-Cả hai giai đoạn train dùng batch size `1024` và `100` epoch. `single` khởi tạo Adam với LR `0.003`. Backbone nhận latent 16 chiều nối với action one-hot 4 chiều, đi qua các lớp 128, 256 và 128 chiều. Ba head dự đoán phần thay đổi của latent, reward và termination logit.
+Cả hai giai đoạn train dùng batch size `1024` và `100` epoch. W&B ghi số epoch cấu hình cho lượt chạy ở `epoch_run`. `single` khởi tạo Adam với LR `0.003`. Backbone nhận latent 16 chiều nối với action one-hot 4 chiều, đi qua các lớp 128, 256 và 128 chiều. Ba head dự đoán phần thay đổi của latent, reward và termination logit.
 
 - `single` học từ từng transition, lưu checkpoint tốt nhất vào `weights/model_m_single_parameters.pth` và log artifact `model-m-single` trong project `World-model-grid-model-m`.
 - `rollout` nạp model và optimizer từ artifact `model-m-single:v3` đã ghim trong code. Lệnh đưa latent dự đoán ở mỗi bước vào bước tiếp theo, lưu checkpoint tốt nhất vào `weights/model_m_rollout_parameters.pth` và log artifact `model-m-rollout`. Horizon mặc định là 30. Dataset rollout lấy 30 bước đầu của các episode dài hơn 30 bước, nên các prefix này chỉ chứa bước an toàn.
@@ -119,17 +119,19 @@ uv sync --locked
 mkdir -p weights
 ```
 
-Đặt checkpoint Model V dùng để encode dữ liệu train Model M tại `weights/model_v_parameters.pth`. Chuẩn bị thêm `weights/model_m_single_parameters.pth` và `weights/controller_parameters.pth` từ các artifact tương ứng. [Checkpoint và yêu cầu hệ thống](docs/graphic-demo.md#chuẩn-bị-checkpoint)
+Đặt đúng checkpoint Model V đã dùng để encode dữ liệu train của checkpoint Model M tại `weights/model_v_parameters.pth`. Chuẩn bị thêm `weights/model_m_single_parameters.pth` và `weights/controller_parameters.pth` từ các artifact tương ứng. [Checkpoint và yêu cầu hệ thống](docs/graphic-demo.md#chuẩn-bị-checkpoint)
 
 ```bash
 uv run graphic.py
 ```
 
-Sau bước chuẩn bị, demo chạy offline. Đóng cửa sổ để dừng cả demo và server localhost. [Hướng dẫn chạy demo](docs/graphic-demo.md)
+Sau bước chuẩn bị, demo chạy offline. Đóng cửa sổ để dừng cả demo và server localhost. Khi cần kiểm tra giao diện bằng trình duyệt, dùng `uv run graphic.py --serve`. [Hướng dẫn chạy demo](docs/graphic-demo.md)
 
 ## Kho lưu trữ thí nghiệm
 
 **Model V v1, Runs 3–6.** Báo cáo so sánh trọng số vật cản gốc với trọng số lấy căn bậc hai. Trọng số gốc cho recall cao hơn nhưng dự đoán thêm vật cản ở ô trống. Lấy căn bậc hai cải thiện precision và F1 nhẹ. Baseline ưu tiên recall để giảm bỏ sót vật cản. Báo cáo bao gồm biểu đồ W&B và hai ví dụ reconstruction. [Báo cáo Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
+
+**Controller.** Báo cáo ghi lại baseline CEM với rollout 15 bước và các metric theo thế hệ. [Báo cáo Controller](docs/experiments/controller/README.md)
 
 **Model M.** Báo cáo ghi lại hai lượt train một bước làm baseline và hai lượt rollout từ cùng baseline. Các lượt rollout chững lại ở những mức khác nhau, với chênh lệch rõ nhất ở dự đoán state. [Báo cáo Model M](docs/experiments/model_m/README.md)
 
@@ -154,5 +156,6 @@ Thử tách bản đồ vật cản bất biến khỏi phần trạng thái tha
 - `src/world_model_grid/model_v.py` huấn luyện và đánh giá autoencoder.
 - `src/world_model_grid/model_m.py` huấn luyện mô hình dynamics.
 - `src/world_model_grid/dream_train.py` triển khai Controller và CEM. `src/world_model_grid/evaluate.py` dành cho phần đánh giá policy.
-- `tests/test_env.py` kiểm thử môi trường.
+- `graphic.py` ở thư mục gốc khởi chạy demo. `src/world_model_grid/graphic.py` quản lý hai lượt mô phỏng và phục vụ giao diện trong `graphic_ui/`.
+- `tests/test_env.py` kiểm thử môi trường. `tests/test_graphic.py` kiểm thử vòng đời hai thế giới và server desktop.
 - `docs/archive/` lưu các báo cáo và hình ảnh thí nghiệm cũ.
