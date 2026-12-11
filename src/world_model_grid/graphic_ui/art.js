@@ -1,8 +1,15 @@
+import {paintInstallationDepth} from "./installation-materials.js";
+
 const SIZE = 560, PAD = 24, TILE = 64;
 const TAU = 2 * Math.PI;
 const center = ([r, c]) => [PAD + (c + .5) * TILE, PAD + (r + .5) * TILE];
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const cellKey = ([r, c]) => r * 8 + c;
+const actionAxis = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const smooth = x => {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 function random(seed) {
   return () => {
@@ -110,23 +117,76 @@ function drawSprite(ctx, image, heightLimit, widthLimit = heightLimit) {
   return true;
 }
 
-function bird(ctx, x, y, t, direction, image, rise, squash) {
-  const bounce = Math.sin(t * 4.4) * 1.3;
-  ellipse(ctx, x, y + 19, 20 - rise * .13, 5, "#1c3b3448");
+function contact(ctx, x, y, lift, dream) {
+  const grounded = 1 - Math.min(lift / 16, 1);
+  const ink = dream ? "18, 18, 38" : "5, 11, 9";
+  ellipse(ctx, x, y + 17, 20 - 4 * grounded, 5, `rgba(${ink}, ${.26 + .13 * grounded})`);
+  ellipse(ctx, x, y + 18, 14, 2.8, `rgba(${ink}, ${.30 * grounded})`);
+}
+
+function bird(ctx, pose, direction, image, dream, alpha) {
+  const {x, y, lift, squash, tilt} = pose;
+  contact(ctx, x, y, lift, dream);
   ctx.save();
-  ctx.translate(x, y + bounce - rise);
-  ctx.scale(direction * (1 + squash), 1 - squash);
+  // Scale and pivot around the sprite's baseline, not the tile center.
+  ctx.translate(x, y + 19 - lift);
+  ctx.rotate(tilt);
+  ctx.scale(direction * (1 + squash * .65), 1 - squash);
+  ctx.translate(0, -19);
+  ctx.globalAlpha = alpha;
   drawSprite(ctx, image, 52, 58);
   ctx.restore();
 }
 
-function pig(ctx, x, y, t, image, talking) {
-  const bob = Math.sin(t * 3.3) * 1.25;
-  ellipse(ctx, x, y + 19, 20, 4, "#163a3545");
+function pig(ctx, x, y, time, image, breath, speechAge, dream, alpha) {
+  const {period, phase} = breath;
+  const breathing = time === null ? 0 : Math.sin(time * TAU / period + phase);
+  const whisper = speechAge === undefined || time === null ? 0
+    : smooth((speechAge + .16) / .23) * (1 - smooth((speechAge - 1.14) / .3));
+  contact(ctx, x, y, 0, dream);
   ctx.save();
-  ctx.translate(x, y + bob);
-  ctx.rotate(Math.sin(t * 2.2) * .035 + (talking ? .08 * Math.sin(t * 10) : 0));
+  ctx.translate(x, y + 19);
+  ctx.rotate(breathing * .018 + whisper * .045 * (1 + Math.sin(time * 16 + phase)));
+  ctx.scale(1 + breathing * .011 + whisper * .023, 1 - breathing * .017 - whisper * .039);
+  ctx.translate(0, -19);
+  ctx.globalAlpha = alpha;
   drawSprite(ctx, image, 52, 58);
+  ctx.restore();
+}
+
+function stepPose(hop, [x, y], elapsed) {
+  const p = elapsed / hop.duration;
+  const anticipation = Math.sin(Math.PI * clamp(p / .19, 0, 1));
+  const flight = smooth((p - .19) / .65);
+  const settling = clamp((p - .84) / .16, 0, 1);
+  const arc = Math.sin(flight * Math.PI);
+  return {
+    x: hop.x + (x - hop.x) * flight,
+    y: hop.y + (y - hop.y) * flight,
+    lift: arc * 10,
+    squash: .16 * anticipation - .08 * arc + .15 * Math.sin(Math.PI * settling),
+    tilt: hop.side * (-.075 * anticipation + .085 * arc - .050 * Math.sin(Math.PI * settling)),
+  };
+}
+
+function targetAccent(ctx, x, y, ink) {
+  for (const side of [-1, 1]) {
+    const c = 26 * side;
+    stroke(ctx, [[x + c, y + c - 9 * side], [x + c, y + c], [x + c - 9 * side, y + c]], ink, 1.7);
+  }
+}
+
+function memoryAccent(ctx, x, y, age, appearing) {
+  const phase = clamp(age / .19, 0, 1);
+  const span = (appearing ? 22 - 9 * phase : 12 + 10 * phase);
+  ctx.save();
+  ctx.globalAlpha = .48 * (1 - smooth(phase));
+  for (const side of [-1, 1]) {
+    const py = y + side * span * .7 - phase * 7;
+    stroke(ctx, [[x + side * (span - 5), py + 3], [x + side * span, py], [x + side * (span + 4), py - 3]],
+      appearing ? "#d9dcee" : "#9bb9e5", 1.1);
+    ellipse(ctx, x + side * (span + 6), py - 7 * phase, 1.4, 1.0, "#e1cfb2");
+  }
   ctx.restore();
 }
 
@@ -399,6 +459,7 @@ function boardSurface(tiles, dream, scale, seed) {
     stroke(ctx, [[x + 1, y + 1.5], [x + TILE - 1, y + 1.5]], colors.seam + "66", .65);
   });
   ctx.restore();
+  paintInstallationDepth(ctx, {dream, pad: PAD, edge});
   ctx.strokeStyle = colors.metal + "93";
   ctx.strokeRect(PAD - .5, PAD - .5, edge - PAD + 1, edge - PAD + 1);
   for (const [x, y, sx, sy] of [[PAD,PAD,1,1], [edge,PAD,-1,1], [PAD,edge,1,-1], [edge,edge,-1,-1]]) {
@@ -411,16 +472,18 @@ function boardSurface(tiles, dream, scale, seed) {
 }
 
 // The three rows follow the plain, crown and helmet sprite variants.
+const CHAT_TURN = 1.68;
+const CHAT_LEAN = .16;
 const CHAT = {
   reality: [
-    ["Có buffet à?", "Phòng số mấy?", "Lễ tân đâu?", "Thảm đẹp ghê.", "Có khăn ấm!"],
-    ["Phòng VIP nhé.", "Đã đặt phòng.", "Mời mở cửa.", "Ta ở tầng trên.", "Suỵt, khách VIP!"],
-    ["Chú ý lối đi.", "Sàn còn ướt.", "Cẩn thận đấy.", "Giữ lối trống.", "Coi chừng thảm!"],
+    ["Free buffet?", "Nice carpet.", "Warm towels!", "My feet are on holiday.", "Do eggs count as tips?"],
+    ["Suite, please.", "I booked a floor.", "Check under King.", "My usual bellhop.", "Keep the crown warm."],
+    ["Mind the rug.", "Keep left.", "Wet floor.", "Clear the aisle.", "Watch that beak."],
   ],
   dream: [
-    ["Cá voi kìa!", "Nhạc hay quá.", "Mơ thêm đi.", "Nửa đêm rồi?", "SoulGlad nhé?"],
-    ["Bàn VIP đâu?", "Nhạc cho ta à?", "Thêm một ly!", "Đêm nay của ta!", "Có vé hạng nhất!"],
-    ["Đèn chớp kìa.", "Giữ ly nhé.", "Ai vặn giờ vậy?", "Bong bóng kìa!", "Lạc nhịp mất!"],
+    ["Pop that one!", "What a tune.", "One more dream?", "Still midnight?", "Got any SoulGlad?"],
+    ["My box, please.", "Play my theme!", "Encore for me!", "I booked midnight.", "That seat is royal."],
+    ["Mind the confetti.", "Hold that glass.", "Is this dream insured?", "Bubble patrol!", "Gravity seems suspicious."],
   ],
 };
 
@@ -459,115 +522,170 @@ export class Scene {
   }
 
   update(world, seed, now, reset) {
+    const birds = cells(world.grid, 2);
+    const pigs = cells(world.grid, 1);
     if (reset || !this.world) {
       const tiles = terrain(seed);
       const choosePig = random(seed ^ 0x53a904cf);
+      const chooseBreath = random(seed ^ (this.dream ? 0x6225a3f : 0x175b61));
       this.pigVariants = tiles.map(() => Math.floor(choosePig() * 3));
+      this.breathing = tiles.map(() => ({period: 2.7 + 3.1 * chooseBreath(), phase: TAU * chooseBreath()}));
       this.surface = boardSurface(tiles, this.dream, this.scale, seed);
       this.rng = random(seed ^ (this.dream ? 0x1bb : 0x6af));
-      this.chats = [];
+      this.conversation = null;
       this.cooldown = new Map();
-      this.nextChat = now + 1.1;
+      this.nextChat = now + (this.dream ? 1.95 : 1.1);
       this.ended = null;
-      this.oldBird = [];
-      this.moved = now;
-    } else if (world.step > this.world.step) {
-      this.oldBird = this.birds;
-      this.moved = now;
+      this.hop = null;
+      this.appearances = new Set();
+      this.remainders = [];
+      this.changedAt = now;
+      this.facing = 1;
+    } else if (world.step !== this.world.step) {
+      this.planHop(world, birds, now);
+      if (this.dream && world.status === "running") {
+        this.detectChanges(world.grid, birds, pigs);
+        this.changedAt = now;
+      }
+      if (world.action === 2 || world.action === 3) this.facing = world.action === 2 ? -1 : 1;
     }
-    this.pigs = cells(world.grid, 1);
-    this.birds = cells(world.grid, 2);
-    if (this.ended === null && world.status !== "running") this.ended = now;
+    this.pigs = pigs;
+    this.birds = birds;
+    if (this.ended === null && world.status !== "running") {
+      this.ended = now;
+      this.conversation = null;
+      this.appearances.clear();
+      this.remainders.length = 0;
+    }
     this.world = world;
   }
 
-  updateChats(now) {
-    if (this.world.status !== "running") {
-      this.chats = [];
-      return;
+  planHop(world, birds, now) {
+    const inFlight = this.hop && now - this.hop.start < (this.hop.duration ?? .27);
+    this.hop = null;
+    const axis = actionAxis[world.action];
+    if (!axis || inFlight || reducedMotion.matches || this.birds.length !== 1 || birds.length !== 1 ||
+        world.step !== this.world.step + 1 || world.status === "terminated" || world.status === "cutoff") return;
+    const [r, c] = this.birds[0];
+    const [dr, dc] = axis;
+    if (birds[0][0] !== r + dr || birds[0][1] !== c + dc) return;
+    const [x, y] = center(this.birds[0]);
+    this.hop = {x, y, side: dc || this.facing, start: now};
+  }
+
+  detectChanges(grid, birds, pigs) {
+    this.appearances.clear();
+    this.remainders.length = 0;
+    const oldGrid = this.world.grid;
+    const before = this.hop ? this.pigs : [...this.pigs, ...this.birds];
+    const current = this.hop ? pigs : [...pigs, ...birds];
+    for (const p of current) {
+      const [r, c] = p;
+      if (oldGrid[r][c] !== grid[r][c]) this.appearances.add(cellKey(p));
     }
-    const present = new Set(this.pigs.map(cellKey));
-    this.chats = this.chats.filter(chat =>
-      now - chat.start < 3.2 && chat.cells.every(p => present.has(cellKey(p))),
-    );
-    if (now < this.nextChat || this.chats.length >= 2) return;
-    this.nextChat = now + .8 + this.rng() * 2;
-    const taken = new Set(this.chats.flatMap(chat => chat.cells.map(cellKey)));
-    const free = this.pigs.filter(p => !taken.has(cellKey(p)) && (this.cooldown.get(cellKey(p)) ?? 0) < now);
+    const occupied = new Set([...birds, ...pigs].map(cellKey));
+    for (const p of before) {
+      if (!occupied.has(cellKey(p))) this.remainders.push(p);
+    }
+  }
+
+  updateChat(now) {
+    if (this.world.status !== "running") return null;
+    if (this.conversation) {
+      const {pair, start, line} = this.conversation;
+      const elapsed = now - start;
+      if (elapsed < CHAT_TURN * 2 && pair.every(([r, c]) => this.world.grid[r][c] === 1)) {
+        const turn = Math.floor(elapsed / CHAT_TURN);
+        const p = pair[turn];
+        const lines = this.dialogue[this.pigVariants[cellKey(p)]];
+        return {p, word: lines[(line + turn) % lines.length], age: elapsed - turn * CHAT_TURN - CHAT_LEAN};
+      }
+      this.conversation = null;
+      this.nextChat = now + 1.8 + this.rng() * 2.4;
+    }
+    if (now < this.nextChat) return null;
+    this.nextChat = now + 1.3 + this.rng() * 1.5;
+    const free = this.pigs.filter(p => (this.cooldown.get(cellKey(p)) ?? 0) < now);
     const pairs = free.flatMap(([r, c], i) => free.slice(i + 1)
       .filter(([rr, cc]) => Math.abs(r - rr) <= 1 && Math.abs(c - cc) <= 1)
       .map(p => [[r, c], p]));
-    if (!pairs.length) return;
+    if (!pairs.length) return null;
     const pair = pairs[Math.floor(this.rng() * pairs.length)];
-    pair.forEach(p => this.cooldown.set(cellKey(p), now + 5 + this.rng() * 3));
-    this.chats.push({cells: pair, start: now, line: Math.floor(this.rng() * this.dialogue[0].length)});
+    pair.forEach(p => this.cooldown.set(cellKey(p), now + 6 + this.rng() * 3));
+    this.conversation = {pair, start: now, line: Math.floor(this.rng() * this.dialogue[0].length)};
+    return null;
   }
 
   draw(now, moveDuration) {
     if (!this.world) return;
     const ctx = this.ctx;
+    const reduced = reducedMotion.matches;
     const died = this.world.status === "terminated";
     const survived = this.world.status === "survived";
-    const age = this.ended === null ? 0 : now - this.ended;
-    const poseTime = died ? now - Math.min(age, .5) * .72 : now;
-    const shake = died ? Math.max(0, .54 - age) * 14 : 0;
-    const gray = died ? clamp((age - .16) / .55, 0, 1) : 0;
-    ctx.clearRect(0, 0, SIZE, SIZE);
-    ctx.save();
-    ctx.translate(shake * Math.sin(now * 85), shake * Math.cos(now * 97) * .65);
-    ctx.fillStyle = palette(this.dream).deep;
-    ctx.fillRect(-14, -14, SIZE + 28, SIZE + 28);
-    // The scene can fade on termination while sprite colors remain faithful.
-    if (gray > 0) ctx.filter = `grayscale(${gray})`;
-    ctx.drawImage(this.surface, 0, 0, SIZE, SIZE);
-    if (gray > 0) ctx.filter = "none";
+    const quiet = this.ended !== null;
+    const age = quiet ? Math.max(0, now - this.ended) : 0;
     const colors = palette(this.dream);
-    if (this.dream && !died && !reducedMotion.matches) {
-      this.glassSheen(poseTime);
-      this.boundary(poseTime, colors);
+    ctx.drawImage(this.surface, 0, 0, SIZE, SIZE);
+    if (this.dream && quiet) {
+      const dusk = .30 * (reduced ? 1 : smooth(age / .8));
+      ctx.fillStyle = `rgba(15, 15, 40, ${dusk})`;
+      ctx.fillRect(0, 0, SIZE, SIZE);
+    } else if (this.dream && !reduced) {
+      this.glassSheen(now);
+      this.boundary(now, colors);
     }
-    if (!["bird", "obstacle", "obstacle-crown", "obstacle-helmet"].every(key => this.images[key])) {
-      ctx.restore();
-      return;
+    if (!["bird", "obstacle", "obstacle-crown", "obstacle-helmet"].every(key => this.images[key])) return;
+    if (this.hop) {
+      this.hop.duration ??= Math.min(.255, moveDuration);
+      if (reduced || this.hop.duration < .13 || now - this.hop.start >= this.hop.duration) this.hop = null;
     }
-    this.updateChats(now);
-    const speakers = this.chats.map(chat => {
-      const turn = Math.floor((now - chat.start) / 1.05);
-      const p = chat.cells[turn % 2];
-      const lines = this.dialogue[this.pigVariants[cellKey(p)]];
-      return {p, word: lines[(chat.line + turn) % lines.length], age: (now - chat.start) % 1.05};
+
+    const changedAge = now - this.changedAt;
+    const showChange = !reduced && !quiet && changedAge < .19;
+    if (showChange) {
+      for (const p of this.remainders) memoryAccent(ctx, ...center(p), changedAge, false);
+    }
+    const speaker = this.updateChat(now);
+    const logicalBirds = this.birds.map(center);
+    const birdPoses = logicalBirds.map(([x, y]) => {
+      if (this.hop) {
+        targetAccent(ctx, x, y, this.dream ? "#dcddf6da" : "#edcd86df");
+        return stepPose(this.hop, [x, y], Math.max(0, now - this.hop.start));
+      }
+      const idle = quiet || reduced ? 0 : Math.sin(now * 2.18 + (x + y) * .024);
+      const lift = survived && !reduced ? smooth(age / .7) * (8 + Math.sin(now * 3.1) * 1.2) : 0;
+      const collision = !reduced && !this.dream && died && this.world.impact && age < .25;
+      if (!collision) return {x, y, lift, squash: idle * .028, tilt: idle * .021};
+      const [dr, dc] = actionAxis[this.world.action] ?? [0, 0];
+      const recoil = Math.sin(age / .25 * Math.PI) * (1 - age / .25);
+      return {x: x - dc * recoil * 12, y: y - dr * recoil * 10,
+        lift: 0, squash: recoil * .28, tilt: -dc * recoil * .15};
     });
 
-    const birdPositions = this.birds.map(p => {
-      const [x, y] = center(p);
-      const old = this.oldBird[0];
-      if (this.birds.length !== 1 || this.oldBird.length !== 1 ||
-          Math.abs(p[0] - old[0]) + Math.abs(p[1] - old[1]) !== 1) return [x, y];
-      const [ox, oy] = center(old);
-      const progress = clamp((now - this.moved) / moveDuration, 0, 1);
-      const ease = 1 - (1 - progress) ** 3;
-      return [ox + (x - ox) * ease, oy + (y - oy) * ease];
-    });
-
-    if (survived && birdPositions.length) this.aura(birdPositions, now, age);
+    if (survived && !reduced && age < 2) this.aura(logicalBirds, now, age);
     for (const p of this.pigs) {
       const [x, y] = center(p);
-      const variant = this.pigVariants[cellKey(p)];
+      const key = cellKey(p);
+      const variant = this.pigVariants[key];
       const sprite = this.images[["obstacle", "obstacle-crown", "obstacle-helmet"][variant]];
-      pig(ctx, x, y, poseTime + cellKey(p) * .31, sprite, speakers.some(s => cellKey(s.p) === cellKey(p)));
+      const appearing = showChange && this.appearances.has(key);
+      if (appearing) memoryAccent(ctx, x, y, changedAge, true);
+      pig(ctx, x, y, reduced || quiet ? null : now, sprite, this.breathing[key],
+        speaker && cellKey(speaker.p) === key ? speaker.age : undefined, this.dream,
+        appearing ? .84 + .16 * smooth(changedAge / .19) : 1);
     }
-    for (const [x, y] of birdPositions) {
-      const rise = survived ? clamp(age, 0, 1) * (11 + 2 * Math.sin(now * 4)) : 0;
-      bird(ctx, x, y, poseTime, this.world.action === 2 ? -1 : 1, this.images.bird, rise, shake * .017);
+    for (const [i, pose] of birdPoses.entries()) {
+      const appearing = showChange && this.appearances.has(cellKey(this.birds[i]));
+      if (appearing) memoryAccent(ctx, pose.x, pose.y, changedAge, true);
+      bird(ctx, pose, this.facing, this.images.bird, this.dream,
+        appearing ? .84 + .16 * smooth(changedAge / .19) : 1);
       const face = survived ? "success" : died ? "ending" : this.world.risk ? "warn" : "angry";
-      const lift = died ? 9 * clamp(age * 1.6, 0, 1) : 0;
-      badge(ctx, clamp(x + 18, 20, SIZE - 20), clamp(y - 34 - rise - lift, 21, SIZE - 21), face, this.dream,
-        died || survived ? clamp(age * 2, .2, 1) : 1);
+      badge(ctx, clamp(pose.x + 18, 20, SIZE - 20),
+        clamp(pose.y - 34 - pose.lift, 21, SIZE - 21), face, this.dream, 1);
     }
-
-    this.drawChats(speakers, birdPositions);
-    if (died && this.world.impact && age < .9) this.bonk(age);
-    ctx.restore();
+    const reservedBirds = [...logicalBirds, ...birdPoses.map(({x, y, lift}) => [x, y - lift])];
+    if (speaker && speaker.age >= 0) this.drawChat(speaker, reservedBirds, reduced);
+    if (!this.dream && died && this.world.impact && age < .9) this.bonk(age, reduced);
   }
 
   glassSheen(time) {
@@ -595,45 +713,49 @@ export class Scene {
     ctx.globalAlpha = 1;
   }
 
-  drawChats(speakers, birdPositions) {
-    if (!speakers.length) return;
+  drawChat({p, word, age}, birdPositions, reduced) {
     const ctx = this.ctx;
-    const boxes = [];
     const lineHeight = this.chatFontSize + 2;
+    const positions = [...birdPositions, ...this.pigs.map(center)];
     ctx.font = `bold ${this.chatFontSize}px GridSans, sans-serif`;
-    for (const {p, word, age} of speakers) {
-      const [anchor, py] = center(p);
-      const lines = bubbleLines(ctx, word);
-      const w = Math.max(...lines.map(line => ctx.measureText(line).width)) / 2 + 7;
-      const h = lines.length * lineHeight / 2 + 3;
-      const x = clamp(anchor, w + 7, SIZE - w - 7);
-      const y = clamp(py - 36 - h, h + 4, SIZE - h - 9);
-      const coversSprite = ([sx, sy]) => Math.abs(sx - x) < 27 + w && y + h > sy - 34 && y - h < sy + 21;
-      if (birdPositions.some(([bx, by]) => Math.abs(bx - x) < w + 28 && Math.abs(by - y) < h + 43) ||
-          this.pigs.some(pig => cellKey(pig) !== cellKey(p) && coversSprite(center(pig))) ||
-          boxes.some(box => Math.abs(box.x - x) < box.w + w + 4 && Math.abs(box.y - y) < box.h + h + 4)) continue;
-      const box = {x, y, w, h};
-      boxes.push(box);
-      this.chatBubble(box, anchor, lines, age, lineHeight);
+    const [anchor, py] = center(p);
+    const lines = bubbleLines(ctx, word);
+    const w = Math.max(...lines.map(line => ctx.measureText(line).width)) / 2 + 7;
+    const h = lines.length * lineHeight / 2 + 4;
+    // A short lateral shift can keep the tail attached while clearing a neighbor.
+    for (const offset of [0, 29, -29, 50, -50]) {
+      const x = clamp(anchor + offset, w + 7, SIZE - w - 7);
+      for (const y of [py - 42 - h, py + 34 + h]) {
+        const pointerAbove = y > py;
+        if (y - h < 4 || y + h > SIZE - 4) continue;
+        const top = y - h - (pointerAbove ? 7 : 2);
+        const bottom = y + h + (pointerAbove ? 2 : 7);
+        // Include the speaker and the current destination, even during a hop.
+        if (positions.some(([sx, sy]) =>
+          Math.abs(sx - x) < w + 30 && bottom > sy - 33 && top < sy + 21)) continue;
+        this.chatBubble({x, y, w, h, pointerAbove}, anchor, lines, age, lineHeight, reduced);
+        return;
+      }
     }
   }
 
-  chatBubble({x, y, w, h}, anchor, lines, age, lineHeight) {
+  chatBubble({x, y, w, h, pointerAbove}, anchor, lines, age, lineHeight, reduced) {
     const ctx = this.ctx;
     const {paper, edge, ink, glint} = this.dream ? MEMORIA_BUBBLE : REVERIE_BUBBLE;
-    const animated = !reducedMotion.matches;
-    const drift = this.dream && animated ? Math.sin(age * Math.PI) * 2 : 0;
+    const entry = reduced ? 1 : smooth(age / .19);
+    const exit = reduced ? 1 : 1 - smooth((age - 1.18) / .28);
+    const drift = this.dream && !reduced ? (1 - entry) * 2 - (1 - exit) * 1.1 : 0;
     ctx.save();
-    ctx.translate(x, y - drift);
-    if (animated && !this.dream) {
-      const scale = 1 - .18 * Math.exp(-age * 13) * Math.cos(age * 27);
-      ctx.scale(scale, scale);
-    }
-    ctx.globalAlpha = animated ? clamp((1.05 - age) * 7, 0, 1) : 1;
-    const tail = clamp(anchor - x, -w + 6, w - 6);
+    ctx.translate(x, y + drift);
+    ctx.globalAlpha = entry * exit;
+    if (!reduced && !this.dream) ctx.scale(.96 + entry * .04, .96 + entry * .04);
+    ctx.shadowColor = this.dream ? "#accefa43" : "#101312a2";
+    ctx.shadowBlur = this.dream ? 7 : 4;
+    const tail = clamp(anchor - x, -w + 7, w - 7);
+    const edgeY = pointerAbove ? -h : h;
+    const tipY = edgeY + (pointerAbove ? -6 : 6);
+    shape(ctx, [[tail - 5, edgeY], [tail + 5, edgeY], [tail, tipY]], paper);
     if (this.dream) {
-      if (animated) ctx.globalAlpha *= clamp(age * 9, 0, 1);
-      shape(ctx, [[tail - 5,h - 1],[tail + 5,h - 1],[tail,h + 6]], paper);
       ctx.beginPath();
       ctx.roundRect(-w, -h, w * 2, h * 2, Math.min(8, h));
       ctx.fillStyle = paper;
@@ -641,11 +763,12 @@ export class Scene {
       ctx.strokeStyle = edge;
       ctx.lineWidth = 1.25;
       ctx.stroke();
-      ellipse(ctx, w - 5, -h + 4, 1.3, 1, glint);
     } else {
-      shape(ctx, [[-w,-h + 4],[-w + 4,-h],[w - 4,-h],[w,-h + 4],[w,h - 4],[w - 4,h],
-        [tail + 5,h],[tail,h + 6],[tail - 5,h],[-w + 4,h],[-w,h - 4]], paper, edge);
+      shape(ctx, [[-w,-h + 4],[-w + 4,-h],[w - 4,-h],[w,-h + 4],[w,h - 4],[w - 4,h],[-w + 4,h],[-w,h - 4]],
+        paper, edge);
     }
+    ctx.shadowBlur = 0;
+    ellipse(ctx, w - 5, -h + 4, 1.3, 1, glint);
     ctx.fillStyle = ink;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -653,12 +776,12 @@ export class Scene {
     ctx.restore();
   }
 
-  bonk(age) {
+  bonk(age, reduced) {
     const ctx = this.ctx;
     const [x, y] = center(this.world.impact).map(p => clamp(p, 25, SIZE - 25));
     ctx.save();
-    ctx.globalAlpha = 1 - age / .9;
-    for (let i = 0; i < 10; i++) {
+    ctx.globalAlpha = reduced ? 1 : 1 - age / .9;
+    for (let i = 0; !reduced && i < 10; i++) {
       const angle = i * TAU / 10;
       stroke(ctx, [[x + 16 * Math.cos(angle), y + 16 * Math.sin(angle)],
         [x + (28 + 38 * age) * Math.cos(angle), y + (28 + 38 * age) * Math.sin(angle)]], "#ffe080", 3);

@@ -80,7 +80,7 @@ class Simulation:
     @torch.inference_mode()
     def reset(self, seed, mode):
         if mode not in MODES or type(seed) is not int or not 0 <= seed < 2**32:
-            raise ValueError("Mode hoặc seed không hợp lệ.")
+            raise ValueError("Invalid mode or seed.")
         self.seed, self.mode = seed, mode
         self.reality_state, _ = self.env.reset(seed=seed)
         self.dream_latent = self.models.encode(self.reality_state)
@@ -150,7 +150,7 @@ def load_models(args):
         path = local or Path(default)
         if not path.is_file():
             raise FileNotFoundError(
-                f"Thiếu checkpoint {path}. Đặt file .pth trên máy trước khi chạy."
+                f"Checkpoint not found: {path}. Save the .pth file locally before launching."
             )
         return torch.load(path, map_location=device, weights_only=True)
 
@@ -177,9 +177,11 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
             f"/{name}": UI / name
             for name in (
                 "style.css",
+                "installations.css",
+                "installation-materials.js",
+                "living-veil.js",
                 "app.js",
                 "art.js",
-                "penacony.js",
                 "audio.js",
                 "sprites.js",
                 "sans.woff",
@@ -187,9 +189,11 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
                 "serif.woff",
                 "serif-italic.woff",
                 "mark.png",
-                "reverie-hall.svg",
-                "golden-hour.svg",
-                "memoria-whale.svg",
+                "reverie-matte.webp",
+                "reverie-lights.webp",
+                "golden-hour-lights.webp",
+                "golden-hour-matte.webp",
+                "living-veil.webp",
             )
         },
         **(sprites or {}),
@@ -247,7 +251,7 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
                     self.headers.get_content_type() != "application/json"
                     or not 0 < size <= 1024
                 ):
-                    raise ValueError("Yêu cầu JSON không hợp lệ.")
+                    raise ValueError("Invalid JSON request.")
                 payload = json.loads(self.rfile.read(size))
                 with lock:
                     if path == "/api/reset":
@@ -271,12 +275,12 @@ def run_desktop(server, url):
 
     gui = {"linux": "qt", "win32": "edgechromium"}.get(sys.platform)
     webview.create_window(
-        "Penacony · Reality & Dream",
+        "The Midnight Premiere · Reality & Dream",
         url,
         width=1260,
         height=1030,
         min_size=(420, 560),
-        background_color="#0b1016",
+        background_color="#0d1115",
         text_select=True,
     )
     worker = Thread(
@@ -351,7 +355,7 @@ def main():
         if path is None:
             continue
         if not path.is_file() or path.suffix.lower() not in extensions:
-            parser.error(f"--{name}-image cần file PNG, JPG hoặc WebP.")
+            parser.error(f"--{name}-image requires a local PNG, JPEG, or WebP file.")
         sprites[route] = path
 
     try:

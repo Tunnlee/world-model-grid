@@ -1,99 +1,101 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Penacony · Reality &amp; Dream</title>
+  <title>The Midnight Premiere · Reality &amp; Dream</title>
   <link rel="icon" href="/mark.png" type="image/png">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/installations.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <div id="backdrop" aria-hidden="true">
-    <div class="reverie-hall"></div>
-    <div id="dream-scenery" class="dream-scenery">
-      <div class="golden-hour"></div>
-      <img class="memoria-whale" src="/memoria-whale.svg" alt="" width="590" height="250">
-      <div class="dream-air"><i></i><i></i><i></i><i></i><i></i></div>
-    </div>
-  </div>
   <main>
-    <header class="masthead">
-      <svg class="invitation-fan" viewBox="0 0 400 174" aria-hidden="true">
-        <defs>
-          <linearGradient id="invitation-metal">
-            <stop stop-color="#bc9c5f"/><stop offset=".48" stop-color="#e5ca94"/>
-            <stop offset="1" stop-color="#b2c9e7"/>
-          </linearGradient>
-        </defs>
-        <path d="M24 174a176 176 0 0 1 352 0M39 174a161 161 0 0 1 322 0M61 174a139 139 0 0 1 278 0
-                 M200 174 47 93m153 81L84 55m116 119L136 26m64 148V0m0 174L264 26m-64 148L316 55M200 174l153-81
-                 M13 157h34m306 0h34M7 168h35m316 0h35" fill="none" stroke="url(#invitation-metal)"/>
-      </svg>
-      <div class="brand"><span class="mark" aria-hidden="true"></span><span>WORLD MODEL GRID</span></div>
-      <div class="heading">
-        <p class="eyebrow">Penacony · Planet of Festivities</p>
-        <h1>Reality <span class="title-bridge">&amp;</span> <span class="title-dream">Dream</span></h1>
-        <p class="tagline">Where Reality Ends, Dreams Begin.</p>
+    <div class="stage">
+      <div class="reality-scenery" aria-hidden="true">
+        <div class="reverie-practicals"></div>
       </div>
-      <output id="seed" class="seed" aria-label="Seed"></output>
-    </header>
-    <section class="toolbar" aria-label="Điều khiển mô phỏng">
-      <div class="controls">
-        <button id="play" class="primary" title="Phím Space">▶ Chạy</button>
-        <button id="step" title="Phím mũi tên phải">› Một bước</button>
-        <button id="replay" title="Phím R">↺ Chạy lại</button>
-        <button id="new" title="Phím N">✦ Bản đồ mới</button>
+      <div id="dream-scenery" class="dream-scenery" aria-hidden="true">
+        <div class="dream-air"></div>
+        <div class="dream-marquees"></div>
       </div>
-      <div class="controls settings">
-        <label>Tốc độ <select id="speed"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
-        <label>Chế độ <select id="mode"><option value="independent">Độc lập</option><option value="synchronized">Đồng bộ</option></select></label>
-        <button id="sprites" aria-haspopup="dialog">Ảnh nhân vật</button>
-        <button id="sound" aria-pressed="false" title="Phím M">♪ Âm thanh</button>
+      <header class="masthead">
+        <div class="brand">World Model Grid</div>
+        <div class="marquee">
+          <p class="eyebrow"><span>Penacony</span> <span>The Midnight Premiere</span></p>
+          <h1>Reality <span class="ampersand">&amp;</span> <span class="title-dream">Dream</span></h1>
+        </div>
+      </header>
+      <div class="worlds">
+        <section class="world reality" aria-labelledby="reality-title">
+          <header>
+            <div class="realm-heading"><p>The Reverie</p><h2 id="reality-title">Reality</h2></div>
+            <output id="reality-status" class="status"></output>
+          </header>
+          <div class="installation">
+            <canvas id="reality" width="560" height="560" role="img" aria-label="Reality grid from the environment"></canvas>
+          </div>
+          <div id="reality-hud" class="hud"></div>
+          <p id="reality-note" class="world-note" aria-live="polite"></p>
+        </section>
+        <figure class="threshold" aria-label="The Threshold between Reality and Dream">
+          <div class="threshold-fold" aria-hidden="true">
+            <img src="/living-veil.webp" alt="" draggable="false">
+            <canvas id="living-veil"></canvas>
+          </div>
+          <figcaption>The Threshold</figcaption>
+        </figure>
+        <section class="world dream" aria-labelledby="dream-title">
+          <header>
+            <div class="realm-heading"><p>Golden Hour</p><h2 id="dream-title">Dream</h2></div>
+            <output id="dream-status" class="status"></output>
+          </header>
+          <div class="installation">
+            <canvas id="dream" width="560" height="560" role="img" aria-label="Dream grid decoded from the world model"></canvas>
+          </div>
+          <div id="dream-hud" class="hud"></div>
+          <p id="dream-note" class="world-note" aria-live="polite"></p>
+        </section>
       </div>
-    </section>
-    <p id="error" role="alert" hidden></p>
-    <p class="footnote" id="missing-sprites" role="status" hidden></p>
-    <div class="worlds">
-      <section class="world reality" aria-labelledby="reality-title">
-        <header>
-          <span class="seal" aria-hidden="true"></span>
-          <div class="realm-heading"><p>The Reverie · GridEnv8×8</p><h2 id="reality-title">Reality</h2></div>
-          <output id="reality-status" class="status"></output>
-        </header>
-        <canvas id="reality" width="560" height="560" aria-label="Bản đồ thật"></canvas>
-        <div id="reality-hud" class="hud"></div>
-        <p id="reality-note" class="world-note" aria-live="polite"></p>
-      </section>
-      <div class="threshold" aria-hidden="true"><canvas id="threshold"></canvas></div>
-      <section class="world dream" aria-labelledby="dream-title">
-        <header>
-          <span class="seal" aria-hidden="true"></span>
-          <div class="realm-heading"><p>Golden Hour · Model M</p><h2 id="dream-title">Dream</h2></div>
-          <output id="dream-status" class="status"></output>
-        </header>
-        <canvas id="dream" width="560" height="560" aria-label="Bản đồ do world model dự đoán"></canvas>
-        <div id="dream-hud" class="hud"></div>
-        <p id="dream-note" class="world-note" aria-live="polite"></p>
+      <section class="console" aria-label="Simulation controls">
+        <div class="toolbar">
+          <div class="controls">
+            <button id="play" class="primary" title="Space">▶ Play</button>
+            <button id="step" title="Right arrow">Step</button>
+            <button id="replay" title="R">Replay</button>
+            <button id="new" title="N">New Map</button>
+          </div>
+          <div class="controls settings">
+            <label>Speed <select id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+            <label>Mode <select id="mode"><option value="independent">Independent</option><option value="synchronized">Synchronized</option></select></label>
+            <button id="sprites" aria-haspopup="dialog">Sprites</button>
+            <button id="sound" aria-pressed="false" title="M">♪ Audio</button>
+          </div>
+        </div>
+        <div class="readout">
+          <p class="footnote" id="mode-note"></p>
+          <output id="seed" class="seed" aria-label="Seed"></output>
+        </div>
+        <p id="error" role="alert" hidden></p>
+        <p id="missing-sprites" role="status" hidden></p>
+        <section id="summary" aria-live="polite" hidden></section>
       </section>
     </div>
-    <section id="summary" aria-live="polite" hidden></section>
-    <p class="footnote" id="mode-note"></p>
   </main>
   <dialog id="sprite-dialog" aria-labelledby="sprite-title">
     <form method="dialog">
-      <h2 id="sprite-title">Ảnh nhân vật</h2>
-      <p>Chọn ảnh trên máy. Mỗi ô heo lấy một trong ba mẫu với xác suất bằng nhau.</p>
-      <label for="bird-file">Chim <input id="bird-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
-      <label for="obstacle-file">Heo thường <input id="obstacle-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
-      <label for="obstacle-crown-file">Heo đội vương miện <input id="obstacle-crown-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
-      <label for="obstacle-helmet-file">Heo đội mũ <input id="obstacle-helmet-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
-      <label for="cut-background"><input id="cut-background" type="checkbox" checked> Cắt nền và viền ảnh</label>
+      <h2 id="sprite-title">Character Sprites</h2>
+      <p>Choose local images. Each pig tile has an equal chance of using any of the three variants.</p>
+      <label for="bird-file">Red <input id="bird-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label for="obstacle-file">Minion Pig <input id="obstacle-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label for="obstacle-crown-file">King Pig <input id="obstacle-crown-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label for="obstacle-helmet-file">Helmet Pig <input id="obstacle-helmet-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label for="cut-background"><input id="cut-background" type="checkbox" checked> Trim backgrounds and borders</label>
       <p id="sprite-error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button id="clear-sprites" type="button">Bỏ ảnh đã nạp</button>
-        <button value="cancel">Đóng</button>
-        <button id="apply-sprites" type="button" class="primary">Áp dụng</button>
+        <button id="clear-sprites" type="button">Clear Sprites</button>
+        <button value="cancel">Close</button>
+        <button id="apply-sprites" type="button" class="primary">Apply</button>
       </div>
     </form>
   </dialog>

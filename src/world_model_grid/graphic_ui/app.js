@@ -1,5 +1,5 @@
 import {Scene} from "./art.js";
-import {alignScenery, makeThreshold} from "./penacony.js";
+import {LivingVeil} from "./living-veil.js";
 import {loadSprite} from "./sprites.js";
 import {Sound} from "./audio.js";
 
@@ -10,7 +10,7 @@ const ui = Object.fromEntries(
 );
 const images = {};
 const spriteSlots = ["bird", "obstacle", "obstacle-crown", "obstacle-helmet"];
-const spriteLabels = ["chim", "heo thường", "heo vương miện", "heo đội mũ"];
+const spriteLabels = ["Red", "Minion Pig", "King Pig", "Helmet Pig"];
 const missingSprites = () => spriteSlots.filter(key => !images[key]);
 const scenes = {
   reality: new Scene(byId("reality"), false, images),
@@ -19,36 +19,40 @@ const scenes = {
 const notes = {reality: byId("reality-note"), dream: byId("dream-note")};
 const sound = new Sound();
 const arrows = ["↑", "↓", "←", "→"];
-const number = new Intl.NumberFormat("vi-VN", {maximumFractionDigits: 2});
-const statusLabels = {running: "Đang chạy", terminated: "Đã kết thúc", survived: "Sống sót", cutoff: "Hết đối chiếu"};
+const number = new Intl.NumberFormat("en-US", {maximumFractionDigits: 2});
+const statusLabels = {
+  running: "Running",
+  terminated: "Environment terminated",
+  survived: "Step limit reached",
+  cutoff: "Comparison ended",
+};
+const predictedTermination = "Predicted termination";
 const story = {
   reality: {
-    welcome: "Chào mừng đến The Reverie.",
-    new: "Đại sảnh mở lối cho một hành trình mới.",
-    restart: "Mời quý khách trở lại điểm khởi hành.",
-    pause: "Một khoảnh khắc tĩnh lặng tại đại sảnh.",
-    playing: "Xin quý khách chú ý lối đi.",
-    collision: "Chuyến lưu trú khép lại sau cú va chạm.",
-    terminated: "Chuyến lưu trú khép lại. Hẹn gặp lại tại The Reverie.",
-    survived: "Một chuyến lưu trú trọn vẹn.",
-    cutoff: "Đại sảnh khép cửa.",
+    welcome: "Good evening. The Reverie is expecting you.",
+    new: "A fresh key awaits at the desk.",
+    restart: "Your room is ready again.",
+    pause: "Take a moment beneath the chandelier.",
+    playing: "Mind the marble, please.",
+    collision: "The last footstep echoes across the hall.",
+    terminated: "The hall falls quiet. Thank you for staying.",
+    survived: "The final bell rings on a completed stay.",
+    cutoff: "The hall has closed for the evening.",
   },
   dream: {
-    welcome: "Chào mừng đến Golden Hour.",
-    new: "Một giấc mơ khác đang thành hình.",
-    restart: "Hãy mơ thêm một lần nữa.",
-    pause: "Tĩnh lặng giữa hai nhịp mơ.",
-    playing: "Đêm hội vẫn ngân vang.",
-    terminated: "Giấc mơ đã tan. Hẹn gặp lại vào một đêm khác.",
-    waking: "Giấc mơ đã tan, đại sảnh vẫn sáng đèn.",
-    survived: "Nguyện giấc mơ này không bao giờ kết thúc.",
-    cutoff: "Khúc nhạc còn dang dở.",
+    welcome: "Golden Hour is ready for its midnight show.",
+    new: "A different night takes the stage.",
+    restart: "Once more, from the first note.",
+    pause: "The orchestra holds its breath.",
+    playing: "Midnight has room for one more song.",
+    terminated: "The last note lingers after the lights go down.",
+    waking: "The music fades. The lobby lights are still on.",
+    survived: "The curtain falls. Midnight stays.",
+    cutoff: "The orchestra leaves the last note hanging.",
   },
 };
-const thresholdCanvas = byId("threshold");
 const dreamScenery = byId("dream-scenery");
-alignScenery(byId("backdrop"), thresholdCanvas);
-const threshold = makeThreshold(thresholdCanvas);
+const veil = new LivingVeil(byId("living-veil"));
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let entry;
 reducedMotion.addEventListener("change", () => {
@@ -56,6 +60,18 @@ reducedMotion.addEventListener("change", () => {
 });
 
 let state, playing = false, busy = false, timer, arrival;
+let visualTime = 0;
+let lastDraw = 0;
+let veilEnergy = 1;
+let lastVisualTick = performance.now();
+
+function advanceVisualClock(stamp) {
+  const elapsed = Math.max(0, stamp - lastVisualTick);
+  lastVisualTick = Math.max(lastVisualTick, stamp);
+  // Keep deformation continuous after a suspended or stalled frame.
+  visualTime += Math.min(elapsed / 1000, .05);
+  return visualTime;
+}
 const interval = () => 650 / Number(ui.speed.value);
 const finished = () => state && Object.keys(scenes).every(key => state[key].status !== "running");
 
@@ -71,11 +87,11 @@ async function request(path, data) {
 }
 
 function refreshLabels() {
-  ui.play.textContent = playing ? "Ⅱ Tạm dừng" : "▶ Chạy";
+  ui.play.textContent = playing ? "Ⅱ Pause" : "▶ Play";
   const missing = missingSprites();
   const notice = byId("missing-sprites");
   notice.hidden = !state || !missing.length;
-  notice.textContent = "Thiếu ảnh " + missing.map(key => spriteLabels[spriteSlots.indexOf(key)]).join(", ") + ". Bấm Ảnh nhân vật để nạp.";
+  notice.textContent = "Missing sprites: " + missing.map(key => spriteLabels[spriteSlots.indexOf(key)]).join(", ") + ". Select Sprites to load them.";
   ui.play.disabled = !state || missing.length > 0 || finished();
   ui.step.disabled = !state || missing.length > 0 || playing || busy || finished();
   ui.replay.disabled = !state || busy;
@@ -89,10 +105,10 @@ function refreshLabels() {
     const badge = byId(`${key}-status`);
     badge.dataset.state = world.status;
     let label = statusLabels[world.status];
-    if (world.status === "running" && !playing) label = "Tạm dừng";
-    if (world.status === "terminated" && key === "dream") label = "Dự đoán kết thúc";
-    if (world.status === "running" && world.risk) label += " · Có rủi ro";
-    if (world.status !== "running" && other.status === "running") label += key === "reality" ? " · Chờ Dream" : " · Chờ Reality";
+    if (world.status === "running" && !playing) label = "Paused";
+    if (world.status === "terminated" && key === "dream") label = predictedTermination;
+    if (world.status === "running" && world.risk) label += " · Risk predicted";
+    if (world.status !== "running" && other.status === "running") label += key === "reality" ? " · Waiting for Dream" : " · Waiting for Reality";
     badge.textContent = label;
     renderNote(key, world, other);
   }
@@ -117,32 +133,31 @@ function renderHud(key, world) {
   const birds = positions.filter(cell => cell === 2).length;
   const pigs = positions.filter(cell => cell === 1).length;
   const anomalies = key === "dream" && (birds !== 1 || pigs < 5 || pigs > 10)
-    ? `<small>Giải mã: ${birds} chim · ${pigs} heo</small>`
+    ? `<small>Decoded: ${birds} ${birds === 1 ? "bird" : "birds"} · ${pigs} ${pigs === 1 ? "pig" : "pigs"}</small>`
     : "";
   byId(`${key}-hud`).innerHTML = `
-    <div><small>Bước</small><strong>${world.step} / ${state.limit}</strong></div>
+    <div><small>Step</small><strong>${world.step} / ${state.limit}</strong></div>
     <div><small>Action</small><strong>${arrows[world.action] ?? "—"}</strong></div>
     <div><small>Reward</small><strong data-sign="${sign(world.reward)}">${number.format(world.reward)}</strong></div>
-    <div><small>Tổng reward</small><strong data-sign="${sign(world.total)}">${number.format(world.total)}</strong></div>
-    <progress value="${world.step}" max="${state.limit}" aria-label="Tiến độ sinh tồn"></progress>
+    <div><small>Total reward</small><strong data-sign="${sign(world.total)}">${number.format(world.total)}</strong></div>
+    <progress value="${world.step}" max="${state.limit}" aria-label="Episode progress"></progress>
     ${anomalies}`;
 }
 
 function display(next, opening) {
   const previous = state;
-  const now = performance.now() / 1000;
+  const now = advanceVisualClock(performance.now());
   const reset = opening !== undefined;
   state = next;
   arrival = opening;
-  threshold.update(next.dream.status, reset);
   dreamScenery.dataset.state = next.dream.status;
   if (reset) {
     entry?.cancel();
     if (!reducedMotion.matches) {
       entry = dreamScenery.animate([
-        {opacity: .55},
-        {opacity: .55, offset: .2},
-        {opacity: .82, offset: .66},
+        {opacity: .08},
+        {opacity: .27, offset: .22},
+        {opacity: 1, offset: .72},
         {opacity: 1},
       ], {duration: 1450, easing: "ease-in-out"});
     }
@@ -150,12 +165,12 @@ function display(next, opening) {
   ui.seed.textContent = `Seed ${state.seed}`;
   ui.mode.value = state.mode;
   ui["mode-note"].textContent = state.mode === "independent"
-    ? "Độc lập · Controller chọn action từ state của từng thế giới."
-    : "Đồng bộ · Cả hai dùng action của Reality. So sánh kết thúc khi Reality hết action.";
+    ? "Independent. The Controller selects actions from each world’s state."
+    : "Synchronized. Both worlds use Reality’s actions. The comparison ends when Reality runs out of actions.";
   for (const key of Object.keys(scenes)) {
     const world = state[key];
     scenes[key].update(world, state.seed, now, reset);
-    scenes[key].canvas.parentElement.dataset.sceneState = world.status;
+    scenes[key].canvas.closest(".world").dataset.sceneState = world.status;
     if (!reset && previous?.[key].status === "running" && world.status !== "running") {
       sound.finish(world, key === "dream");
     }
@@ -165,8 +180,8 @@ function display(next, opening) {
   if (finished()) {
     playing = false;
     const {reality, dream} = state;
-    const dreamResult = dream.status === "terminated" ? "Dự đoán kết thúc" : statusLabels[dream.status];
-    ui.summary.textContent = `Reality: ${statusLabels[reality.status]}, ${reality.step} bước, tổng reward ${number.format(reality.total)}. Dream: ${dreamResult}, ${dream.step} bước, tổng reward dự đoán ${number.format(dream.total)}. Chênh lệch Dream − Reality: ${dream.step - reality.step} bước, ${number.format(dream.total - reality.total)} reward.`;
+    const dreamResult = dream.status === "terminated" ? predictedTermination : statusLabels[dream.status];
+    ui.summary.textContent = `Reality: ${statusLabels[reality.status]}, ${reality.step} steps, total reward ${number.format(reality.total)}. Dream: ${dreamResult}, ${dream.step} steps, predicted total reward ${number.format(dream.total)}. Dream − Reality: ${dream.step - reality.step} steps, ${number.format(dream.total - reality.total)} reward.`;
   }
   refreshLabels();
 }
@@ -180,7 +195,7 @@ function stopWithError(error) {
   playing = false;
   clearTimeout(timer);
   ui.error.hidden = false;
-  ui.error.textContent = `Mô phỏng gặp lỗi. ${error.message}`;
+  ui.error.textContent = `Simulation error. ${error.message}`;
   refreshLabels();
 }
 
@@ -261,9 +276,15 @@ async function init() {
   }
 }
 
-function animate(now) {
+function animate(stamp) {
+  const now = advanceVisualClock(stamp);
   const duration = Math.min(.32, interval() * .0007);
-  Object.values(scenes).forEach(scene => scene.draw(now / 1000, duration));
+  Object.values(scenes).forEach(scene => scene.draw(now, duration));
+  const resting = state?.dream.status === "terminated" || state?.dream.status === "cutoff";
+  const energy = resting ? .16 : 1;
+  veilEnergy += (energy - veilEnergy) * Math.min(1, (now - lastDraw) * 2.1);
+  veil.draw(now, {reduced: reducedMotion.matches, energy: veilEnergy});
+  lastDraw = now;
   requestAnimationFrame(animate);
 }
 
@@ -291,7 +312,7 @@ byId("apply-sprites").onclick = async event => {
       const file = byId(`${key}-file`).files[0];
       if (!file) continue;
       if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-        throw new Error("Chọn tệp PNG, JPG hoặc WebP.");
+        throw new Error("Choose a PNG, JPEG, or WebP file.");
       }
       const url = URL.createObjectURL(file);
       try {

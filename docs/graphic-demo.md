@@ -1,6 +1,6 @@
 # Demo Reality & Dream
 
-Demo hiển thị hai grid 8×8 chạy từ cùng seed. Trong **Penacony — The Last Veil**, đèn chùm và các ban công của The Reverie soi xuống sàn marble khảm đồng. Cá voi Memoria trôi trên quảng trường đồng hồ Golden Hour, còn ánh phố và đài phun phản chiếu dưới mặt kính sapphire. Ở The Threshold, các sợi tách khỏi những chi tiết đồng có bậc, khúc xạ qua nhiều nếp màng rồi tan vào Dream. Đồng hồ ở giữa giữ nguyên 00:00. Khi Dream kết thúc, cảnh nền lắng xuống và lượt mô phỏng giữ frame cuối cùng để đối chiếu. Reality lấy state từ `GridEnv8x8`, encode bằng Model V và dùng Controller để chọn action. Dream nhận latent ban đầu từ cùng observation, sau đó đưa latent dự đoán của Model M sang bước kế tiếp. Mỗi khung Dream vẽ toàn bộ lớp decode được, kể cả khi model sinh thừa heo, thiếu chim hoặc đặt sai vị trí.
+Demo hiển thị hai grid 8×8 chạy từ cùng seed. Trong **Penacony — The Midnight Premiere**, The Reverie là đại sảnh bằng đá và đồng, còn Golden Hour là một đô thị lễ hội treo giữa trời đêm. Grid Reality nằm trong hốc đá viền đồng với bóng đổ từ gờ khung. Grid Dream lơ lửng trong các lớp kính khúc xạ ánh đèn của thành phố. Ở giữa hai cõi, nếp nhung The Threshold giữ điểm treo và chuyển động dọc thân vải. Mép hướng về Dream mỏng dần, rách thành sợi rồi tan thành Memoria. Ánh đèn, đối thoại và chuyển động nhân vật dùng đồng hồ trình bày riêng. Nút Pause dừng các bước mô phỏng, còn khung cảnh vẫn chuyển động nhẹ. Khi Dream kết thúc, ánh sáng phía lễ hội dịu xuống và grid giữ frame cuối để đối chiếu. Giao diện dùng tiếng Anh. Reality lấy state từ `GridEnv8x8`, encode bằng Model V và dùng Controller để chọn action. Dream nhận latent ban đầu từ cùng observation, sau đó đưa latent dự đoán của Model M sang bước kế tiếp. Mỗi khung Dream vẽ toàn bộ lớp decode được, kể cả khi model sinh thừa heo, thiếu chim hoặc đặt sai vị trí.
 
 ## Chuẩn bị checkpoint
 
@@ -40,7 +40,7 @@ Mọi file giao diện và font được phục vụ từ máy chủ local. Âm 
 
 ### Ảnh nhân vật riêng
 
-Bấm **Ảnh nhân vật** để chọn chim và ba mẫu heo trên máy. Demo cần đủ bốn ảnh trước khi cho chạy. Mỗi ô chọn đều một trong ba mẫu heo (1/3 mỗi mẫu), dùng chung mẫu cho hai thế giới và giữ nguyên theo seed. Sau khi cắt nền, sprite được phóng vừa cùng khung và căn cùng chân ô. **Cắt nền và viền ảnh** bỏ phần trắng bên ngoài của ảnh chim và tách phần heo khỏi nền cam. Phần ảnh được giữ lại lấy trực tiếp từ tệp đã chọn. Với PNG đã tách nền, có thể bỏ chọn ô này. Ảnh chọn trong cửa sổ dùng cho lượt mở hiện tại.
+Bấm **Sprites** để chọn chim và ba mẫu heo trên máy. Demo cần đủ bốn ảnh trước khi cho chạy. Mỗi ô chọn đều một trong ba mẫu heo (1/3 mỗi mẫu), dùng chung mẫu cho hai thế giới và giữ nguyên theo seed. Sau khi cắt nền, sprite được phóng vừa cùng khung và căn cùng chân ô. **Trim backgrounds and borders** bỏ phần trắng bên ngoài của ảnh chim và tách phần heo khỏi nền cam. Phần ảnh được giữ lại lấy trực tiếp từ tệp đã chọn. Với PNG đã tách nền, có thể bỏ chọn ô này. Ảnh chọn trong cửa sổ dùng cho lượt mở hiện tại.
 
 Demo tự nạp và cắt nền các ảnh local trong `assets/sprites/` lúc khởi động. Đặt tên các tệp lần lượt là `bird.png`, `pig.png`, `pig-crown.png` và `pig-helmet.png`. JPG, JPEG và WebP cũng được hỗ trợ. Bộ ảnh trong repo dùng tên `red.png`, `pig3.webp`, `pig1.webp` và `pig2.jpg` theo thứ tự trên. Sau khi cắt nền, ảnh nhỏ được nội suy lên tối thiểu 256 px ở cạnh dài. Nhân vật giữ tỉ lệ gốc và cùng khung hiển thị 58 × 52 trên lưới.
 
@@ -55,16 +55,16 @@ Khi dùng ảnh trong bản trình chiếu công khai, chọn ảnh ông có quy
 
 ## Điều khiển
 
-- **Độc lập** cho Controller chọn action theo state của mỗi thế giới. Mỗi bên tự dừng khi termination hoặc đủ 100 bước.
-- **Đồng bộ** dùng cùng action từ Reality. Dream có thể dừng trước, còn phần so sánh kết thúc khi Reality hết action.
-- **Chạy lại** giữ seed và bố cục địa hình. **Bản đồ mới** đổi seed cho cả hai bên. Đổi chế độ bắt đầu lượt mới với seed hiện tại.
+- **Independent (Độc lập)** cho Controller chọn action theo state của mỗi thế giới. Mỗi bên tự dừng khi termination hoặc đủ 100 bước.
+- **Synchronized (Đồng bộ)** dùng cùng action từ Reality. Dream có thể dừng trước, còn phần so sánh kết thúc khi Reality hết action.
+- **Replay** giữ seed và bố cục địa hình. **New Map** đổi seed cho cả hai bên. Đổi chế độ bắt đầu lượt mới với seed hiện tại.
 - Bấm **Space** để chạy hoặc tạm dừng, **→** để đi một bước khi đã tạm dừng, **R** để chạy lại, **N** để đổi map và **M** để bật/tắt âm thanh. Điều khiển bằng chuột luôn có sẵn trên thanh công cụ.
 
 ## Tổ chức và tài nguyên
 
-`graphic.py` nạp checkpoint, quản lý vòng đời hai episode và phục vụ các file local. `graphic_ui/app.js` quản lý điều khiển và HUD, `art.js` vẽ grid, sprite và hiệu ứng nhân vật, `penacony.js` căn hai lớp minh họa SVG và vẽ The Threshold, còn `audio.js` phát âm thanh sự kiện. WebView dùng một bộ đếm thời gian riêng cho các bước mô phỏng và `requestAnimationFrame` cho phần vẽ.
+`graphic.py` nạp checkpoint, quản lý vòng đời hai episode và phục vụ các file local. `graphic_ui/app.js` quản lý điều khiển và HUD, `art.js` vẽ grid, sprite và hiệu ứng nhân vật, `style.css` dàn cảnh và chuyển ánh sáng sân khấu qua các trạng thái, còn `audio.js` phát âm thanh sự kiện. WebView dùng một bộ đếm thời gian riêng cho các bước mô phỏng và `requestAnimationFrame` cho phần vẽ.
 
-Địa hình, biểu cảm và âm thanh là tài nguyên tự tạo cho demo. Ảnh nhân vật được nạp từ tệp local do người dùng chọn. Font local là DejaVu Sans và DejaVu Serif dạng WOFF đã rút gọn. [Giấy phép font](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt)
+Địa hình, biểu cảm và âm thanh là tài nguyên tự tạo cho demo. Hai khung cảnh và tấm màn là minh họa tạo riêng cho demo bằng OpenAI ImageGen. Ảnh nhân vật được nạp từ tệp local do người dùng chọn. Font local là DejaVu Sans và DejaVu Serif dạng WOFF đã rút gọn. [Giấy phép font](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt)
 
 Bốn sprite Angry Birds đã có trong thư mục `assets/sprites/` từ commit `0df3e97`. Repo chưa có thông tin giấy phép phân phối cho các ảnh đó. Khi đóng gói hoặc phân phối lại demo, dùng các sprite có quyền phân phối. Thư mục này cũng hỗ trợ ảnh thay thế trên máy.
 
