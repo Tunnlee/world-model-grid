@@ -1,4 +1,4 @@
-"""Thu thập dữ liệu episode cho môi trường world_model_grid."""
+"""Collect and encode episode datasets for the world_model_grid environment."""
 
 import sys
 
@@ -141,17 +141,17 @@ def collect(mode: str) -> None:
 
 
 def encode(mode):
-    """
+    """Encode raw states and next_states into latent vectors using Model V.
 
     Parameters
     ----------
     mode : {"train", "val"}
-        Split dữ liệu thô cần encode.
+        Raw dataset split to encode.
 
     Raises
     ------
     FileNotFoundError
-        Dataset thô hoặc checkpoint Model V local chưa có.
+        If raw dataset or local Model V checkpoint is missing.
     """
     import torch
     import numpy as np

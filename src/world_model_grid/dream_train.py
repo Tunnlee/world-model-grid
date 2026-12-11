@@ -1,8 +1,8 @@
-"""
+"""Linear controller and Cross-Entropy Method training utilities.
 
 Notes
 -----
-Tensor rollout dùng thứ tự ứng viên, state khởi đầu, chiều latent.
+Rollout tensors use the order candidate, initial state, latent dimension.
 """
 
 import torch
@@ -23,52 +23,54 @@ else:
 
 
 class Controller(nn.Module):
-    """
+    """Linear policy mapping latent states to action logits.
 
     Attributes
     ----------
     backbone : torch.nn.Linear
-        Ma trận và bias ánh xạ từ latent sang action logits.
+        Matrix and bias mapping latent state to action logits.
     """
+
     def __init__(self, z_dim=config.LATENT_DIM, a_dim=config.NUM_ACTION):
-        """
+        """Initialize Controller.
 
         Parameters
         ----------
         z_dim : int, optional
-            Số chiều latent.
+            Latent dimension.
         a_dim : int, optional
-            Số action.
+            Number of actions.
         """
         super().__init__()
         self.backbone = nn.Linear(z_dim, a_dim)
 
     def forward(self, x):
-        """
+        """Compute action logits from latent state.
 
         Parameters
         ----------
         x : torch.Tensor
-            Latent với chiều cuối bằng z_dim.
+            Latent tensor with final dimension z_dim.
 
         Returns
         -------
         torch.Tensor
-            Logit action với chiều cuối bằng a_dim.
+            Action logits with final dimension a_dim.
         """
         return self.backbone(x)
 
 
 class DreamTrainer:
-    """
+    """Manage CEM parameter optimization in latent dream rollouts.
 
     Attributes
     ----------
     mean, std : torch.Tensor
-        Trung bình và độ lệch chuẩn của phân phối tham số CEM.
+        Mean and standard deviation of the CEM parameter distribution.
     model : ModelM
-        Dynamics model chấm các rollout tưởng tượng.
+        Dynamics model scoring imagined rollouts.
     """
+
     def __init__(
         self,
         model: ModelM,
@@ -78,23 +80,22 @@ class DreamTrainer:
         elite_size: int = config.ELITE_SIZE,
         device: torch.device = torch.device("cpu"),
     ):
-
-        """
+        """Initialize global attributes to be used across methods.
 
         Parameters
         ----------
         model : ModelM
-            Dynamics model đã được nạp weights.
+            Dynamics model loaded with weights.
         run : wandb.Run
-            Lượt chạy W&B dùng để log metric.
+            Active W&B run used for metric logging.
         n_state : int, optional
-            Số latent khởi đầu lấy mẫu mỗi thế hệ.
+            Number of initial latent states sampled per generation.
         pop_size : int, optional
-            Số bộ tham số Controller mỗi thế hệ.
+            Number of Controller parameter sets per generation.
         elite_size : int, optional
-            Số ứng viên được giữ để cập nhật phân phối.
+            Number of top candidates kept to update distribution.
         device : torch.device
-            Thiết bị dùng cho tensor và phép tính.
+            Device used for tensors and computation.
         """
         self.model = model
         self.run = run
@@ -107,12 +108,12 @@ class DreamTrainer:
         self.reset()
 
     def reset(self, **kwargs):
-        """
+        """Update existing attributes and reset CEM distribution parameters.
 
         Parameters
         ----------
         **kwargs : object
-            Giá trị thay thế theo tên thuộc tính hiện có.
+            Replacement values matching existing attribute names.
         """
         for key, value in kwargs.items():
             if key in vars(self).keys():
@@ -126,35 +127,35 @@ class DreamTrainer:
         )
 
     def sampler(self, pop_size: int):
-        """
+        """Sample candidate parameter vectors from normal distribution.
 
         Parameters
         ----------
         pop_size : int
-            Số bộ tham số lấy mẫu.
+            Number of parameter sets to sample.
 
         Returns
         -------
         torch.Tensor
-            Tham số ứng viên, shape (pop_size, NUM_PARAMS).
+            Candidate parameters, shape ``(pop_size, NUM_PARAMS)``.
         """
         dist = torch.distributions.Normal(self.mean, self.std)
         return dist.sample((pop_size,))
 
     def param_slice(self, param):
-        """
+        """Slice flat candidate parameters into controller weights and bias.
 
         Parameters
         ----------
         param : torch.Tensor
-            Tham số ứng viên, mỗi hàng chứa 64 weights rồi đến bias.
+            Candidate parameters, each row containing 64 weights followed by bias.
 
         Returns
         -------
         weights : torch.Tensor
-            Shape (pop_size, num_action, latent_dim).
+            Shape ``(pop_size, num_action, latent_dim)``.
         bias : torch.Tensor
-            Shape (pop_size, num_action).
+            Shape ``(pop_size, num_action)``.
         """
         weights = param[:, :64].reshape(
             -1, config.NUM_ACTION, config.LATENT_DIM
@@ -165,21 +166,21 @@ class DreamTrainer:
     def get_action(self, x, weight, bias):
         # x: (1000, 64, 16), w: (10000, 4, 16), b: (1000,4)
         # target: (1000,64,4)
-        """
+        """Select greedy one-hot actions for candidate controllers.
 
         Parameters
         ----------
         x : torch.Tensor
-            Latent theo từng ứng viên, shape (pop_size, n_state, latent_dim).
+            Latent states per candidate, shape ``(pop_size, n_state, latent_dim)``.
         weight : torch.Tensor
-            Weights theo ứng viên, shape (pop_size, num_action, latent_dim).
+            Weights per candidate, shape ``(pop_size, num_action, latent_dim)``.
         bias : torch.Tensor
-            Bias theo ứng viên, shape (pop_size, num_action).
+            Bias per candidate, shape ``(pop_size, num_action)``.
 
         Returns
         -------
         torch.Tensor
-            Action one-hot float32, shape (pop_size, n_state, num_action).
+            One-hot float32 actions, shape ``(pop_size, n_state, num_action)``.
         """
         logits = torch.bmm(x, weight.transpose(1, 2)) + bias.unsqueeze(1)
         return F.one_hot(logits.argmax(dim=-1), num_classes=config.NUM_ACTION).to(
@@ -194,23 +195,23 @@ class DreamTrainer:
         bias: torch.Tensor,
         horizon: int = config.C_ROLLOUT_LENGTH,
     ):
-        """
+        """Evaluate candidate parameters over batched latent rollouts.
 
         Parameters
         ----------
         initial_state : torch.Tensor
-            Tập latent khởi đầu, shape (n_states, latent_dim).
+            Initial latent states, shape ``(n_states, latent_dim)``.
         weight : torch.Tensor
-            Weights theo ứng viên, shape (pop_size, num_action, latent_dim).
+            Weights per candidate, shape ``(pop_size, num_action, latent_dim)``.
         bias : torch.Tensor
-            Bias theo ứng viên, shape (pop_size, num_action).
+            Bias per candidate, shape ``(pop_size, num_action)``.
         horizon : int
-            Số transition liên tiếp trong mỗi rollout.
+            Number of consecutive transitions in each rollout.
 
         Returns
         -------
         torch.Tensor
-            Tổng reward trung bình qua các state của mỗi ứng viên, shape (pop_size,).
+            Mean cumulative reward across states for each candidate, shape ``(pop_size,)``.
         """
         states = (
             initial_state.unsqueeze(0).expand(self.pop_size, self.n_state, -1).clone()
@@ -240,23 +241,23 @@ class DreamTrainer:
         )  # (1000,64)
 
     def gen_step(self, initial_state: torch.Tensor):
-        """
+        """Run one CEM generation step and update distribution parameters.
 
         Parameters
         ----------
         initial_state : torch.Tensor
-            Tập latent khởi đầu, shape (n_states, latent_dim).
+            Initial latent states, shape ``(n_states, latent_dim)``.
 
         Returns
         -------
         best_score : float
-            Điểm cao nhất trong thế hệ.
+            Highest score in the generation.
         mean_score : float
-            Điểm trung bình của thế hệ.
+            Mean score of the generation.
         best_w : torch.Tensor
-            Weights của ứng viên có điểm cao nhất.
+            Weights of the highest-scoring candidate.
         best_b : torch.Tensor
-            Bias của ứng viên có điểm cao nhất.
+            Bias of the highest-scoring candidate.
         """
         param = self.sampler(self.pop_size)
         weight, bias = self.param_slice(param)
@@ -279,14 +280,14 @@ class DreamTrainer:
     def cross_entropy_method(
         self, initial_state: torch.Tensor, n_gen: int = config.N_GENERATIONS
     ):
-        """
+        """Run Cross-Entropy Method optimization loop, log metrics, and save checkpoints.
 
         Parameters
         ----------
         initial_state : torch.Tensor
-            Tập latent khởi đầu, shape (n_states, latent_dim).
+            Initial latent states, shape ``(n_states, latent_dim)``.
         n_gen : int, optional
-            Số thế hệ tối ưu CEM.
+            Number of CEM optimization generations.
         """
         best = float("-inf")
         for gen in range(n_gen):
@@ -320,14 +321,14 @@ class DreamTrainer:
 
 
 def dream_pipeline(model, device):
-    """
+    """Load initial states, load ModelM checkpoint, start W&B, and run CEM.
 
     Parameters
     ----------
     model : ModelM
-        Dynamics model tương thích với checkpoint single-step.
+        Dynamics model compatible with single-step checkpoint.
     device : torch.device
-        Thiết bị dùng cho tensor và phép tính.
+        Device used for tensors and computation.
     """
     manager = DataManager(device)
     manager.reset(mode="train", rollout=False)
@@ -363,7 +364,7 @@ def dream_pipeline(model, device):
 
 
 def main():
-    """
+    """Initialize global objects and run CEM training pipeline.
 
     Returns
     -------

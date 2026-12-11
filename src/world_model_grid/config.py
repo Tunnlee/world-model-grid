@@ -1,28 +1,4 @@
-"""
 
-Attributes
-----------
-GRID_SIZE, NUM_CHANNELS : int
-    Số ô trên mỗi cạnh và số kênh observation.
-STATE_SHAPE : tuple of int
-    Shape observation theo thứ tự kênh, hàng, cột.
-ACTION_MAP : dict[int, tuple[int, int]]
-    Độ lệch hàng và cột theo chỉ số action.
-ACTION_LOOKUP : numpy.ndarray
-    Bảng float32 để đổi chỉ số action sang one-hot.
-REWARD_SAFE_STEP, REWARD_COLLISION : float
-    Reward của bước an toàn và bước va chạm.
-TRAIN_DATASET_PATH, VAL_DATASET_PATH : str
-    Đường dẫn của hai split dữ liệu thô.
-ENCODED_TRAIN_DATASET_PATH, ENCODED_VAL_DATASET_PATH : str
-    Đường dẫn của hai split dữ liệu latent.
-LATENT_DIM : int
-    Chiều latent dùng chung giữa Model V, Model M và Controller.
-M_ROLLOUT_LENGTH, C_ROLLOUT_LENGTH : int
-    Horizon rollout của dynamics và Controller.
-NUM_PARAMS : int
-    Số weights và bias của mỗi ứng viên Controller.
-"""
 
 import os
 import numpy as np

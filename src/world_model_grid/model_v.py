@@ -23,31 +23,32 @@ from matplotlib.patches import Patch
 
 
 class ModelV(nn.Module):
-    """
+    """Autoencoder for state encoding and reconstruction.
 
     Attributes
     ----------
     encoder : torch.nn.Sequential
-        Các lớp ánh xạ observation phẳng sang latent.
+        Encode flatten vector into latent vector.
     decoder : torch.nn.Sequential
-        Các lớp ánh xạ latent sang logits reconstruction.
+        Reconstruct flatten vector from latent vector.
     """
+
     def __init__(
         self,
         flatten=config.FLATTEN_DIM,
         hidden=config.V_HIDDEN_DIM,
         latent=config.LATENT_DIM,
     ):
-        """
+        """Initialize Autoencoder.
 
         Parameters
         ----------
         flatten : int, optional
-            Số phần tử trong một observation đã trải phẳng.
+            Flatten grid dimension.
         hidden : int, optional
-            Chiều rộng lớp ẩn.
+            Hidden dimension.
         latent : int, optional
-            Số chiều latent.
+            Latent dimension.
         """
         super().__init__()
         self.encoder = nn.Sequential(
@@ -66,17 +67,17 @@ class ModelV(nn.Module):
         )
 
     def forward(self, x: torch.Tensor):
-        """
+        """Encode and reconstruct inputs.
 
         Parameters
         ----------
         x : torch.Tensor
-            Observation đã trải phẳng theo chiều cuối.
+            Input state that has been flattened.
 
         Returns
         -------
         torch.Tensor
-            Logits reconstruction đã trải phẳng, cùng shape với x.
+            Logits reconstruction with the same shape as x.
         """
         latent = self.encoder(x)
         recon = self.decoder(latent)
@@ -84,24 +85,25 @@ class ModelV(nn.Module):
 
 
 class BaseDataset(Dataset):
-    """
+    """Autoencoder dataset.
 
     Attributes
     ----------
     inputs : torch.Tensor
-        Observation float32 có shape (n_samples, flatten_dim).
+        Flatten state for ModelV input.
     targets : torch.Tensor
-        Chỉ số lớp của từng ô, shape (n_samples, height, width).
+        Argmax state used as Cross Entropy target.
     """
+
     def __init__(self, data: np.ndarray, device: torch.device):
-        """
+        """Split data into inputs and targets then load onto preferred device.
 
         Parameters
         ----------
         data : numpy.ndarray
-            Các episode observation có shape (steps, channels, height, width).
+            Arrays of object pointers.
         device : torch.device
-            Thiết bị ưu tiên lưu dataset.
+            Preferred device on which Dataset is loaded.
         """
         concat = np.concatenate(data, axis=0)
         transformed_data = {
@@ -121,12 +123,12 @@ class BaseDataset(Dataset):
             setattr(self, key, torch.from_numpy(array).to(target))
 
     def compute_weight_distribution(self):
-        """
+        """Compute weight distribution used to calculate Cross Entropy and optimize model.
 
         Returns
         -------
         torch.Tensor
-            Trọng số theo lớp. Trọng số obstacle được nâng lũy thừa 0.75.
+            Computed class weights.
         """
         counts = torch.bincount(self.targets.flatten(), minlength=config.NUM_CHANNELS)
         class_weight = counts.sum() / (config.NUM_CHANNELS * counts)
@@ -134,75 +136,76 @@ class BaseDataset(Dataset):
         return class_weight
 
     def target_device(self):
-        """
+        """Return target device of the dataset.
 
         Returns
         -------
         torch.device
-            Thiết bị hiện lưu dataset.
+            Real device that dataset is loaded to.
         """
         return self.device_target
 
     def __len__(self):
-        """
+        """Return dataset length.
 
         Returns
         -------
         int
-            Số observation qua các episode.
+            Total steps through all the episodes.
         """
         return self.inputs.shape[0]
 
     def __getitem__(self, idx):
-        """
+        """Index items from dataset.
 
         Parameters
         ----------
         idx : int
-            Chỉ số mẫu trong dataset.
+            Sample index.
 
         Returns
         -------
         inputs : torch.Tensor
-            Observation đã trải phẳng.
+            Flatten state observation.
         targets : torch.Tensor
-            Lưới chỉ số lớp của observation.
+            Ground truth class grid.
         """
         return self.inputs[idx], self.targets[idx]
 
 
 class DataManager:
-    """
+    """Manage data, dataset, dataloader, global weights, and device.
 
     Attributes
     ----------
     device : torch.device
-        Thiết bị ưu tiên lưu dữ liệu.
+        Preferred device on which Dataset is loaded.
     dataset : BaseDataset
-        Dataset sau khi nạp split bằng reset.
+        Dataset object returned.
     """
+
     def __init__(self, device: torch.device = torch.device("cpu")):
-        """
+        """Initialize DataManager with preferred device.
 
         Parameters
         ----------
-        device : torch.device
-            Thiết bị dùng cho tensor và phép tính.
+        device : torch.device, optional
+            Preferred device on which Dataset is loaded.
         """
         self.device = device
 
     def reset(self, mode):
-        """
+        """Reload dataset for the given split mode.
 
         Parameters
         ----------
         mode : {"train", "val"}
-            Split dữ liệu thô cần nạp.
+            Change the directory from which data is loaded.
 
         Raises
         ------
         ValueError
-            Mode nằm ngoài train và val.
+            If mode is not "train" or "val".
         """
         if mode == "train":
             dataset_path = config.TRAIN_DATASET_PATH
@@ -219,27 +222,27 @@ class DataManager:
         self.dataset = BaseDataset(states, device=self.device)
 
     def get_class_weight(self):
-        """
+        """Get global class weight from dataset to compute Cross Entropy.
 
         Returns
         -------
         torch.Tensor
-            Trọng số lớp tính từ split đang nạp.
+            Class weight tensor.
         """
         return self.dataset.compute_weight_distribution()
 
     def get_dataloader(self, batch_size: int = config.V_BATCH_SIZE):
-        """
+        """Build DataLoader from the current dataset split.
 
         Parameters
         ----------
         batch_size : int, optional
-            Số observation mỗi batch.
+            Steps per batch, default 1024.
 
         Returns
         -------
         torch.utils.data.DataLoader
-            Loader của split hiện tại. Split train được xáo trộn.
+            DataLoader object obtained from the current train or val split.
         """
         pin_memory = (
             self.device.type == "cuda" and self.dataset.target_device().type == "cpu"
@@ -254,28 +257,29 @@ class DataManager:
 
 
 class MetricTracker:
-    """
+    """Track and compute accumulated metrics.
 
     Attributes
     ----------
     device : torch.device
-        Thiết bị của các bộ đếm.
+        Device on which counters are loaded to.
     prefix : str
-        Prefix metric được vòng train hoặc validation gán.
+        Prefix metric for W&B logging.
     """
+
     def __init__(self, device: torch.device = torch.device("cpu")):
-        """
+        """Set target device for metric compute graphs.
 
         Parameters
         ----------
-        device : torch.device
-            Thiết bị dùng cho tensor và phép tính.
+        device : torch.device, optional
+            Target device for metric tensors.
         """
         self.device = device
         self.reset()
 
     def reset(self):
-        """
+        """Initialize counters and flag.
 
         Returns
         -------
@@ -292,16 +296,16 @@ class MetricTracker:
         )
 
     def add_weighted(self, key: str, batch_mean: torch.Tensor, counts: torch.Tensor):
-        """
+        """Add values and weight counts to two separate dictionaries.
 
         Parameters
         ----------
         key : str
-            Tên metric.
+            Metric name.
         batch_mean : torch.Tensor
-            Giá trị trung bình của batch.
+            Mean value per batch count.
         counts : torch.Tensor
-            Số mẫu làm trọng số.
+            Weights of the mean values.
         """
         self._weighted_keys.add(key)
         self._sums[key] += batch_mean.detach() * counts
@@ -310,47 +314,47 @@ class MetricTracker:
     def add_raw(
         self, key: str, batch_sum: torch.Tensor, counts: torch.Tensor | None = None
     ):
-        """
+        """Add raw sum values and optional counts to two separate dictionaries.
 
         Parameters
         ----------
         key : str
-            Tên metric.
+            Metric name.
         batch_sum : torch.Tensor
-            Tổng giá trị của batch.
+            Sum value per batch count.
         counts : torch.Tensor or None, optional
-            Số mẫu cần cộng dồn, nếu có.
+            Weights of the values (if any).
         """
         self._sums[key] += batch_sum.detach()
         if counts is not None:
             self._counts[key] += counts
 
     def metric_key(self, name: str):
-        """
+        """Return metric key for W&B logging.
 
         Parameters
         ----------
         name : str
-            Tên metric trước khi gắn prefix.
+            Metric name without prefixes.
 
         Returns
         -------
         str
-            Tên metric dùng để log.
+            Final key used to log.
         """
         if not self.prefix:
             return name
         return f"{self.prefix}/{name}"
 
     def update(self, logits, targs):
-        """
+        """Update metrics from batch logits and ground truth targets.
 
         Parameters
         ----------
         logits : torch.Tensor
-            Logits reconstruction, shape (batch, channels, height, width).
+            Logits reconstruction, shape ``(batch, channels, height, width)``.
         targs : torch.Tensor
-            Chỉ số lớp thật, shape (batch, height, width).
+            Ground truth class indices, shape ``(batch, height, width)``.
         """
         self._has_updated = True
         batch_size = torch.tensor(
@@ -372,12 +376,12 @@ class MetricTracker:
         self.add_raw("correct_pred_obs", correct_pred_obs)
 
     def compute(self):
-        """
+        """Compute logged metrics and return a dictionary.
 
         Returns
         -------
         dict[str, float]
-            Các metric đã tổng hợp theo khóa có prefix của giai đoạn.
+            Final metrics.
         """
         metrics = {
             self.metric_key(key): (self._sums[key] / self._counts[key]).item()
@@ -409,32 +413,33 @@ class MetricTracker:
 
 
 class Trainer:
-    """
+    """Manage ModelV training, validation, scheduling, and checkpointing.
 
     Attributes
     ----------
     model : ModelV
-        Autoencoder đang được huấn luyện.
+        Autoencoder being trained.
     class_weight : torch.Tensor
-        Trọng số lớp lấy từ split train.
+        Class weights computed from train split.
     """
+
     def __init__(self, model, optimizer, scheduler, run, class_weight, device):
-        """
+        """Initialize global attributes to be used across methods.
 
         Parameters
         ----------
         model : ModelV
             Autoencoder.
         optimizer : torch.optim.Optimizer
-            Optimizer gắn với tham số của model.
+            Optimizer for model parameters.
         scheduler : torch.optim.lr_scheduler.ReduceLROnPlateau
-            Scheduler nhận validation loss.
+            Learning rate scheduler.
         run : wandb.Run
-            Lượt chạy W&B dùng để log metric.
+            Active W&B run for logging.
         class_weight : torch.Tensor
-            Trọng số cross-entropy theo lớp.
+            Class weights for Cross Entropy loss.
         device : torch.device
-            Thiết bị dùng cho tensor và phép tính.
+            Preferred device on which model and tensors are loaded.
         """
         self.model = model.to(device)
         self.optimizer = optimizer
@@ -444,17 +449,17 @@ class Trainer:
         self.device = device
 
     def train_epoch(self, train_loader):
-        """
+        """Compute loss, log metrics, and train for one epoch.
 
         Parameters
         ----------
         train_loader : torch.utils.data.DataLoader
-            Batch observation và nhãn lớp của tập train.
+            Batch observations and train labels.
 
         Returns
         -------
         dict[str, float]
-            Các metric đã tổng hợp theo khóa có prefix của giai đoạn.
+            Metrics with fixed keys.
         """
         self.model.train()
         tracker = MetricTracker(device=self.device)
@@ -480,17 +485,17 @@ class Trainer:
         return tracker.compute()
 
     def val_epoch(self, val_loader):
-        """
+        """Compute loss and log metrics on validation split.
 
         Parameters
         ----------
         val_loader : torch.utils.data.DataLoader
-            Batch observation và nhãn lớp của validation.
+            Batch observations and val labels.
 
         Returns
         -------
         dict[str, float]
-            Các metric đã tổng hợp theo khóa có prefix của giai đoạn.
+            Metrics with fixed keys.
         """
         self.model.eval()
         tracker = MetricTracker(device=self.device)
@@ -520,18 +525,18 @@ class Trainer:
         epochs: int | None = None,
         patience: int | None = None,
     ):
-        """
+        """Manage training loops, logs, and checkpoints.
 
         Parameters
         ----------
         train_loader : torch.utils.data.DataLoader
-            Loader train.
+            Train loader.
         val_loader : torch.utils.data.DataLoader
-            Loader validation.
-        epochs : int or None
-            Giới hạn epoch. None lấy giá trị từ config.
+            Validation loader.
+        epochs : int or None, optional
+            Epoch count, uses config value if None.
         patience : int or None, optional
-            Số epoch liên tiếp không cải thiện trước khi dừng. None tắt early stopping.
+            Number of continuous non-improving epochs before stopping. None disables early stop.
         """
         if patience is None:
             max_epochs = epochs if epochs is not None else config.V_TOTAL_EPOCHS
@@ -599,18 +604,18 @@ class Trainer:
 
 
 def pipeline(model, optimizer, scheduler, device):
-    """
+    """Load datasets, get weights, start W&B, and call Trainer.
 
     Parameters
     ----------
     model : ModelV
         Autoencoder.
     optimizer : torch.optim.Optimizer
-        Optimizer gắn với tham số của model.
+        Optimizer.
     scheduler : torch.optim.lr_scheduler.ReduceLROnPlateau
-        Scheduler nhận validation loss.
+        Scheduler.
     device : torch.device
-        Thiết bị dùng cho tensor và phép tính.
+        Preferred device.
     """
     manager = DataManager(device=device)
     manager.reset("train")
@@ -647,12 +652,16 @@ def pipeline(model, optimizer, scheduler, device):
 
 
 def save_recon_samples(num_samples: int = 6) -> None:
-    """
+    """Save side-by-side ground truth and reconstructed grid samples.
 
     Parameters
     ----------
     num_samples : int, optional
-        Số observation đầu tiên cần vẽ từ batch validation.
+        Number of observations to visualize.
+
+    Returns
+    -------
+    None
     """
     device = torch.device("cpu")
     vision_model = ModelV().to(device)
@@ -716,7 +725,7 @@ def save_recon_samples(num_samples: int = 6) -> None:
 
 
 def main():
-    """
+    """Initialize global objects and run train or recon mode.
 
     Returns
     -------

@@ -1,8 +1,8 @@
-"""
+"""Latent dynamics model and training utilities for Model M.
 
 Notes
 -----
-Batch một bước dùng trục mẫu đứng đầu. Batch rollout thêm trục bước ngay sau trục mẫu.
+Single-step batches use the sample axis first. Rollout batches add the step axis right after the sample axis.
 """
 
 import numpy as np
@@ -26,17 +26,18 @@ import wandb
 
 
 class ModelM(nn.Module):
-    """
+    """Latent dynamics model predicting next latent state, reward, and termination.
 
     Attributes
     ----------
     backbone : torch.nn.Sequential
-        Các lớp xử lý latent và action dùng chung.
+        Shared layers processing latent and action.
     delta_z : torch.nn.Linear
-        Head cho phần thay đổi của latent.
+        Head for the latent delta.
     reward, term : torch.nn.Linear
-        Hai head scalar cho reward và termination logit.
+        Scalar heads for reward and termination logit.
     """
+
     def __init__(
         self,
         hidden_dim=config.M_HIDDEN_DIM,
@@ -44,18 +45,18 @@ class ModelM(nn.Module):
         latent_dim=config.LATENT_DIM,
         num_action=config.NUM_ACTION,
     ):
-        """
+        """Initialize ModelM.
 
         Parameters
         ----------
         hidden_dim : int, optional
-            Chiều rộng các lớp ẩn ngoài.
+            Outer hidden layer width.
         end_dim : int, optional
-            Chiều rộng lớp ẩn giữa.
+            Middle hidden layer width.
         latent_dim : int, optional
-            Số chiều latent.
+            Latent dimension.
         num_action : int, optional
-            Số phần tử trong action one-hot.
+            Number of elements in one-hot action.
         """
         super().__init__()
         self.backbone = nn.Sequential(
@@ -78,23 +79,23 @@ class ModelM(nn.Module):
         state: torch.Tensor,
         action: torch.Tensor,
     ):
-        """
+        """Predict next latent state, reward, and termination logit.
 
         Parameters
         ----------
         state : torch.Tensor
-            Latent hiện tại, shape (..., latent_dim).
+            Current latent, shape ``(..., latent_dim)``.
         action : torch.Tensor
-            Action one-hot, shape (..., num_action).
+            One-hot action, shape ``(..., num_action)``.
 
         Returns
         -------
         next_state : torch.Tensor
-            Latent kế tiếp, cùng shape với state.
+            Next latent, same shape as state.
         reward : torch.Tensor
-            Reward có chiều cuối bằng 1.
+            Reward with final dimension 1.
         term : torch.Tensor
-            Termination logit có chiều cuối bằng 1.
+            Termination logit with final dimension 1.
         """
         hidden = self.backbone(torch.cat([state, action], dim=-1))
         delta_z = self.delta_z(hidden)
@@ -104,34 +105,34 @@ class ModelM(nn.Module):
 
 
 class BaseDataset(Dataset):
-    """
+    """Latent dynamics dataset.
 
     Attributes
     ----------
     states, next_states : torch.Tensor
-        Latent hiện tại và kế tiếp.
+        Current and next latent states.
     actions : torch.Tensor
-        Action one-hot.
+        One-hot actions.
     rewards, terminations : torch.Tensor
-        Reward và nhãn nhị phân có chiều cuối bằng 1.
+        Rewards and binary labels with final dimension 1.
     """
+
     def __init__(
         self,
         data: dict,
         device: torch.device | None,
         horizon: int | None = None,
     ):
-
-        """
+        """Process transitions or rollout prefixes and load onto preferred device.
 
         Parameters
         ----------
         data : dict[str, numpy.ndarray]
-            Các trường states, actions, next_states, rewards và terminations, nhóm theo episode.
+            Fields states, actions, next_states, rewards, and terminations grouped by episode.
         device : torch.device or None
-            Thiết bị ưu tiên lưu dataset. None dùng CPU.
+            Preferred device on which Dataset is loaded. None uses CPU.
         horizon : int or None, optional
-            Độ dài prefix của episode có nhiều hơn horizon bước. None trải phẳng các transition.
+            Prefix length of episodes having more than horizon steps. None flattens transitions.
         """
         self.horizon = horizon
 
@@ -164,22 +165,22 @@ class BaseDataset(Dataset):
             setattr(self, name, torch.from_numpy(array).to(target))
 
     def target_device(self):
-        """
+        """Return target device of the dataset.
 
         Returns
         -------
         torch.device
-            Thiết bị hiện lưu tensor của dataset.
+            Real device that dataset is loaded to.
         """
         return self.device_target
 
     def compute_pos_weight(self):
-        """
+        """Compute positive class weight for BCE.
 
         Returns
         -------
         torch.Tensor
-            Scalar safe_count / term_count, hoặc 1 nếu thiếu một lớp.
+            Scalar safe_count / term_count, or 1 if one class is missing.
         """
         termination_counts = (self.terminations == 1).sum()
         safe_counts = (self.terminations == 0).sum()
@@ -189,29 +190,29 @@ class BaseDataset(Dataset):
         return safe_counts / (termination_counts + 1e-8)
 
     def __len__(self):
-        """
+        """Return dataset length.
 
         Returns
         -------
         int
-            Số transition ở chế độ một bước hoặc số prefix khi rollout.
+            Number of transitions in single-step mode or prefixes in rollout mode.
         """
         return self.rewards.shape[0]
 
     def __getitem__(self, idx: int):
-        """
+        """Index items from dataset.
 
         Parameters
         ----------
         idx : int
-            Chỉ số mẫu trong dataset.
+            Sample index in dataset.
 
         Returns
         -------
         inputs : dict[str, torch.Tensor]
-            State hoặc initial_state và actions của mẫu.
+            State or initial_state and actions of the sample.
         targets : dict[str, torch.Tensor]
-            Next states, rewards và terminations tương ứng.
+            Corresponding next_states, rewards, and terminations.
         """
         if self.horizon is None:
             inputs = {
@@ -233,46 +234,47 @@ class BaseDataset(Dataset):
 
 
 class DataManager:
-    """
+    """Manage data, dataset, dataloader, positive weights, and device.
 
     Attributes
     ----------
     device : torch.device
-        Thiết bị ưu tiên dùng cho dữ liệu.
+        Preferred device on which Dataset is loaded.
     dataset : BaseDataset
-        Dataset của split đã chọn sau khi gọi reset.
+        Dataset object returned after calling reset.
     """
+
     def __init__(
         self,
         device: torch.device = torch.device("cpu"),
     ):
-        """
+        """Initialize DataManager with preferred device.
 
         Parameters
         ----------
         device : torch.device
-            Thiết bị dùng cho tensor và phép tính.
+            Device used for tensors and computation.
         """
         self.device = device
 
     def reset(
         self, mode: str, rollout: bool = False, horizon: int = config.M_ROLLOUT_LENGTH
     ):
-        """
+        """Reload latent dataset for the given split and mode.
 
         Parameters
         ----------
         mode : {"train", "val"}
-            Split dữ liệu latent cần nạp.
+            Latent data split to load.
         rollout : bool, optional
-            Bật chế độ cắt prefix theo episode.
+            Enable episode prefix slicing mode.
         horizon : int, optional
-            Độ dài prefix khi rollout được bật.
+            Prefix length when rollout is enabled.
 
         Raises
         ------
         ValueError
-            Mode nằm ngoài train và val.
+            If mode is not "train" or "val".
         """
         self.rollout = rollout
         if rollout:
@@ -323,27 +325,27 @@ class DataManager:
         )
 
     def get_pos_weight(self):
-        """
+        """Get positive class weight from dataset to compute BCE.
 
         Returns
         -------
         torch.Tensor
-            Positive weight tính từ dataset đang nạp.
+            Positive weight computed from loaded dataset.
         """
         return self.dataset.compute_pos_weight()
 
     def get_dataloader(self, batch_size: int = config.M_BATCH_SIZE):
-        """
+        """Build DataLoader from the current dataset split.
 
         Parameters
         ----------
         batch_size : int, optional
-            Số mẫu trong mỗi batch.
+            Samples per batch.
 
         Returns
         -------
         torch.utils.data.DataLoader
-            Loader của split hiện tại. Split train được xáo trộn.
+            DataLoader object obtained from the current split. Train split is shuffled.
         """
         pin_memory = (
             self.device.type == "cuda" and self.dataset.target_device().type == "cpu"
@@ -358,28 +360,29 @@ class DataManager:
 
 
 class MetricTracker:
-    """
+    """Track and compute accumulated metrics.
 
     Attributes
     ----------
     device : torch.device
-        Thiết bị của các bộ đếm.
+        Device on which counters are loaded to.
     prefix : str
-        Tiền tố thêm vào tên metric.
+        Prefix metric for W&B logging.
     """
+
     def __init__(self, device: torch.device = torch.device("cpu")):
-        """
+        """Set target device for metric compute graphs.
 
         Parameters
         ----------
         device : torch.device
-            Thiết bị dùng cho tensor và phép tính.
+            Device used for tensors and computation.
         """
         self.device = device
         self.reset()
 
     def reset(self):
-        """
+        """Initialize counters and flag.
 
         Returns
         -------
@@ -399,16 +402,16 @@ class MetricTracker:
         )
 
     def add_weighted(self, key: str, batch_mean: torch.Tensor, count: torch.Tensor):
-        """
+        """Add values and weight counts to two separate dictionaries.
 
         Parameters
         ----------
         key : str
-            Tên metric.
+            Metric name.
         batch_mean : torch.Tensor
-            Giá trị trung bình của batch.
+            Mean value per batch count.
         count : torch.Tensor
-            Số mẫu dùng để quy đổi lại thành tổng.
+            Weights of the mean values.
         """
         self._weighted_keys.add(key)
         self._sums[key] += batch_mean.detach() * count
@@ -417,33 +420,33 @@ class MetricTracker:
     def add_raw(
         self, key: str, batch_sum: torch.Tensor, count: torch.Tensor | None = None
     ):
-        """
+        """Add raw sum values and optional counts to two separate dictionaries.
 
         Parameters
         ----------
         key : str
-            Tên metric.
+            Metric name.
         batch_sum : torch.Tensor
-            Tổng giá trị của batch.
+            Sum value per batch count.
         count : torch.Tensor or None, optional
-            Số mẫu cần cộng dồn, nếu có.
+            Weights of the values (if any).
         """
         self._sums[key] += batch_sum.detach()
         if count is not None:
             self._counts[key] += count.detach()
 
     def metric_key(self, name: str):
-        """
+        """Return metric key for W&B logging.
 
         Parameters
         ----------
         name : str
-            Tên metric trước khi gắn prefix.
+            Metric name without prefixes.
 
         Returns
         -------
         str
-            Tên metric dùng để log.
+            Final key used to log.
         """
         if not self.prefix:
             return name
@@ -457,19 +460,18 @@ class MetricTracker:
         targs: dict[str, torch.Tensor],
         include_term: bool = True,
     ):
-
-        """
+        """Update metrics from batch inputs, predictions, and ground truth targets.
 
         Parameters
         ----------
         current_z : torch.Tensor
-            Latent đầu vào bước này, shape (batch, latent_dim).
+            Input latent at this step, shape ``(batch, latent_dim)``.
         preds : tuple of torch.Tensor
-            Tuple gồm latent kế tiếp, reward và termination logit.
+            Tuple containing next latent, reward, and termination logit.
         targs : dict[str, torch.Tensor]
-            Nhãn next_states, rewards và terminations của cùng batch.
+            Ground truth next_states, rewards, and terminations of the same batch.
         include_term : bool, optional
-            Bật tính reward MAE trên term và các bộ đếm phân loại termination.
+            Enable reward MAE on termination and termination classification counters.
         """
         self._include_term = include_term
         self._has_updated = True
@@ -518,12 +520,12 @@ class MetricTracker:
             self.add_raw("termination/correct_pred_count", correct_pred_count)
 
     def compute(self):
-        """
+        """Compute logged metrics and return a dictionary.
 
         Returns
         -------
         dict[str, float]
-            Các metric đã tổng hợp theo khóa có prefix của giai đoạn.
+            Final metrics with stage prefix keys.
         """
         metrics = {
             self.metric_key(key): (self._sums[key] / (self._counts[key] + 1e-8)).item()
@@ -585,17 +587,18 @@ class MetricTracker:
 
 
 class Trainer:
-    """
+    """Manage ModelM training, validation, scheduling, and checkpointing.
 
     Attributes
     ----------
     model : ModelM
-        Dynamics model đang được huấn luyện.
+        Dynamics model being trained.
     pos_weight : torch.Tensor
-        Trọng số mẫu termination dương trong BCE.
+        Positive termination sample weight in BCE.
     run : wandb.Run or None
-        Lượt log W&B, có thể bỏ khi chỉ gọi validation.
+        Active W&B run, optional when only calling validation.
     """
+
     def __init__(
         self,
         model: ModelM,
@@ -605,23 +608,22 @@ class Trainer:
         pos_weight: torch.Tensor,
         run: wandb.run | None = None,
     ):
-
-        """
+        """Initialize global attributes to be used across methods.
 
         Parameters
         ----------
         model : ModelM
             Dynamics model.
         optimizer : torch.optim.Optimizer
-            Optimizer gắn với tham số của model.
+            Optimizer attached to model parameters.
         scheduler : torch.optim.lr_scheduler.ReduceLROnPlateau
-            Scheduler nhận validation loss.
+            Scheduler receiving validation loss.
         device : torch.device
-            Thiết bị dùng cho tensor và phép tính.
+            Device used for tensors and computation.
         pos_weight : torch.Tensor
-            Trọng số của lớp termination dương.
+            Weight of positive termination class.
         run : wandb.Run or None, optional
-            Lượt W&B dùng trong vòng fit.
+            W&B run used during fit loops.
         """
         self.model = model.to(device)
         self.optimizer = optimizer
@@ -631,37 +633,37 @@ class Trainer:
         self.pos_weight = pos_weight.to(device)
 
     def reset(self, **kwargs):
-        """
+        """Update existing Trainer attributes by name.
 
         Parameters
         ----------
         **kwargs : object
-            Giá trị thay thế theo tên thuộc tính hiện có.
+            Replacement values matching existing attribute names.
         """
         for key, value in kwargs.items():
             if key in vars(self).keys():
                 setattr(self, key, value)
 
     def compute_loss(self, preds, targs):
-        """
+        """Compute total loss and three component losses.
 
         Parameters
         ----------
         preds : tuple of torch.Tensor
-            Tuple gồm latent kế tiếp, reward và termination logit.
+            Tuple containing next latent, reward, and termination logit.
         targs : dict[str, torch.Tensor]
-            Nhãn next_states, rewards và terminations của cùng batch.
+            Ground truth next_states, rewards, and terminations of the same batch.
 
         Returns
         -------
         total_loss : torch.Tensor
-            Tổng ba loss thành phần.
+            Sum of the three component losses.
         state_loss : torch.Tensor
-            MSE của latent kế tiếp.
+            MSE of next latent.
         reward_loss : torch.Tensor
-            MSE của reward.
+            MSE of reward.
         term_loss : torch.Tensor
-            BCE có positive weight của termination logit.
+            Positive-weighted BCE of termination logit.
         """
         pred_next_z, pred_reward, pred_term = preds
         targ_next_z = targs["next_states"]
@@ -678,17 +680,17 @@ class Trainer:
         return total_loss, state_loss, reward_loss, term_loss
 
     def single_train_epoch(self, loader):
-        """
+        """Compute loss, log metrics, and train for one single-step epoch.
 
         Parameters
         ----------
         loader : torch.utils.data.DataLoader
-            Loader của split tương ứng.
+            DataLoader of the corresponding split.
 
         Returns
         -------
         dict[str, float]
-            Các metric đã tổng hợp theo khóa có prefix của giai đoạn.
+            Metrics with stage prefix keys.
         """
         self.model.train()
         tracker = MetricTracker(device=self.device)
@@ -720,17 +722,17 @@ class Trainer:
         return tracker.compute()
 
     def single_val_epoch(self, loader):
-        """
+        """Compute loss and log metrics for one single-step validation epoch.
 
         Parameters
         ----------
         loader : torch.utils.data.DataLoader
-            Loader của split tương ứng.
+            DataLoader of the corresponding split.
 
         Returns
         -------
         dict[str, float]
-            Các metric đã tổng hợp theo khóa có prefix của giai đoạn.
+            Metrics with stage prefix keys.
         """
         self.model.eval()
         tracker = MetricTracker(device=self.device)
@@ -760,19 +762,19 @@ class Trainer:
         return tracker.compute()
 
     def rollout_train_epoch(self, loader: DataLoader, horizon: int):
-        """
+        """Compute loss, log metrics, and train for one rollout epoch.
 
         Parameters
         ----------
         loader : torch.utils.data.DataLoader
-            Loader của split tương ứng.
+            DataLoader of the corresponding split.
         horizon : int
-            Số transition liên tiếp trong mỗi rollout.
+            Number of consecutive transitions in each rollout.
 
         Returns
         -------
         dict[str, float]
-            Các metric đã tổng hợp theo khóa có prefix của giai đoạn.
+            Metrics with stage prefix keys.
         """
         self.model.train()
         tracker = MetricTracker(device=self.device)
@@ -819,19 +821,19 @@ class Trainer:
         return tracker.compute()
 
     def rollout_val_epoch(self, loader: DataLoader, horizon: int):
-        """
+        """Compute loss and log metrics for one rollout validation epoch.
 
         Parameters
         ----------
         loader : torch.utils.data.DataLoader
-            Loader của split tương ứng.
+            DataLoader of the corresponding split.
         horizon : int
-            Số transition liên tiếp trong mỗi rollout.
+            Number of consecutive transitions in each rollout.
 
         Returns
         -------
         dict[str, float]
-            Các metric đã tổng hợp theo khóa có prefix của giai đoạn.
+            Metrics with stage prefix keys.
         """
         self.model.eval()
         tracker = MetricTracker(device=self.device)
@@ -874,18 +876,18 @@ class Trainer:
             return tracker.compute()
 
     def single_fit(self, train_loader, val_loader, epochs, patience: int | None = None):
-        """
+        """Manage single-step training loops, logs, and checkpoints.
 
         Parameters
         ----------
         train_loader : torch.utils.data.DataLoader
-            Loader train.
+            Train loader.
         val_loader : torch.utils.data.DataLoader
-            Loader validation.
+            Validation loader.
         epochs : int or None
-            Giới hạn epoch. None lấy giá trị từ config.
+            Epoch limit. None uses config value.
         patience : int or None, optional
-            Số epoch liên tiếp không cải thiện trước khi dừng. None tắt early stopping.
+            Number of continuous non-improving epochs before stopping. None disables early stopping.
         """
         if patience is None:
             max_epochs = epochs if epochs is not None else config.M_TOTAL_EPOCHS
@@ -954,21 +956,20 @@ class Trainer:
     def rollout_fit(
         self, train_loader, val_loader, epochs, horizon, patience: int | None = None
     ):
-
-        """
+        """Manage rollout training loops, logs, and checkpoints.
 
         Parameters
         ----------
         train_loader : torch.utils.data.DataLoader
-            Loader train.
+            Train loader.
         val_loader : torch.utils.data.DataLoader
-            Loader validation.
+            Validation loader.
         epochs : int or None
-            Giới hạn epoch. None lấy giá trị từ config.
+            Epoch limit. None uses config value.
         horizon : int
-            Số transition liên tiếp trong mỗi rollout.
+            Number of consecutive transitions in each rollout.
         patience : int or None, optional
-            Số epoch liên tiếp không cải thiện trước khi dừng. None tắt early stopping.
+            Number of continuous non-improving epochs before stopping. None disables early stopping.
         """
         if patience is None:
             max_epochs = epochs if epochs is not None else config.M_TOTAL_EPOCHS
@@ -1036,18 +1037,18 @@ class Trainer:
 
 
 def single_step_pipeline(model, optimizer, scheduler, device):
-    """
+    """Load datasets, get weights, start W&B, and run single-step training.
 
     Parameters
     ----------
     model : ModelM
-        Dynamics model tương thích với checkpoint.
+        Dynamics model compatible with checkpoint.
     optimizer : torch.optim.Optimizer
-        Optimizer gắn với tham số của model.
+        Optimizer attached to model parameters.
     scheduler : torch.optim.lr_scheduler.ReduceLROnPlateau
-        Scheduler nhận validation loss.
+        Scheduler receiving validation loss.
     device : torch.device
-        Thiết bị dùng cho tensor và phép tính.
+        Device used for tensors and computation.
     """
     manager = DataManager(device)
     manager.reset(mode="train", rollout=False)
@@ -1078,18 +1079,18 @@ def single_step_pipeline(model, optimizer, scheduler, device):
 
 
 def rollout_pipeline(model, optimizer, scheduler, device):
-    """
+    """Load single-step checkpoint, run rollout training, and log artifact.
 
     Parameters
     ----------
     model : ModelM
-        Dynamics model tương thích với checkpoint.
+        Dynamics model compatible with checkpoint.
     optimizer : torch.optim.Optimizer
-        Optimizer gắn với tham số của model.
+        Optimizer attached to model parameters.
     scheduler : torch.optim.lr_scheduler.ReduceLROnPlateau
-        Scheduler nhận validation loss.
+        Scheduler receiving validation loss.
     device : torch.device
-        Thiết bị dùng cho tensor và phép tính.
+        Device used for tensors and computation.
     """
     manager = DataManager(device)
     manager.reset(mode="train", rollout=True)
@@ -1133,18 +1134,18 @@ def rollout_pipeline(model, optimizer, scheduler, device):
 
 
 def metrics(model, optimizer, scheduler, device):
-    """
+    """Load rollout checkpoint from W&B and print validation metrics.
 
     Parameters
     ----------
     model : ModelM
-        Dynamics model tương thích với checkpoint.
+        Dynamics model compatible with checkpoint.
     optimizer : torch.optim.Optimizer
-        Optimizer gắn với tham số của model.
+        Optimizer attached to model parameters.
     scheduler : torch.optim.lr_scheduler.ReduceLROnPlateau
-        Scheduler nhận validation loss.
+        Scheduler receiving validation loss.
     device : torch.device
-        Thiết bị dùng cho tensor và phép tính.
+        Device used for tensors and computation.
     """
     manager = DataManager(device)
     manager.reset(mode="train", rollout=False)
@@ -1171,7 +1172,7 @@ def metrics(model, optimizer, scheduler, device):
 
 
 def main():
-    """
+    """Initialize global objects and run single, rollout, or metrics mode.
 
     Returns
     -------

@@ -1,8 +1,8 @@
-"""
+"""Unit tests for the GridEnv8x8 environment.
 
 Notes
 -----
-Các test đặt seed cố định và chỉ định tọa độ khi cần tình huống va chạm cụ thể.
+Tests use fixed seeds and explicit coordinates when specific collision scenarios are needed.
 """
 
 import numpy as np
@@ -12,7 +12,7 @@ from world_model_grid.env import GridEnv8x8
 
 
 def test_init_and_reset():
-    """Khởi tạo và reset tạo state hợp lệ, tái lập được theo seed."""
+    """Initialize and reset produce valid, seed-reproducible states."""
     env = GridEnv8x8()
     assert env.grid_size == config.GRID_SIZE
     assert env.min_obstacles == config.MIN_OBSTACLES
@@ -37,7 +37,7 @@ def test_init_and_reset():
 
 
 def test_step_direction_and_step_count():
-    """Mỗi action di chuyển đúng hướng và tăng bộ đếm một bước."""
+    """Each action moves in the right direction and increments step count by one."""
     env = GridEnv8x8()
     env.reset(seed=42)
     env.agent_position = (4, 4)
@@ -74,7 +74,7 @@ def test_step_direction_and_step_count():
 
 
 def test_collision():
-    """Va vào vật cản kết thúc episode và giữ agent ở vị trí cũ."""
+    """Colliding with an obstacle terminates the episode and keeps agent in place."""
     env = GridEnv8x8()
     env.reset(seed=42)
     env.agent_position = (4, 4)
@@ -86,7 +86,7 @@ def test_collision():
 
 
 def test_out_of_bounds():
-    """Đi ra ngoài bất kỳ cạnh nào được tính là va chạm."""
+    """Moving past any boundary counts as a collision."""
     env = GridEnv8x8()
     env.reset(seed=42)
     env.obstacles = set()  # No obstacles
@@ -105,7 +105,7 @@ def test_out_of_bounds():
 
 
 def test_truncation():
-    """Agent còn sống ở giới hạn bước thì episode bị truncated."""
+    """Surviving up to the step limit truncates the episode."""
     env = GridEnv8x8()
     env.reset(seed=42)
     env.obstacles = set()  # No obstacles
@@ -123,7 +123,7 @@ def test_truncation():
 
 
 def test_collision_on_last_step():
-    """Va chạm đúng ở bước giới hạn là terminated, không phải truncated."""
+    """Colliding right on the step limit results in terminated, not truncated."""
     env = GridEnv8x8()
     env.reset(seed=42)
     env.obstacles = {(3, 5)}  # Place an obstacle above the agent

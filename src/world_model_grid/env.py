@@ -1,9 +1,3 @@
-"""
-
-Notes
------
-Tọa độ ô có thứ tự hàng, cột. Observation có thứ tự kênh, hàng, cột.
-"""
 
 import numpy as np
 
@@ -14,10 +8,8 @@ else:
 
 
 class GridEnv8x8:
-    """8×8 grid environment with static obstacles and one agent."""
 
     def __init__(self):
-        """Initialize configuration, empty state, and random generator."""
         # Config values
         self.grid_size = config.GRID_SIZE
         self.min_obstacles = config.MIN_OBSTACLES
@@ -60,12 +52,11 @@ class GridEnv8x8:
         return self.get_state(), {}
 
     def get_state(self) -> np.ndarray:
-        """Return the current grid as a three-channel float32 array.
+        """Return the current grid environment.
 
         Returns
         -------
         numpy.ndarray
-            State shaped (3, GRID_SIZE, GRID_SIZE). Call reset() first.
         """
         states = np.zeros(
             (config.NUM_CHANNELS, self.grid_size, self.grid_size), dtype=np.float32
@@ -81,12 +72,12 @@ class GridEnv8x8:
         return states
 
     def step(self, action: int) -> tuple[np.ndarray, float | int, bool, bool, dict]:
-        """Apply an action and return the resulting transition.
+        """Returns MDP next state and information.
 
         Parameters
         ----------
         action : int
-            Action ID from ACTION_MAP.
+            Agent action ID.
 
         Returns
         -------
@@ -125,11 +116,10 @@ class GridEnv8x8:
             else:
                 truncated = True
 
-        # Return
         return self.get_state(), reward, terminated, truncated, {}
 
     def is_out_of_bounds(self, row: int, col: int) -> bool:
-        """Check whether a grid coordinate is outside the board.
+        """Check whether a grid coordinate is outside the grid world.
 
         Parameters
         ----------
@@ -139,7 +129,7 @@ class GridEnv8x8:
         Returns
         -------
         bool
-            True if the coordinate is outside the board.
+            True if the coordinate is outside the grid world.
         """
         return not (0 <= row < self.grid_size and 0 <= col < self.grid_size)
 
@@ -154,6 +144,6 @@ class GridEnv8x8:
         Returns
         -------
         bool
-            True if the coordinate is blocked.
+            True if the coordinate is blocked by an obstacle.
         """
         return (row, col) in self.obstacles
