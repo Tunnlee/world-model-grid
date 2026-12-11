@@ -1,6 +1,6 @@
 # Demo Reality & Dream
 
-Demo hiển thị hai grid 8×8 chạy từ cùng seed. Giao diện **Khai Thiên Lập Địa** đặt Reality xanh ngọc và Dream tím bạc trên hai mảnh khoáng thạch giữa tinh vân. Reality lấy state từ `GridEnv8x8`, encode bằng Model V và dùng Controller để chọn action. Dream nhận latent ban đầu từ cùng observation, sau đó đưa latent dự đoán của Model M sang bước kế tiếp. Mỗi khung Dream vẽ toàn bộ lớp decode được, kể cả khi model sinh thừa heo, thiếu chim hoặc đặt sai vị trí.
+Demo hiển thị hai grid 8×8 chạy từ cùng seed. Trong **Penacony — The Last Veil**, đèn chùm và các ban công của The Reverie soi xuống sàn marble khảm đồng. Cá voi Memoria trôi trên quảng trường đồng hồ Golden Hour, còn ánh phố và đài phun phản chiếu dưới mặt kính sapphire. Ở The Threshold, các sợi tách khỏi những chi tiết đồng có bậc, khúc xạ qua nhiều nếp màng rồi tan vào Dream. Đồng hồ ở giữa giữ nguyên 00:00. Khi Dream kết thúc, cảnh nền lắng xuống và lượt mô phỏng giữ frame cuối cùng để đối chiếu. Reality lấy state từ `GridEnv8x8`, encode bằng Model V và dùng Controller để chọn action. Dream nhận latent ban đầu từ cùng observation, sau đó đưa latent dự đoán của Model M sang bước kế tiếp. Mỗi khung Dream vẽ toàn bộ lớp decode được, kể cả khi model sinh thừa heo, thiếu chim hoặc đặt sai vị trí.
 
 ## Chuẩn bị checkpoint
 
@@ -62,7 +62,7 @@ Khi dùng ảnh trong bản trình chiếu công khai, chọn ảnh ông có quy
 
 ## Tổ chức và tài nguyên
 
-`graphic.py` nạp checkpoint, quản lý vòng đời hai episode và phục vụ các file local. `graphic_ui/app.js` quản lý điều khiển và HUD, `art.js` vẽ cảnh và hiệu ứng, `audio.js` phát âm thanh sự kiện. WebView dùng một bộ đếm thời gian riêng cho các bước mô phỏng và `requestAnimationFrame` cho phần vẽ.
+`graphic.py` nạp checkpoint, quản lý vòng đời hai episode và phục vụ các file local. `graphic_ui/app.js` quản lý điều khiển và HUD, `art.js` vẽ grid, sprite và hiệu ứng nhân vật, `penacony.js` căn hai lớp minh họa SVG và vẽ The Threshold, còn `audio.js` phát âm thanh sự kiện. WebView dùng một bộ đếm thời gian riêng cho các bước mô phỏng và `requestAnimationFrame` cho phần vẽ.
 
 Địa hình, biểu cảm và âm thanh là tài nguyên tự tạo cho demo. Ảnh nhân vật được nạp từ tệp local do người dùng chọn. Font local là DejaVu Sans và DejaVu Serif dạng WOFF đã rút gọn. [Giấy phép font](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt)
 

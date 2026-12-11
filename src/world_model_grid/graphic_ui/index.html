@@ -3,20 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Khai Thiên Lập Địa · Reality &amp; Dream</title>
+  <title>Penacony · Reality &amp; Dream</title>
   <link rel="icon" href="/mark.png" type="image/png">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <canvas id="cosmos" aria-hidden="true"></canvas>
+  <div id="backdrop" aria-hidden="true">
+    <div class="reverie-hall"></div>
+    <div id="dream-scenery" class="dream-scenery">
+      <div class="golden-hour"></div>
+      <img class="memoria-whale" src="/memoria-whale.svg" alt="" width="590" height="250">
+      <div class="dream-air"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
   <main>
     <header class="masthead">
-      <div class="brand"><span class="mark" aria-hidden="true">✦</span><span>WORLD MODEL GRID</span></div>
+      <svg class="invitation-fan" viewBox="0 0 400 174" aria-hidden="true">
+        <defs>
+          <linearGradient id="invitation-metal">
+            <stop stop-color="#bc9c5f"/><stop offset=".48" stop-color="#e5ca94"/>
+            <stop offset="1" stop-color="#b2c9e7"/>
+          </linearGradient>
+        </defs>
+        <path d="M24 174a176 176 0 0 1 352 0M39 174a161 161 0 0 1 322 0M61 174a139 139 0 0 1 278 0
+                 M200 174 47 93m153 81L84 55m116 119L136 26m64 148V0m0 174L264 26m-64 148L316 55M200 174l153-81
+                 M13 157h34m306 0h34M7 168h35m316 0h35" fill="none" stroke="url(#invitation-metal)"/>
+      </svg>
+      <div class="brand"><span class="mark" aria-hidden="true"></span><span>WORLD MODEL GRID</span></div>
       <div class="heading">
-        <p class="eyebrow">Khai thiên lập địa</p>
-        <h1>Reality <span>&amp;</span> Dream</h1>
-        <p class="tagline">Hỗn độn sơ khai, nhất niệm sinh vạn giới.</p>
+        <p class="eyebrow">Penacony · Planet of Festivities</p>
+        <h1>Reality <span class="title-bridge">&amp;</span> <span class="title-dream">Dream</span></h1>
+        <p class="tagline">Where Reality Ends, Dreams Begin.</p>
       </div>
       <output id="seed" class="seed" aria-label="Seed"></output>
     </header>
@@ -39,21 +57,24 @@
     <div class="worlds">
       <section class="world reality" aria-labelledby="reality-title">
         <header>
-          <span class="seal" aria-hidden="true"><span>◆</span></span>
-          <div class="realm-heading"><p>GRIDENV8X8</p><h2 id="reality-title">Reality</h2></div>
+          <span class="seal" aria-hidden="true"></span>
+          <div class="realm-heading"><p>The Reverie · GridEnv8×8</p><h2 id="reality-title">Reality</h2></div>
           <output id="reality-status" class="status"></output>
         </header>
         <canvas id="reality" width="560" height="560" aria-label="Bản đồ thật"></canvas>
         <div id="reality-hud" class="hud"></div>
+        <p id="reality-note" class="world-note" aria-live="polite"></p>
       </section>
+      <div class="threshold" aria-hidden="true"><canvas id="threshold"></canvas></div>
       <section class="world dream" aria-labelledby="dream-title">
         <header>
-          <span class="seal" aria-hidden="true"><span>✧</span></span>
-          <div class="realm-heading"><p>MODEL M · DỰ ĐOÁN</p><h2 id="dream-title">Dream</h2></div>
+          <span class="seal" aria-hidden="true"></span>
+          <div class="realm-heading"><p>Golden Hour · Model M</p><h2 id="dream-title">Dream</h2></div>
           <output id="dream-status" class="status"></output>
         </header>
         <canvas id="dream" width="560" height="560" aria-label="Bản đồ do world model dự đoán"></canvas>
         <div id="dream-hud" class="hud"></div>
+        <p id="dream-note" class="world-note" aria-live="polite"></p>
       </section>
     </div>
     <section id="summary" aria-live="polite" hidden></section>

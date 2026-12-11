@@ -107,7 +107,7 @@ Luồng này nạp `model-m-single:v3` từ project `World-model-grid-model-m`, 
 
 ## Demo Reality & Dream
 
-`graphic.py` mở cửa sổ desktop **Khai Thiên Lập Địa** để quan sát cùng một Controller trong hai môi trường. **Reality** encode observation thật bằng Model V rồi thực hiện action trong `GridEnv8x8`. **Dream** bắt đầu từ cùng latent, sau đó dùng dự đoán của Model M cho bước kế tiếp và decode latent để hiển thị.
+`graphic.py` mở cửa sổ desktop **Penacony · Reality & Dream** để quan sát cùng một Controller trong hai môi trường. **Reality** encode observation thật bằng Model V rồi thực hiện action trong `GridEnv8x8`. **Dream** bắt đầu từ cùng latent, sau đó dùng dự đoán của Model M cho bước kế tiếp và decode latent để hiển thị.
 
 - **Independent (Độc lập)** chọn action riêng từ state của mỗi thế giới. Khi một bên kết thúc, bên còn lại tiếp tục.
 - **Synchronized (Đồng bộ)** dùng action của Reality cho cả hai bên để so sánh cùng một chuỗi hành động. Phần so sánh kết thúc khi Reality hết action.

@@ -1,4 +1,5 @@
-import {Scene, paintCosmos} from "./art.js";
+import {Scene} from "./art.js";
+import {alignScenery, makeThreshold} from "./penacony.js";
 import {loadSprite} from "./sprites.js";
 import {Sound} from "./audio.js";
 
@@ -15,13 +16,46 @@ const scenes = {
   reality: new Scene(byId("reality"), false, images),
   dream: new Scene(byId("dream"), true, images),
 };
+const notes = {reality: byId("reality-note"), dream: byId("dream-note")};
 const sound = new Sound();
 const arrows = ["↑", "↓", "←", "→"];
 const number = new Intl.NumberFormat("vi-VN", {maximumFractionDigits: 2});
-const statusLabels = {running: "Đang chạy", terminated: "Tử trận", survived: "Sống sót", cutoff: "Hết đối chiếu"};
-paintCosmos(byId("cosmos"));
+const statusLabels = {running: "Đang chạy", terminated: "Đã kết thúc", survived: "Sống sót", cutoff: "Hết đối chiếu"};
+const story = {
+  reality: {
+    welcome: "Chào mừng đến The Reverie.",
+    new: "Đại sảnh mở lối cho một hành trình mới.",
+    restart: "Mời quý khách trở lại điểm khởi hành.",
+    pause: "Một khoảnh khắc tĩnh lặng tại đại sảnh.",
+    playing: "Xin quý khách chú ý lối đi.",
+    collision: "Chuyến lưu trú khép lại sau cú va chạm.",
+    terminated: "Chuyến lưu trú khép lại. Hẹn gặp lại tại The Reverie.",
+    survived: "Một chuyến lưu trú trọn vẹn.",
+    cutoff: "Đại sảnh khép cửa.",
+  },
+  dream: {
+    welcome: "Chào mừng đến Golden Hour.",
+    new: "Một giấc mơ khác đang thành hình.",
+    restart: "Hãy mơ thêm một lần nữa.",
+    pause: "Tĩnh lặng giữa hai nhịp mơ.",
+    playing: "Đêm hội vẫn ngân vang.",
+    terminated: "Giấc mơ đã tan. Hẹn gặp lại vào một đêm khác.",
+    waking: "Giấc mơ đã tan, đại sảnh vẫn sáng đèn.",
+    survived: "Nguyện giấc mơ này không bao giờ kết thúc.",
+    cutoff: "Khúc nhạc còn dang dở.",
+  },
+};
+const thresholdCanvas = byId("threshold");
+const dreamScenery = byId("dream-scenery");
+alignScenery(byId("backdrop"), thresholdCanvas);
+const threshold = makeThreshold(thresholdCanvas);
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let entry;
+reducedMotion.addEventListener("change", () => {
+  if (reducedMotion.matches) entry?.cancel();
+});
 
-let state, playing = false, busy = false, timer;
+let state, playing = false, busy = false, timer, arrival;
 const interval = () => 650 / Number(ui.speed.value);
 const finished = () => state && Object.keys(scenes).every(key => state[key].status !== "running");
 
@@ -56,11 +90,27 @@ function refreshLabels() {
     badge.dataset.state = world.status;
     let label = statusLabels[world.status];
     if (world.status === "running" && !playing) label = "Tạm dừng";
+    if (world.status === "terminated" && key === "dream") label = "Dự đoán kết thúc";
     if (world.status === "running" && world.risk) label += " · Có rủi ro";
     if (world.status !== "running" && other.status === "running") label += key === "reality" ? " · Chờ Dream" : " · Chờ Reality";
     badge.textContent = label;
+    renderNote(key, world, other);
   }
 }
+
+function renderNote(key, world, other) {
+  const note = notes[key];
+  if (!note) return;
+  let beat = world.status;
+  if (beat === "running") beat = playing ? "playing" : arrival ?? "pause";
+  const cue = beat === "terminated" && key === "reality" && world.impact ? "collision"
+    : beat === "terminated" && key === "dream" && other.status === "running" ? "waking" : beat;
+  if (note.dataset.state !== beat) note.dataset.state = beat;
+  const text = story[key][cue];
+  if (note.textContent !== text) note.textContent = text;
+}
+
+const sign = value => value < 0 ? "negative" : value > 0 ? "positive" : "zero";
 
 function renderHud(key, world) {
   const positions = world.grid.flat();
@@ -72,16 +122,31 @@ function renderHud(key, world) {
   byId(`${key}-hud`).innerHTML = `
     <div><small>Bước</small><strong>${world.step} / ${state.limit}</strong></div>
     <div><small>Action</small><strong>${arrows[world.action] ?? "—"}</strong></div>
-    <div><small>Reward</small><strong>${number.format(world.reward)}</strong></div>
-    <div><small>Tổng reward</small><strong>${number.format(world.total)}</strong></div>
+    <div><small>Reward</small><strong data-sign="${sign(world.reward)}">${number.format(world.reward)}</strong></div>
+    <div><small>Tổng reward</small><strong data-sign="${sign(world.total)}">${number.format(world.total)}</strong></div>
     <progress value="${world.step}" max="${state.limit}" aria-label="Tiến độ sinh tồn"></progress>
     ${anomalies}`;
 }
 
-function display(next, reset = false) {
+function display(next, opening) {
   const previous = state;
   const now = performance.now() / 1000;
+  const reset = opening !== undefined;
   state = next;
+  arrival = opening;
+  threshold.update(next.dream.status, reset);
+  dreamScenery.dataset.state = next.dream.status;
+  if (reset) {
+    entry?.cancel();
+    if (!reducedMotion.matches) {
+      entry = dreamScenery.animate([
+        {opacity: .55},
+        {opacity: .55, offset: .2},
+        {opacity: .82, offset: .66},
+        {opacity: 1},
+      ], {duration: 1450, easing: "ease-in-out"});
+    }
+  }
   ui.seed.textContent = `Seed ${state.seed}`;
   ui.mode.value = state.mode;
   ui["mode-note"].textContent = state.mode === "independent"
@@ -90,6 +155,7 @@ function display(next, reset = false) {
   for (const key of Object.keys(scenes)) {
     const world = state[key];
     scenes[key].update(world, state.seed, now, reset);
+    scenes[key].canvas.parentElement.dataset.sceneState = world.status;
     if (!reset && previous?.[key].status === "running" && world.status !== "running") {
       sound.finish(world, key === "dream");
     }
@@ -99,7 +165,8 @@ function display(next, reset = false) {
   if (finished()) {
     playing = false;
     const {reality, dream} = state;
-    ui.summary.textContent = `Reality: ${statusLabels[reality.status]}, ${reality.step} bước, tổng reward ${number.format(reality.total)}. Dream: ${statusLabels[dream.status]}, ${dream.step} bước, tổng reward dự đoán ${number.format(dream.total)}. Chênh lệch Dream − Reality: ${dream.step - reality.step} bước, ${number.format(dream.total - reality.total)} reward.`;
+    const dreamResult = dream.status === "terminated" ? "Dự đoán kết thúc" : statusLabels[dream.status];
+    ui.summary.textContent = `Reality: ${statusLabels[reality.status]}, ${reality.step} bước, tổng reward ${number.format(reality.total)}. Dream: ${dreamResult}, ${dream.step} bước, tổng reward dự đoán ${number.format(dream.total)}. Chênh lệch Dream − Reality: ${dream.step - reality.step} bước, ${number.format(dream.total - reality.total)} reward.`;
   }
   refreshLabels();
 }
@@ -132,7 +199,7 @@ async function advance() {
   }
 }
 
-async function reset(seed, mode = ui.mode.value) {
+async function reset(seed, mode = ui.mode.value, opening = "restart") {
   if (!state || busy) return;
   playing = false;
   clearTimeout(timer);
@@ -140,7 +207,7 @@ async function reset(seed, mode = ui.mode.value) {
   refreshLabels();
   try {
     ui.error.hidden = true;
-    display(await request("/api/reset", {seed, mode}), true);
+    display(await request("/api/reset", {seed, mode}), opening);
   } catch (error) {
     stopWithError(error);
   } finally {
@@ -151,6 +218,7 @@ async function reset(seed, mode = ui.mode.value) {
 
 function togglePlay() {
   if (!state || missingSprites().length || finished()) return;
+  arrival = undefined;
   playing = !playing;
   schedule(0);
   refreshLabels();
@@ -161,9 +229,9 @@ ui.step.onclick = advance;
 ui.replay.onclick = () => reset(state.seed);
 ui.new.onclick = () => {
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  reset(seed === state.seed ? (seed + 1) >>> 0 : seed);
+  reset(seed === state.seed ? (seed + 1) >>> 0 : seed, ui.mode.value, "new");
 };
-ui.mode.onchange = () => reset(state.seed, ui.mode.value);
+ui.mode.onchange = () => reset(state.seed, ui.mode.value, "welcome");
 ui.speed.onchange = () => schedule();
 ui.sound.onclick = async () => {
   await sound.toggle();
@@ -182,7 +250,7 @@ async function init() {
   refreshLabels();
   try {
     const initial = await request("/api/state");
-    display(initial, true);
+    display(initial, "welcome");
     for (const path of initial.sprites) {
       const name = path.slice(1, -"-sprite".length);
       images[name] = await loadSprite(path, name, initial.cutout_sprites.includes(path));

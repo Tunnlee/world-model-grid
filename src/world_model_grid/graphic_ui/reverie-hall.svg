@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 980" preserveAspectRatio="none">
+  <style>
+    @media (max-aspect-ratio: 3/5) { .ceiling-fixture { opacity: .34; } }
+  </style>
+  <defs>
+    <linearGradient id="jade" x2="1" y2=".14" gradientUnits="objectBoundingBox">
+      <stop stop-color="#0b1919"/><stop offset=".28" stop-color="#18302b"/>
+      <stop offset=".64" stop-color="#2f493c"/><stop offset="1" stop-color="#142522"/>
+    </linearGradient>
+    <linearGradient id="column">
+      <stop stop-color="#081616"/><stop offset=".24" stop-color="#142a27"/>
+      <stop offset=".54" stop-color="#375548"/><stop offset=".66" stop-color="#294239"/>
+      <stop offset=".85" stop-color="#111f1f"/><stop offset="1" stop-color="#081414"/>
+    </linearGradient>
+    <linearGradient id="bronze">
+      <stop stop-color="#4c3928"/><stop offset=".23" stop-color="#a28355"/>
+      <stop offset=".42" stop-color="#e5ca94"/><stop offset=".53" stop-color="#90764f"/>
+      <stop offset=".76" stop-color="#685033"/><stop offset="1" stop-color="#321f1c"/>
+    </linearGradient>
+    <linearGradient id="vault" x2=".34" y2="1">
+      <stop stop-color="#0a1519"/><stop offset=".41" stop-color="#1a2a29"/><stop offset=".66" stop-color="#2c3730"/><stop offset="1" stop-color="#141f1d"/>
+    </linearGradient>
+    <linearGradient id="marble" x2=".2" y2="1">
+      <stop stop-color="#2a3832"/><stop offset=".41" stop-color="#132823"/><stop offset="1" stop-color="#0d1b1c"/>
+    </linearGradient>
+    <linearGradient id="velvet" x2="0" y2="1">
+      <stop stop-color="#382321"/><stop offset=".42" stop-color="#572d32"/><stop offset="1" stop-color="#281b21"/>
+    </linearGradient>
+    <linearGradient id="well" x2=".86" y2=".55">
+      <stop stop-color="#070e12"/><stop offset=".58" stop-color="#132321"/><stop offset="1" stop-color="#3c382a"/>
+    </linearGradient>
+    <radialGradient id="warm">
+      <stop stop-color="#f3d5a0" stop-opacity=".76"/><stop offset=".25" stop-color="#d8a66c" stop-opacity=".33"/>
+      <stop offset=".68" stop-color="#aa8757" stop-opacity=".1"/><stop offset="1" stop-color="#aa8757" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ceiling-light">
+      <stop stop-color="#f6e2ac" stop-opacity=".38"/><stop offset=".32" stop-color="#cfad77" stop-opacity=".24"/>
+      <stop offset=".7" stop-color="#bf9860" stop-opacity=".07"/><stop offset="1" stop-color="#8f6340" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="chandelier-spill" x2=".25" y2="1">
+      <stop stop-color="#fff0c8" stop-opacity=".27"/>
+      <stop offset=".36" stop-color="#e5c282" stop-opacity=".16"/>
+      <stop offset=".78" stop-color="#be955e" stop-opacity=".045"/>
+      <stop offset="1" stop-color="#977046" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="column-shadow">
+      <stop stop-color="#041013" stop-opacity=".93"/><stop offset=".5" stop-color="#060f12" stop-opacity=".56"/>
+      <stop offset="1" stop-color="#041013" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="crystal" x1=".05" y1="0" x2=".9" y2="1">
+      <stop stop-color="#856f52"/><stop offset=".27" stop-color="#d9c49b"/>
+      <stop offset=".52" stop-color="#f0e2bd"/><stop offset=".76" stop-color="#b4976c"/><stop offset="1" stop-color="#5a5540"/>
+    </linearGradient>
+    <pattern id="stone-vein" width="109" height="172" patternUnits="userSpaceOnUse">
+      <path d="M-22 43c51-16 46 13 74 25 25 10 22 32 76 35M-15 108c52-9 59 47 111 40M4 9c24 4 37 2 57 13 22 12 26 5 47 3" fill="none" stroke="#b4c3a8" stroke-opacity=".18" stroke-width="1.2"/>
+      <path d="M-22 48C41 30 38 68 62 76c22 7 34 27 67 20M-10 155c48-1 71-14 119 10" fill="none" stroke="#030e12" stroke-opacity=".27" stroke-width="4"/>
+    </pattern>
+    <pattern id="velvet-weave" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 2h8m-8 4h8" fill="none" stroke="#e1a694" stroke-opacity=".1" stroke-width=".35"/>
+      <path d="M2 0v8m4-8v8" fill="none" stroke="#180f1b" stroke-opacity=".13" stroke-width=".55"/>
+    </pattern>
+    <path id="runner" d="M-22 963 487 678l46 8-253 294H-22Z"/>
+    <clipPath id="runner-edge"><use href="#runner"/></clipPath>
+    <radialGradient id="distance">
+      <stop stop-color="#dec79b" stop-opacity=".65"/><stop offset=".4" stop-color="#b39a6c" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#a38958" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="quiet" x2=".97" y2="0">
+      <stop stop-color="#041215" stop-opacity="0"/><stop offset=".39" stop-color="#081719" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#0b151a" stop-opacity=".68"/>
+    </linearGradient>
+    <pattern id="railing" width="22" height="39" patternUnits="userSpaceOnUse">
+      <path d="M0 39V0m11 36-6-17 6-17 6 17Z" fill="none" stroke="#a48c61" stroke-opacity=".57" stroke-width="1.2"/>
+      <path d="M11 20v17" stroke="#e5cc9e" stroke-opacity=".27"/>
+    </pattern>
+    <g id="sculpted-arch">
+      <path d="M0 578V191C0 80 59 17 144 0c83 17 143 81 143 191v387H0Z" fill="#0a1719"/>
+      <path d="M15 578V194C15 91 66 30 144 13c77 17 128 78 128 181v384" fill="none" stroke="#1d352c" stroke-width="25"/>
+      <path d="M3 578V194C3 84 61 23 144 6c83 17 141 78 141 188v384" fill="none" stroke="url(#bronze)" stroke-width="4"/>
+      <path d="M29 578V194C29 101 75 49 144 32c68 17 113 69 113 162v384H29Z" fill="url(#well)" stroke="#857153" stroke-width="2"/>
+      <path d="M48 578V211c0-83 36-133 96-156 59 23 94 73 94 156v367" fill="none" stroke="#8a7657" stroke-opacity=".59"/>
+      <path d="M29 230h228M43 252h200M47 532h191" stroke="#816e51" stroke-opacity=".58"/>
+      <path d="M52 225c22-49 53-72 92-88 39 16 70 39 92 88M144 141v88m-47-64 27 63m69-63-28 63m43-81-26 81m-104-81 27 81" fill="none" stroke="#b39b6a" stroke-opacity=".49"/>
+    </g>
+    <g id="lamp">
+      <ellipse rx="80" ry="100" fill="url(#warm)"/>
+      <path d="M-20 1l6-11h28l6 11-9 14H-11Z" fill="#d5ad70" stroke="#ffe7bb" stroke-width=".8"/>
+      <path d="M-14 0h28m-22-8 5 21m11-21-5 21M0 16v44m-7-20h14" fill="none" stroke="#715636"/>
+      <path d="M-21 1h42m-12 14H-9" stroke="#f4dbab" stroke-width="1.4"/>
+    </g>
+    <g id="hotel-insignia" fill="none" stroke-linejoin="round">
+      <path d="M0-27 22 0 0 27-22 0ZM0-20 16 0 0 20-16 0Z" stroke="#c3a777" stroke-width="1.1"/>
+      <path d="M-9 10V-4a9 9 0 0 1 18 0v14M0-13v24h4m-4-4h3" stroke="#d2b383" stroke-width="1.3"/>
+    </g>
+    <g id="pendant">
+      <path d="M0-5v6" stroke="#98764e" stroke-width="1.7"/>
+      <path d="M-4 1 0-1l4 2v28l-4 5-4-5Z" fill="url(#crystal)" stroke="#91734b" stroke-width=".9"/>
+      <path d="M0 1v31m-4-4 4 1 4-1" fill="none" stroke="#fbefcf" stroke-opacity=".71" stroke-width=".8"/>
+    </g>
+    <g id="chandelier">
+      <!-- Suspension, rear glass and shaded undersides establish three separate tiers. -->
+      <path d="M-96 37-34-61M0 45V-65M96 37 34-61" stroke="#b6955e" stroke-opacity=".7" stroke-width="2.8"/>
+      <path d="M-117 43 0 88l117-45" fill="none" stroke="#3b3127" stroke-width="3.4"/>
+      <ellipse cy="43" rx="128" ry="32" fill="#141d1b" fill-opacity=".42" stroke="#6b5538" stroke-width="2"/>
+      <g opacity=".62">
+        <use href="#pendant" transform="translate(-98 34) scale(.88 .78)"/><use href="#pendant" transform="translate(-65 23) scale(.85 .88)"/>
+        <use href="#pendant" transform="translate(-26 16) scale(.88 .93)"/><use href="#pendant" transform="translate(20 16) scale(.88 .93)"/>
+        <use href="#pendant" transform="translate(63 23) scale(.85 .88)"/><use href="#pendant" transform="translate(99 33) scale(.88 .78)"/>
+      </g>
+      <path d="M-128 40C-126 77 126 77 128 40v7c-6 40-250 40-256 0Z" fill="url(#bronze)" stroke="#29241c" stroke-width="1.4"/>
+      <path d="M-126 44C-119 80 121 80 126 44M-125 49c15 34 236 34 250 0" fill="none" stroke="#e6ce9d" stroke-opacity=".8" stroke-width="1.2"/>
+      <path d="M-116 51q116 31 232 0M-82 68l29 17m135-17-29 17" fill="none"
+        stroke="#745f3f" stroke-width="2.8"/>
+      <ellipse cy="76" rx="98" ry="23" fill="#362d23" stroke="#ae8d5c" stroke-width="2.2"/>
+      <path d="M-98 76C-94 103 94 103 98 76v5c-7 26-189 26-196 0Z" fill="url(#bronze)" stroke="#543f2e" stroke-width="1.1"/>
+      <g>
+        <use href="#pendant" transform="translate(-119 53) scale(.8 .86)"/><use href="#pendant" transform="translate(-102 61) scale(.83 1)"/>
+        <use href="#pendant" transform="translate(-82 68) scale(.95 1.12)"/><use href="#pendant" transform="translate(-59 74) scale(1 1.22)"/>
+        <use href="#pendant" transform="translate(-35 77) scale(1.1 1.07)"/><use href="#pendant" transform="translate(-13 81) scale(1 1.14)"/>
+        <use href="#pendant" transform="translate(12 81) scale(1 1.14)"/><use href="#pendant" transform="translate(35 77) scale(1.1 1.07)"/>
+        <use href="#pendant" transform="translate(59 73) scale(1 1.22)"/><use href="#pendant" transform="translate(81 68) scale(.95 1.12)"/>
+        <use href="#pendant" transform="translate(101 61) scale(.83 1)"/><use href="#pendant" transform="translate(119 53) scale(.8 .86)"/>
+      </g>
+      <path d="M-54 103q54 22 108 0v3q-54 29-108 0Z" fill="url(#bronze)" stroke="#9e8059" stroke-width="1.1"/>
+      <use href="#pendant" transform="translate(-21 109) scale(.76 .72)"/>
+      <use href="#pendant" transform="translate(0 112) scale(.9 .92)"/>
+      <use href="#pendant" transform="translate(21 109) scale(.76 .72)"/>
+    </g>
+  </defs>
+  <path fill="url(#jade)" d="M0 0h720v980H0z"/>
+  <!-- Far lift court and the ribs converging above it. -->
+  <path d="M0 0h720v337L512 376Z" fill="url(#vault)"/>
+  <path d="M-24 32c153 65 315 156 453 273l32 27C328 252 149 150-24 118Zm159-32c133 95 216 181 314 298l33 36C378 224 250 110 100 0Zm172 0c85 98 124 180 174 303l16 39C463 258 413 173 288 0Z" fill="#081316" opacity=".51"/>
+  <path d="M-46 3C120 62 337 198 511 375M109-28c126 98 290 249 402 403M275-25q141 144 236 400M482-22q21 106 29 397M684-35q-39 148-173 410" fill="none" stroke="#77745f" stroke-opacity=".3" stroke-width="5"/>
+  <path d="M-24 102C101 86 299 156 463 299M-18 124c132-8 298 51 468 179m-381-86c118 0 277 20 393 101" fill="none" stroke="#baa678" stroke-opacity=".36" stroke-width="2"/>
+  <path d="M-16 173C86 119 267 137 415 264l49 50c-156-110-316-168-480-96Z" fill="#202e28" fill-opacity=".81" stroke="#564d38" stroke-width="2"/>
+  <path d="M-9 174c147-57 298-11 425 92M-7 169c140-56 303-9 421 94" fill="none" stroke="url(#bronze)" stroke-opacity=".52" stroke-width="1.4"/>
+  <path d="M65 107q90 45 189 9l65 286q-157 49-296-19Z" fill="url(#chandelier-spill)" opacity=".73"/>
+  <ellipse cx="164" cy="111" rx="210" ry="185" fill="url(#ceiling-light)" opacity=".82"/>
+  <use href="#chandelier" class="ceiling-fixture" transform="translate(158 10) scale(.94)"/>
+  <path d="M325 192l186 184v331L325 820Z" fill="#172724"/>
+  <path d="M511 376l209-41v460l-209-88Z" fill="#132522"/>
+  <ellipse cx="503" cy="448" rx="187" ry="260" fill="url(#distance)"/>
+  <use href="#sculpted-arch" transform="translate(436 314) scale(.5 .65)" opacity=".58"/>
+  <use href="#sculpted-arch" transform="translate(327 264) scale(.69 .8)" opacity=".74"/>
+  <path d="M398 432l109-30 118-16M396 448l114-31 113-11M324 631l188-78 190-36" fill="none" stroke="#bc9b64" stroke-opacity=".38" stroke-width="2"/>
+  <path d="M457 384h90m-84 8h79m-69 5h60" stroke="#d3b783" stroke-opacity=".45"/>
+  <path d="M507 364v36m-27-10 12 24h30l15-24Z" fill="url(#bronze)" stroke="#bda777"/>
+  <ellipse cx="507" cy="413" rx="62" ry="112" fill="url(#warm)" opacity=".8"/>
+  <!-- Middle layer, a balcony overlooking the lift court. -->
+  <use href="#sculpted-arch" transform="translate(53 172) scale(1.03 1.05)"/>
+  <use href="#sculpted-arch" transform="translate(239 237) scale(.76 .9)" opacity=".78"/>
+  <path d="M91 340V252c36-26 67-39 104-57 35 17 67 29 101 57v92" fill="none" stroke="#c1a576" stroke-opacity=".34" stroke-width="1.35"/>
+  <use href="#hotel-insignia" transform="translate(193 287) scale(1.3)" opacity=".84"/>
+  <path d="M34 350C159 303 286 326 394 398l119 27v39l-119-17C289 392 156 369 34 409Z" fill="#111d1e" stroke="#a18454" stroke-width="1.5"/>
+  <path d="M37 357c127-43 239-24 355 47l121 24v20l-121-23C278 357 162 347 37 391Z" fill="url(#railing)"/>
+  <path d="M42 399C161 363 268 378 393 443l113 20-87 23C284 414 168 398 39 431Z"
+    fill="#0b1517" opacity=".38"/>
+  <path d="M34 353C163 310 276 326 392 400l121 25M34 391c126-40 249-24 358 34l121 23" fill="none" stroke="url(#bronze)" stroke-width="4"/>
+  <path d="M37 404c132-41 253-17 362 38l111 24" fill="none" stroke="#6b3d41" stroke-width="5" stroke-opacity=".86"/>
+  <use href="#lamp" transform="translate(124 459)"/>
+  <use href="#lamp" transform="translate(290 447) scale(.72)" opacity=".86"/>
+  <use href="#lamp" transform="translate(406 456) scale(.48)" opacity=".68"/>
+  <!-- Reflective floor and a burgundy runner receding toward the lifts. -->
+  <path d="M0 772L508 629l212 101v250H0Z" fill="url(#marble)"/>
+  <path d="M0 772L508 629l212 101v250H0Z" fill="url(#stone-vein)" opacity=".43"/>
+  <use href="#runner" fill="url(#velvet)" stroke="#a18250" stroke-opacity=".58" stroke-width="2"/>
+  <g clip-path="url(#runner-edge)">
+    <use href="#runner" fill="url(#velvet-weave)"/>
+    <path d="M16 979 505 685M53 999 508 689M260 981l267-298M237 980l284-292" fill="none" stroke="#a98a5a" stroke-opacity=".53" stroke-width="1.4"/>
+    <path d="m147 883 28 18 67-72-22-7Zm-52 28 48 28 56-56m56-94 19 4 35-42-7-3Z" fill="none" stroke="#c5a070" stroke-opacity=".43" stroke-width="1.3"/>
+  </g>
+  <path d="M-18 923l491-250m-352 306 390-298m-88 299 120-287m112 288-83-272M3 831l505-166m-507 226 516-207M1 944l529-239" fill="none" stroke="#9d8c65" stroke-opacity=".28"/>
+  <path d="M-13 792l516-141m-503 153 509-144" fill="none" stroke="#c4ab78" stroke-opacity=".4" stroke-width="2"/>
+  <ellipse cx="148" cy="821" rx="60" ry="104" fill="url(#warm)" opacity=".37" transform="rotate(24 148 821)"/>
+  <ellipse cx="226" cy="879" rx="89" ry="44" fill="url(#ceiling-light)" transform="rotate(-25 226 879)"/>
+  <!-- Near pilaster with side faces, metal collars and a plinth. -->
+  <ellipse cx="72" cy="800" rx="126" ry="44" fill="url(#column-shadow)" transform="rotate(13 72 800)"/>
+  <path d="M11 101l84-20v675l-84 34Z" fill="#091618"/>
+  <path d="M-29 82L76 95v654l-104 35Z" fill="url(#column)"/>
+  <path d="M-29 82L76 95v654l-104 35Z" fill="url(#stone-vein)" opacity=".58"/>
+  <path d="M76 95l19-14v677l-19-9Z" fill="#121f1d"/>
+  <path d="M17 117v628m4-630v629m5-628v628m5-628v626" fill="none"
+    stroke="#c2b189" stroke-opacity=".17" stroke-width=".9"/>
+  <path d="M53 113h10v626l-10 4ZM8 110h4v643l-4 2Z" fill="url(#bronze)" opacity=".85"/>
+  <path d="M-25 66L103 74v32L74 119-26 107Z" fill="url(#bronze)" stroke="#301f19" stroke-width="2"/>
+  <path d="M-22 79l100 12 24-8M-26 100l102 12 25-12" fill="none" stroke="#ead09b" stroke-opacity=".58"/>
+  <path d="M-25 738l103 8 20-10v24l-26 21-97-7Z" fill="url(#bronze)" stroke="#30291e"/>
+  <path d="M-25 780l96 5 28-25v31l-27 24-97-6Z" fill="url(#column)" stroke="#685739"/>
+  <path d="M27 184q10-24 19 0l-9 35Zm9 32v105m-13-33 13 24 13-24m-12 23v31" fill="none" stroke="#cfb984" stroke-opacity=".7"/>
+  <path d="M-11 0h731v980H-11Z" fill="url(#quiet)"/>
+</svg>
