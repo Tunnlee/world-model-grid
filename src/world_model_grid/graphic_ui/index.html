@@ -29,7 +29,7 @@
         <div class="marquee">
           <p class="eyebrow"><span>Penacony</span> <span>The Midnight Premiere</span></p>
           <h1>Reality <span class="ampersand">&amp;</span> <span class="title-dream">Dream</span></h1>
-          <p class="act-title">The Grand Finale</p>
+          <p class="act-title">The River of Dreams</p>
         </div>
       </header>
       <div class="worlds">
@@ -43,15 +43,21 @@
               <canvas id="reality" width="560" height="560" role="img" aria-label="Reality grid from the environment"></canvas>
             </div>
           </div>
+          <div class="visitor" data-visitor="reality" hidden aria-hidden="true">
+            <svg viewBox="0 0 72 100">
+              <ellipse cx="36" cy="94" rx="27" ry="4" fill="#10101888"/>
+              <path d="M22 76V50Q24 34 36 34T50 50V76H42V93H34V76H29V93H21Z" fill="#243e39" stroke="#dabb84" stroke-width="2"/>
+              <circle cx="36" cy="23" r="11" fill="#ebc799"/><path d="M22 19H50L45 11H27Z" fill="#243e39" stroke="#dabb84"/><path d="M47 61H62V80H47Z" fill="#8c533e" stroke="#dabb84"/>
+              <path d="M32 24h1m6 0h1" transform="translate(0 0)" stroke="#211922" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+            <span hidden></span>
+          </div>
           <div id="reality-hud" class="hud"></div>
           <p id="reality-note" class="world-note" aria-live="polite"></p>
         </section>
         <figure class="threshold" aria-label="The Threshold between Reality and Dream">
-          <div class="threshold-fold" aria-hidden="true">
-            <img src="/living-veil.webp" alt="" draggable="false">
-            <canvas id="living-veil"></canvas>
-          </div>
-          <figcaption>The Threshold</figcaption>
+          <canvas id="time-river" aria-hidden="true"></canvas>
+          <figcaption>The River of Time</figcaption>
         </figure>
         <section class="world dream" aria-labelledby="dream-title">
           <header>
@@ -62,6 +68,15 @@
             <div class="installation">
               <canvas id="dream" width="560" height="560" role="img" aria-label="Dream grid decoded from the world model"></canvas>
             </div>
+          </div>
+          <div class="visitor" data-visitor="dream" hidden aria-hidden="true">
+            <svg viewBox="0 0 72 100">
+              <ellipse cx="36" cy="94" rx="27" ry="4" fill="#10101888"/>
+              <path d="M24 74V43L29 33V19H43V33L48 43V74Q48 82 36 82T24 74Z" fill="#407e71" stroke="#dabb84" stroke-width="2"/>
+              <path d="M24 56H48V68H24Z" fill="#a14c56"/><path d="M29 17H43V22H29Z" fill="#efca85"/><path d="M25 61 14 70M47 60 59 49M30 81 24 93M42 81 51 93" stroke="#edca99" stroke-width="3" stroke-linecap="round"/>
+              <path d="M32 24h1m6 0h1" transform="translate(0 25)" stroke="#211922" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+            <span hidden></span>
           </div>
           <div id="dream-hud" class="hud"></div>
           <p id="dream-note" class="world-note" aria-live="polite"></p>

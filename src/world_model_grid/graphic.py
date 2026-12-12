@@ -179,7 +179,8 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
                 "style.css",
                 "installations.css",
                 "installation-materials.js",
-                "living-veil.js",
+                "time-river.js",
+                "salon-visitors.js",
                 "carnival-motion.js",
                 "reverie-motion.js",
                 "app.js",
@@ -195,7 +196,6 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
                 "reverie-lights.webp",
                 "golden-hour-lights.webp",
                 "golden-hour-matte.webp",
-                "living-veil.webp",
             )
         },
         **(sprites or {}),

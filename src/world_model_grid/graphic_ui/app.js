@@ -1,5 +1,6 @@
 import {Scene} from "./art.js";
-import {LivingVeil} from "./living-veil.js";
+import {TimeRiver} from "./time-river.js";
+import {SalonVisitors} from "./salon-visitors.js";
 import {CarnivalMotion} from "./carnival-motion.js";
 import {ReverieMotion} from "./reverie-motion.js";
 import {loadSprite} from "./sprites.js";
@@ -54,7 +55,8 @@ const story = {
   },
 };
 const dreamScenery = byId("dream-scenery");
-const veil = new LivingVeil(byId("living-veil"));
+const river = new TimeRiver(byId("time-river"));
+const visitors = new SalonVisitors(document.querySelector(".stage"));
 const carnival = new CarnivalMotion(byId("carnival-performance"), byId("carnival-reflection"));
 const reverie = new ReverieMotion(byId("reverie-chandelier"), byId("reverie-clock"), byId("reverie-reflection"));
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -65,8 +67,6 @@ reducedMotion.addEventListener("change", () => {
 
 let state, playing = false, busy = false, timer, arrival;
 let visualTime = 0;
-let lastDraw = 0;
-let veilEnergy = 1;
 let lastVisualTick = performance.now();
 
 function advanceVisualClock(stamp) {
@@ -288,13 +288,11 @@ function animate(stamp) {
   const duration = Math.min(.32, interval() * .0007);
   Object.values(scenes).forEach(scene => scene.draw(now, duration));
   const resting = state?.dream.status === "terminated" || state?.dream.status === "cutoff";
-  const energy = resting ? .16 : 1;
-  veilEnergy += (energy - veilEnergy) * Math.min(1, (now - lastDraw) * 2.1);
   const reduced = reducedMotion.matches;
-  veil.draw(now, {reduced, energy: veilEnergy});
+  river.draw(now, reduced);
+  visitors.draw(now, state, reduced);
   carnival.draw(now, {reduced, resting});
   reverie.draw(now, reduced);
-  lastDraw = now;
   requestAnimationFrame(animate);
 }
 

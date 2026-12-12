@@ -24,6 +24,7 @@ h1, h2, p { margin: 0; }
   --board-size: clamp(276px, min(31.75vw, calc(100svh - 396px)), 484px);
   position: relative;
   isolation: isolate;
+  overflow-x: clip;
   min-block-size: 100svh;
   padding: clamp(32px, 5.7svh, 75px) clamp(24px, 5.8vw, 130px) clamp(18px, 2.5svh, 32px);
 }
@@ -244,53 +245,36 @@ h1 {
   pointer-events: none;
 }
 
-.threshold::before {
-  content: "";
+#time-river {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -2px;
-  width: 4px;
-  background: linear-gradient(90deg, #311c20, #e5c29b75 44%, #6d4764);
-  box-shadow: 0 0 22px #321629c2;
-}
-
-.threshold-fold {
-  position: absolute;
-  top: 0;
-  left: 0;
+  inset: 0 auto 0 50%;
+  width: clamp(169px, 22vw, 320px);
   height: 100%;
-  aspect-ratio: 553 / 1660;
-  transform: translateX(-34%);
+  transform: translateX(-50%);
 }
 
-.threshold-fold::before {
-  content: "";
+.visitor {
   position: absolute;
+  bottom: 14%;
+  width: clamp(38px, 5vw, 72px);
   z-index: 1;
-  top: 0;
-  left: 12%;
-  width: 44%;
-  height: 13px;
-  background: linear-gradient(#2b1a16 8%, #dfb776 18%, #754e30 29% 43%, #b88653 45%, #402b22 66% 83%, #bf9764 90%);
-  clip-path: polygon(0 0, 100% 0, 98% 79%, 93% 100%, 7% 100%, 2% 79%);
+  pointer-events: none;
 }
-
-.threshold-fold img, .threshold-fold canvas {
+.reality .visitor { right: calc(100% + 26px); }
+.dream .visitor { left: calc(100% + 26px); }
+.visitor svg { display: block; width: 100%; }
+.visitor span {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  bottom: 96%;
+  padding: 5px 7px;
+  width: 110px;
+  color: #fff0d5;
+  background: #1c1625f2;
+  border: 1px solid #a98459;
+  font-size: .69rem;
 }
-
-.threshold-fold img {
-  display: block;
-  object-fit: contain;
-  filter: drop-shadow(0 10px 19px #07050aab);
-}
-
-.threshold-fold canvas { display: block; }
-.threshold-fold:has(canvas[data-ready="true"]) img { visibility: hidden; }
+.dream .visitor span { right: 0; }
+.stage[data-view=flat] .visitor { visibility: hidden; }
 
 .threshold figcaption {
   position: absolute;
@@ -501,9 +485,6 @@ dialog input[type=file]::file-selector-button { color: var(--ivory); font: inher
   }
   .worlds { order: 2; grid-template-columns: minmax(0, var(--board-size)); justify-content: center; width: 100%; gap: 12px; margin-top: 16px; }
   .threshold { position: relative; inset: auto; width: 100%; height: 170px; }
-  .threshold::before { top: 6px; bottom: 15px; left: calc(50% - 2px); }
-  .threshold-fold { top: 4px; left: 50%; height: calc(100% - 19px); }
-  .threshold-fold::before { height: 5px; }
   #carnival-performance { top: 10.5%; right: 2%; width: clamp(116px, 37%, 180px); }
   #reverie-chandelier { left: 13%; top: 2%; width: clamp(64px, 22%, 108px); }
   #reverie-clock { top: 38%; left: 2%; width: clamp(29px, 8%, 51px); }
@@ -519,4 +500,16 @@ dialog input[type=file]::file-selector-button { color: var(--ivory); font: inher
 @media (prefers-reduced-motion: reduce) {
   .dream-scenery::after, .dream-scenery :is(.dream-marquees, .dream-air, #carnival-reflection) { transition: none; }
   .dream-air::before, .dream-air::after { animation: none; }
+}
+
+@media (max-width: 1080px) and (min-width: 701px) {
+  .visitor { bottom: 22%; }
+  .reality .visitor { right: calc(100% + 4px); }
+  .dream .visitor { left: calc(100% + 4px); }
+}
+@media (max-width: 700px) {
+  #time-river { width: 128px; height: calc(100% - 18px); }
+  .visitor { bottom: 89%; width: 36px; }
+  .reality .visitor { right: 3%; }
+  .dream .visitor { left: 42%; }
 }
