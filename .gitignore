@@ -22,3 +22,4 @@ wandb/
 
 # User-supplied local demo sprites
 /assets/sprites/
+*:Zone.Identifier
