@@ -48,3 +48,5 @@ Khi đối chiếu sáu phiên bản artifact trong project, alias `best` của 
 
 Nhìn các đường phẳng cùng lúc, tôi nghi optimizer đã tìm được một nghiệm thỏa hiệp giữa dự đoán state, reward và termination rồi khó thoát khỏi vùng đó. Tôi tạm để ngỏ nguyên nhân.
 
+![W&B logs](<Screenshot 2026-12-12 120912.png>)
+

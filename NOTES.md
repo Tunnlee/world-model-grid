@@ -176,3 +176,8 @@ Tâm pháp đại thành khai sinh lộ,
 Vạn điểu xuất hải, phá vân tiêu!
 
 Chư vị, hẹn ngày tái ngộ
+
+Ngày 23-24:
+    Làm graphic.py
+    Viết readme và hoàn thiện docstrings
+    
