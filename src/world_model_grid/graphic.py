@@ -181,6 +181,7 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
                 "installation-materials.js",
                 "living-veil.js",
                 "carnival-motion.js",
+                "reverie-motion.js",
                 "app.js",
                 "art.js",
                 "audio.js",

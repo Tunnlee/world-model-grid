@@ -1,6 +1,6 @@
 # Demo Reality & Dream
 
-Demo hiển thị hai grid 8×8 chạy từ cùng seed. Trong **The Midnight Premiere — Act II: The Carnival of Impossibilities**, hai grid nằm trên hai mặt sàn có cùng góc quan sát. The Reverie là gian trưng bày lát đá jade, còn Golden Hour là quảng trường lễ hội có đường ray cuộn lên trời và bảng hiệu Midnight Fizz biết diễn trò. Tấm màn ở giữa chuyển từ nhung sang sợi Memoria, rồi cuộn thành những nét vẽ nhỏ phía Dream. Đèn, tấm màn và bảng hiệu vẫn hoạt động khi Pause. Khi Dream kết thúc, lớp ánh sáng lễ hội dịu xuống và grid giữ bước cuối để đối chiếu. Giao diện dùng tiếng Anh. Reality lấy state từ `GridEnv8x8`, encode bằng Model V và dùng Controller để chọn action. Dream nhận latent ban đầu từ cùng observation, sau đó đưa latent dự đoán của Model M sang bước kế tiếp. Mỗi khung Dream vẽ toàn bộ lớp decode được, kể cả khi model sinh thừa heo, thiếu chim hoặc đặt sai vị trí.
+Demo hiển thị hai grid 8×8 chạy từ cùng seed. Trong **The Midnight Premiere — The Grand Finale**, hai grid nằm trên hai mặt sàn có cùng góc quan sát. Đèn chùm và đồng hồ cơ chuyển động trong đại sảnh The Reverie. Ở Golden Hour, chai Midnight Fizz nhả bọt để kim đồng hồ đón, gạt lên viền bảng hiệu và kích hoạt một nhịp đèn. Tấm màn chạy theo trục giữa từ trên xuống dưới, phía sau tiêu đề và thanh điều khiển. Cảnh vẫn chuyển động khi Pause. Khi Dream kết thúc, lớp ánh sáng lễ hội dịu xuống và grid giữ bước cuối để đối chiếu. Giao diện dùng tiếng Anh. Reality lấy state từ `GridEnv8x8`, encode bằng Model V và dùng Controller để chọn action. Dream nhận latent ban đầu từ cùng observation, sau đó đưa latent dự đoán của Model M sang bước kế tiếp. Mỗi khung Dream vẽ toàn bộ lớp decode được, kể cả khi model sinh thừa heo, thiếu chim hoặc đặt sai vị trí.
 
 ## Chuẩn bị checkpoint
 
@@ -63,7 +63,7 @@ Khi dùng ảnh trong bản trình chiếu công khai, chọn ảnh ông có quy
 
 ## Tổ chức và tài nguyên
 
-`graphic.py` nạp checkpoint, quản lý vòng đời hai episode và phục vụ các file local. `graphic_ui/app.js` quản lý điều khiển và HUD, `art.js` vẽ grid, sprite và hiệu ứng nhân vật, `installations.css` đặt phép chiếu cho hai grid, `style.css` dàn cảnh và ánh sáng, `living-veil.js` vẽ tấm màn, `carnival-motion.js` diễn bảng hiệu, còn `audio.js` phát âm thanh sự kiện. WebView dùng một bộ đếm thời gian riêng cho các bước mô phỏng và `requestAnimationFrame` cho phần vẽ.
+`graphic.py` nạp checkpoint, quản lý vòng đời hai episode và phục vụ các file local. `graphic_ui/app.js` quản lý điều khiển và HUD, `art.js` vẽ grid, sprite và hiệu ứng nhân vật, `installations.css` đặt phép chiếu cho hai grid, `style.css` dàn cảnh và ánh sáng, `living-veil.js` vẽ tấm màn, `carnival-motion.js` diễn bảng hiệu, `reverie-motion.js` vẽ cơ cấu trong đại sảnh, còn `audio.js` phát âm thanh sự kiện. WebView dùng một bộ đếm thời gian riêng cho các bước mô phỏng và `requestAnimationFrame` cho phần vẽ.
 
 Địa hình, biểu cảm và âm thanh là tài nguyên tự tạo cho demo. Hai khung cảnh và tấm màn là minh họa tạo riêng cho demo bằng OpenAI ImageGen. Ảnh nhân vật được nạp từ tệp local do người dùng chọn. Font local là DejaVu Sans và DejaVu Serif dạng WOFF đã rút gọn. [Giấy phép font](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt)
 

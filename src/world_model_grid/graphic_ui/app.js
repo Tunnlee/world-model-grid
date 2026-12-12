@@ -1,6 +1,7 @@
 import {Scene} from "./art.js";
 import {LivingVeil} from "./living-veil.js";
 import {CarnivalMotion} from "./carnival-motion.js";
+import {ReverieMotion} from "./reverie-motion.js";
 import {loadSprite} from "./sprites.js";
 import {Sound} from "./audio.js";
 
@@ -54,7 +55,8 @@ const story = {
 };
 const dreamScenery = byId("dream-scenery");
 const veil = new LivingVeil(byId("living-veil"));
-const carnival = new CarnivalMotion(byId("carnival-performance"));
+const carnival = new CarnivalMotion(byId("carnival-performance"), byId("carnival-reflection"));
+const reverie = new ReverieMotion(byId("reverie-chandelier"), byId("reverie-clock"), byId("reverie-reflection"));
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let entry;
 reducedMotion.addEventListener("change", () => {
@@ -291,6 +293,7 @@ function animate(stamp) {
   const reduced = reducedMotion.matches;
   veil.draw(now, {reduced, energy: veilEnergy});
   carnival.draw(now, {reduced, resting});
+  reverie.draw(now, reduced);
   lastDraw = now;
   requestAnimationFrame(animate);
 }

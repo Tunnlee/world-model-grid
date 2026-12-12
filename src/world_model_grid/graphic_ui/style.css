@@ -71,7 +71,7 @@ h1, h2, p { margin: 0; }
 
 .reverie-practicals {
   background: url(/reverie-lights.webp) center / cover no-repeat;
-  animation: lamplight 18s cubic-bezier(.37,.02,.64,.98) infinite alternate;
+  opacity: .29;
 }
 
 .dream-marquees::before {
@@ -79,7 +79,7 @@ h1, h2, p { margin: 0; }
   position: absolute;
   inset: 0;
   background: url(/golden-hour-lights.webp) center / cover no-repeat;
-  animation: golden-marquees 21s ease-in-out infinite alternate;
+  opacity: .32;
 }
 
 .dream-air {
@@ -104,27 +104,18 @@ h1, h2, p { margin: 0; }
   animation-delay: -9s;
 }
 
+.dream-scenery:is([data-state=terminated], [data-state=cutoff]) #carnival-reflection {
+  transition: opacity .55s ease-out;
+}
+
 .dream-scenery:is([data-state=terminated], [data-state=cutoff]) :is(.dream-marquees, .dream-air) {
   opacity: 0;
   transition: opacity 1.8s ease-in-out;
 }
 
-.dream-scenery:is([data-state=terminated], [data-state=cutoff]) .dream-marquees::before,
 .dream-scenery:is([data-state=terminated], [data-state=cutoff]) .dream-air::before,
 .dream-scenery:is([data-state=terminated], [data-state=cutoff]) .dream-air::after {
   animation-play-state: paused;
-}
-
-@keyframes lamplight {
-  0%, 16% { opacity: .25; }
-  68% { opacity: .49; }
-  100% { opacity: .35; }
-}
-
-@keyframes golden-marquees {
-  0%, 27% { opacity: .27; }
-  68% { opacity: .65; }
-  100% { opacity: .43; }
 }
 
 @keyframes golden-atmosphere {
@@ -187,12 +178,51 @@ h1 {
   text-shadow: 0 1px 9px #0b0a13, 0 1px 2px #000;
 }
 
+#reverie-chandelier, #reverie-clock, #reverie-reflection, #carnival-reflection {
+  position: absolute;
+  pointer-events: none;
+}
+
+#reverie-chandelier {
+  left: 33%;
+  top: 4%;
+  width: clamp(108px, 29%, 208px);
+  height: auto;
+  aspect-ratio: 196 / 182;
+}
+
+#reverie-clock {
+  left: 12%;
+  top: 18%;
+  width: clamp(38px, 10%, 68px);
+  height: auto;
+  aspect-ratio: 124 / 158;
+}
+
+#reverie-reflection {
+  left: 29%;
+  top: 68%;
+  width: 34%;
+  height: 24%;
+  opacity: .36;
+  background: radial-gradient(ellipse, #f7c1819e, #d5924d35 39%, transparent 70%);
+}
+
+#carnival-reflection {
+  right: 2%;
+  top: 59%;
+  width: 30%;
+  height: 30%;
+  opacity: 0;
+  background: radial-gradient(ellipse at 67% 51%, #fac3a1b0, #ae638963 41%, transparent 70%);
+}
+
 #carnival-performance {
   position: absolute;
   right: 1.8%;
   top: 3.7%;
   width: clamp(108px, 37%, 280px);
-  transform: skewY(-11deg) rotate(-1deg);
+  transform: skewY(-15deg) rotate(-1deg);
   height: auto;
   aspect-ratio: 1.85;
 }
@@ -206,38 +236,44 @@ h1 {
 }
 
 .threshold {
-  position: relative;
-  align-self: stretch;
-  isolation: isolate;
+  position: absolute;
+  z-index: 0;
+  inset: 0 auto 0 50%;
+  width: 0;
   margin: 0;
-  min-width: 0;
   pointer-events: none;
 }
 
 .threshold::before {
   content: "";
   position: absolute;
-  z-index: -1;
-  inset: -32% -7% -2%;
-  background:
-    radial-gradient(ellipse at 65% 45%, #ab85d943, transparent 63%),
-    radial-gradient(ellipse at 38% 94%, #db9e5330, transparent 27%);
+  top: 0;
+  bottom: 0;
+  left: -2px;
+  width: 4px;
+  background: linear-gradient(90deg, #311c20, #e5c29b75 44%, #6d4764);
+  box-shadow: 0 0 22px #321629c2;
 }
 
 .threshold-fold {
   position: absolute;
-  inset: -4px 8.75% 2%;
+  top: 0;
+  left: 0;
+  height: 100%;
+  aspect-ratio: 553 / 1660;
+  transform: translateX(-34%);
 }
 
 .threshold-fold::before {
   content: "";
   position: absolute;
   z-index: 1;
-  inset: -7px auto auto 8%;
-  width: 47%;
-  height: 12px;
-  background: linear-gradient(#563419 8%, #dab364 9% 18%, #754e30 20% 38%, #b88653 42%, #402b22 62% 85%, #b68856 90%);
-  clip-path: polygon(0 50%, 5% 0, 95% 0, 100% 50%, 95% 100%, 5% 100%);
+  top: 0;
+  left: 12%;
+  width: 44%;
+  height: 13px;
+  background: linear-gradient(#2b1a16 8%, #dfb776 18%, #754e30 29% 43%, #b88653 45%, #402b22 66% 83%, #bf9764 90%);
+  clip-path: polygon(0 0, 100% 0, 98% 79%, 93% 100%, 7% 100%, 2% 79%);
 }
 
 .threshold-fold img, .threshold-fold canvas {
@@ -249,7 +285,7 @@ h1 {
 
 .threshold-fold img {
   display: block;
-  object-fit: fill;
+  object-fit: contain;
   filter: drop-shadow(0 10px 19px #07050aab);
 }
 
@@ -258,7 +294,10 @@ h1 {
 
 .threshold figcaption {
   position: absolute;
-  inset: auto 0 0;
+  bottom: 1px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 150px;
   color: #efd2a8;
   font-size: .61rem;
   font-weight: 700;
@@ -266,6 +305,10 @@ h1 {
   text-align: center;
   text-transform: uppercase;
   text-shadow: 0 1px 5px #0c090e, 0 0 12px #0c090e;
+}
+
+@media (min-width: 701px) {
+  .worlds .dream { grid-column: 3; }
 }
 
 .world { --accent: #e2b674; position: relative; min-width: 0; z-index: 1; }
@@ -367,6 +410,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 
 .console {
   position: relative;
+  z-index: 2;
   width: min(100%, 1140px);
   margin: clamp(9px, 1.7svh, 24px) auto 0;
   border-block: 1px solid var(--line);
@@ -429,7 +473,6 @@ dialog input[type=file]::file-selector-button { color: var(--ivory); font: inher
   h1 { font-size: clamp(2.6rem, 4.5vw, 4.4rem); }
   .world header { height: 49px; position: relative; top: 8px; }
   .worlds { margin-top: 3px; }
-  .threshold-fold { inset-block-start: 0; }
   .act-title { margin-top: 3px; }
   #carnival-performance { top: 3.5%; width: clamp(98px, 37%, 220px); }
   .console { margin-top: 10px; }
@@ -457,11 +500,13 @@ dialog input[type=file]::file-selector-button { color: var(--ivory); font: inher
       #101221;
   }
   .worlds { order: 2; grid-template-columns: minmax(0, var(--board-size)); justify-content: center; width: 100%; gap: 12px; margin-top: 16px; }
-  .threshold { height: 170px; }
-  .threshold::before { inset: 0; }
-  .threshold-fold { inset: -6px 0 16px; width: 82px; margin-inline: auto; }
-  .threshold-fold::before { height: 5px; inset-block-start: -3px; }
-  #carnival-performance { top: 6%; right: 3%; width: clamp(103px, 31%, 180px); }
+  .threshold { position: relative; inset: auto; width: 100%; height: 170px; }
+  .threshold::before { top: 6px; bottom: 15px; left: calc(50% - 2px); }
+  .threshold-fold { top: 4px; left: 50%; height: calc(100% - 19px); }
+  .threshold-fold::before { height: 5px; }
+  #carnival-performance { top: 10.5%; right: 2%; width: clamp(116px, 37%, 180px); }
+  #reverie-chandelier { left: 13%; top: 2%; width: clamp(64px, 22%, 108px); }
+  #reverie-clock { top: 38%; left: 2%; width: clamp(29px, 8%, 51px); }
   .reverie-practicals { background-position: center 44%; }
   .dream-marquees::before { background-position: center 40%; }
   .console { order: 1; width: min(100%, 440px); margin-top: 10px; }
@@ -472,8 +517,6 @@ dialog input[type=file]::file-selector-button { color: var(--ivory); font: inher
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dream-scenery::after, .dream-scenery :is(.dream-marquees, .dream-air) { transition: none; }
-  .reverie-practicals, .dream-marquees::before, .dream-air::before, .dream-air::after { animation: none; }
-  .reverie-practicals { opacity: .3; }
-  .dream-marquees::before { opacity: .3; }
+  .dream-scenery::after, .dream-scenery :is(.dream-marquees, .dream-air, #carnival-reflection) { transition: none; }
+  .dream-air::before, .dream-air::after { animation: none; }
 }

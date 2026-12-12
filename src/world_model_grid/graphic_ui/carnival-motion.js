@@ -2,9 +2,10 @@ const WIDTH = 440;
 const HEIGHT = 238;
 const PERIOD = 12.6;
 const RELEASE = 2.46;
-const CATCH = 4.10;
-const BAT = 4.66;
-const SETTLE = 5.59;
+const CATCH = 4.04;
+const BAT = 4.71;
+const RIM_BELL = 5.45;
+const SETTLE = 6.52;
 const PIVOT = { x: 331, y: 122 };
 const NECK = 76;
 
@@ -126,24 +127,32 @@ function cabinetFace(ctx) {
   clockCase(ctx);
 }
 
-function bottleLean(time) {
-  return -.22 * envelope(time, 1.7, 2.02, 2.08, 2.44)
-    + .34 * envelope(time, 2.06, RELEASE, 2.58, 3.13)
-    - .073 * envelope(time, 3.06, 3.27, 3.32, 3.65);
+function bottlePose(time) {
+  const windup = envelope(time, 1.7, 2.02, 2.12, 2.42);
+  const reach = envelope(time, 2.13, RELEASE, 2.53, 3.18);
+  const recoil = envelope(time, 2.71, 2.94, 3.02, 3.42);
+  return {
+    angle: -.28 * windup + .39 * reach - .12 * recoil,
+    bend: -13 * windup + 18 * reach - 5 * recoil,
+    width: 1 + .20 * windup - .12 * reach,
+    height: 1 - .18 * windup + .18 * reach + .03 * recoil,
+  };
 }
 
-function nozzle(angle) {
-  return { x: 70 + Math.sin(angle) * NECK, y: 165 - Math.cos(angle) * NECK };
+function nozzle({angle, bend, width, height}) {
+  return {
+    x: 70 + Math.cos(angle) * bend * width + Math.sin(angle) * NECK * height,
+    y: 165 + Math.sin(angle) * bend * width - Math.cos(angle) * NECK * height,
+  };
 }
 
 function bottle(ctx, time) {
-  const angle = bottleLean(time);
+  const {angle, bend, width, height} = bottlePose(time);
   ctx.save();
   ctx.translate(70, 165);
   ctx.rotate(angle);
-  ctx.scale(1 + .09 * envelope(time, 1.72, 2.03, 2.09, 2.43),
-    1 - .06 * envelope(time, 1.72, 2.03, 2.09, 2.43));
-  const glass = new Path2D("M-17 -4V-47Q-18 -55 -7 -60L-7 -76H7V-60Q18 -55 17 -47V-4Q17 0 13 0H-13Q-17 0 -17 -4Z");
+  ctx.scale(width, height);
+  const glass = new Path2D(`M-17 -4V-43Q-18 -54 ${bend * .5 - 8} -59Q${bend - 8} -62 ${bend - 7} -76H${bend + 7}Q${bend + 8} -62 ${bend * .5 + 8} -59Q18 -54 17 -43V-4Q17 0 13 0H-13Q-17 0 -17 -4Z`);
   ctx.fillStyle = gradient(ctx, -17, 0, 17, 0, [
     [0, "#1c3e3e"], [.18, "#52918b"], [.39, "#9fc5a4"], [.6, "#315d5c"], [.84, "#367779"], [1, "#16383f"],
   ]);
@@ -154,20 +163,21 @@ function bottle(ctx, time) {
   line(ctx, new Path2D("M-17 -41Q0 -35 17 -41M-17 -22Q0 -16 17 -22"), "#ffe1a4", 1.3);
   diamond(ctx, 0, -30, 5.0, "#fff1b6");
   ctx.fillStyle = "#dfb880";
-  ctx.fillRect(-8, -76, 16, 6);
-  line(ctx, new Path2D("M-10 -8v-11m0-24v-5q1-4 5-6m-1-11v-5"), "#f0dfaf9c", 1.7);
+  ctx.fillRect(bend - 8, -76, 16, 6);
+  line(ctx, new Path2D("M-10 -8v-11m0-24v-5q1-4 5-6"), "#f0dfaf9c", 1.7);
   ctx.restore();
 }
 
 function handPose(time) {
-  const reaches = smooth(3.34, CATCH, time);
-  const swings = smooth(CATCH, BAT, time);
+  const reaches = smooth(3.30, CATCH, time);
+  const swings = smooth(CATCH + .12, BAT, time);
   const recovers = smooth(BAT, SETTLE, time);
-  const catches = -Math.PI / 2 - 1.30 * reaches;
+  const overshoot = .25 * envelope(time, BAT, 4.98, 5.08, 5.54);
+  const catches = -Math.PI / 2 - 1.36 * reaches;
   return {
-    angle: (catches + 2.38 * swings) * (1 - recovers) - Math.PI / 2 * recovers,
-    length: 31 + 25 * reaches + 5 * swings - 30 * recovers,
-    bend: 8 * Math.sin(swings * Math.PI) * (1 - recovers),
+    angle: (catches + 2.92 * swings) * (1 - recovers) - Math.PI / 2 * recovers + overshoot,
+    length: 31 + (40 * reaches + 7 * swings) * (1 - recovers),
+    bend: 17 * Math.sin(swings * Math.PI) * (1 - recovers) - 32 * overshoot,
   };
 }
 
@@ -178,6 +188,17 @@ function handTip({ angle, length }) {
 function hands(ctx, time) {
   const { x, y } = PIVOT;
   const hand = handPose(time);
+  const expression = envelope(time, 2.78, 3.42, RIM_BELL + .25, SETTLE);
+  if (expression > 0) {
+    const smile = envelope(time, BAT, RIM_BELL, RIM_BELL + .24, SETTLE);
+    ctx.save();
+    ctx.globalAlpha *= expression;
+    oval(ctx, x - 13, y + 10, 3.2, 4.8 - smile * 2.1, "#582d43");
+    oval(ctx, x + 9, y + 10, 3.2, 4.8 - smile * 2.1, "#582d43");
+    line(ctx, new Path2D(`M${x - 8} ${y + 22}Q${x} ${y + 23 + smile * 12} ${x + 11} ${y + 18}`),
+      "#643046", 2.6);
+    ctx.restore();
+  }
   const short = Math.PI / 6 - .84 * envelope(time, 3.30, 3.91, 4.38, 5.52);
   ctx.save();
   ctx.translate(x, y);
@@ -211,34 +232,54 @@ function pop(ctx, x, y, radius, alpha) {
 }
 
 function fizz(ctx, time) {
-  if (time <= RELEASE || time >= SETTLE) return;
-  const start = nozzle(bottleLean(RELEASE));
+  if (time <= RELEASE || time >= RIM_BELL) return;
+  const start = nozzle(bottlePose(RELEASE));
   const catchAt = handTip(handPose(CATCH));
   const launch = handTip(handPose(BAT));
   const flight = smooth(RELEASE, CATCH, time);
-  const exit = smooth(BAT, SETTLE, time);
+  const exit = smooth(BAT, RIM_BELL, time);
   let x = start.x + (catchAt.x - start.x) * flight;
-  let y = start.y + (catchAt.y - start.y) * flight - 56 * Math.sin(Math.PI * flight);
-  if (time >= CATCH) ({ x, y } = handTip(handPose(time)));
+  let y = start.y + (catchAt.y - start.y) * flight - 58 * Math.sin(Math.PI * flight);
+  if (time >= CATCH) ({x, y} = handTip(handPose(time)));
   if (time >= BAT) {
-    x = launch.x + 39 * exit;
-    y = launch.y - 55 * exit;
+    x = launch.x + (385 - launch.x) * exit + 17 * Math.sin(Math.PI * exit);
+    y = launch.y + (54 - launch.y) * exit - 21 * Math.sin(Math.PI * exit);
   }
-  const visibility = smooth(RELEASE, RELEASE + .21, time) * (1 - smooth(BAT + .17, SETTLE, time));
-  const squash = envelope(time, CATCH - .12, CATCH, CATCH + .05, CATCH + .20);
-  const radius = Math.max(.5, (11.3 - 3.8 * squash) * Math.sqrt(visibility));
-  pop(ctx, x, y, radius, visibility);
-  if (exit > .48) {
+  const visibility = smooth(RELEASE, RELEASE + .21, time) * (1 - smooth(RIM_BELL - .07, RIM_BELL, time));
+  const squash = envelope(time, CATCH - .14, CATCH, CATCH + .05, CATCH + .22);
+  const radius = Math.max(.5, (12.8 - 5.4 * squash) * Math.sqrt(visibility));
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1 + squash * .44, 1 - squash * .18);
+  pop(ctx, 0, 0, radius, visibility);
+  ctx.restore();
+}
+
+function accentLights(ctx, time) {
+  const cues = [
+    [70, 88, envelope(time, RELEASE - .1, RELEASE + .13, RELEASE + .24, RELEASE + .64)],
+    [331, 122, envelope(time, CATCH - .08, CATCH + .16, BAT, BAT + .42)],
+    [385, 54, envelope(time, RIM_BELL - .03, RIM_BELL + .09, RIM_BELL + .15, RIM_BELL + .67)],
+    [350, 43, envelope(time, RIM_BELL + .16, RIM_BELL + .26, RIM_BELL + .34, RIM_BELL + .74)],
+  ];
+  for (const [x, y, intensity] of cues) {
+    if (intensity <= 0) continue;
     ctx.save();
-    ctx.globalAlpha *= .65 * envelope(exit, .48, .61, .62, 1);
-    diamond(ctx, x + 4, y - 4, 4.0 * exit, "#fff1a8");
+    ctx.globalAlpha *= intensity * .5;
+    const glow = ctx.createRadialGradient(x, y, 1, x, y, 30);
+    glow.addColorStop(0, "#ffdb9bd0");
+    glow.addColorStop(.46, "#ee9e7f54");
+    glow.addColorStop(1, "#ee9e7f00");
+    oval(ctx, x, y, 30, 30, glow);
+    diamond(ctx, x, y, 4 + 4 * intensity, "#fff0c3");
     ctx.restore();
   }
 }
 
 export class CarnivalMotion {
-  constructor(canvas) {
+  constructor(canvas, reflection) {
     this.canvas = canvas;
+    this.reflection = reflection;
     this.ctx = canvas.getContext("2d");
     this.backing = document.createElement("canvas");
     this.size = { width: 0, height: 0 };
@@ -279,6 +320,9 @@ export class CarnivalMotion {
       this.ready = true;
     }
 
+    const reflection = reduced || resting ? 0 : .57 * envelope(frame, CATCH, CATCH + .18, BAT, BAT + .34)
+      + .95 * envelope(frame, RIM_BELL, RIM_BELL + .14, RIM_BELL + .23, SETTLE);
+    if (this.reflection) this.reflection.style.opacity = reflection.toFixed(2);
     this.frame = frame;
     this.brightness = brightness;
     const ctx = this.ctx;
@@ -290,6 +334,7 @@ export class CarnivalMotion {
     bottle(ctx, frame);
     hands(ctx, frame);
     fizz(ctx, frame);
+    accentLights(ctx, frame);
     ctx.globalAlpha = 1;
   }
 }
