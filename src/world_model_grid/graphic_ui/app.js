@@ -254,6 +254,7 @@ ui.mode.onchange = () => reset(state.seed, ui.mode.value, "welcome");
 ui.speed.onchange = () => schedule();
 ui.projection.onchange = () => {
   document.querySelector(".stage").dataset.view = ui.projection.value;
+  visitors.measure();
 };
 ui.sound.onclick = async () => {
   await sound.toggle();
@@ -286,11 +287,15 @@ async function init() {
 function animate(stamp) {
   const now = advanceVisualClock(stamp);
   const duration = Math.min(.32, interval() * .0007);
-  Object.values(scenes).forEach(scene => scene.draw(now, duration));
   const resting = state?.dream.status === "terminated" || state?.dream.status === "cutoff";
   const reduced = reducedMotion.matches;
+  const lift = visitors.draw(now, state, {
+    idle: !playing && !busy && !spriteDialog.open && missingSprites().length === 0,
+    reduced,
+  });
+  scenes.reality.draw(now, duration, visitors.concierge.spriteHeight, lift);
+  scenes.dream.draw(now, duration, visitors.soda.spriteHeight);
   river.draw(now, reduced);
-  visitors.draw(now, state, reduced);
   carnival.draw(now, {reduced, resting});
   reverie.draw(now, reduced);
   requestAnimationFrame(animate);

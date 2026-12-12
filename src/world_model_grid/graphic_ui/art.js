@@ -2,7 +2,7 @@ import {paintInstallationDepth} from "./installation-materials.js";
 
 const SIZE = 560, PAD = 24, TILE = 64;
 const TAU = 2 * Math.PI;
-const center = ([r, c]) => [PAD + (c + .5) * TILE, PAD + (r + .5) * TILE];
+export const center = ([r, c]) => [PAD + (c + .5) * TILE, PAD + (r + .5) * TILE];
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const cellKey = ([r, c]) => r * 8 + c;
 const actionAxis = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -160,30 +160,30 @@ function contact(ctx, x, y, lift, dream) {
   ellipse(ctx, x + 1, y + 18, 14, 2.8, `rgba(5, 11, 9, ${.30 * grounded})`);
 }
 
-function bird(ctx, pose, direction, image, dream, alpha) {
+function bird(ctx, pose, direction, image, dream, alpha, heightScale) {
   const {x, y, lift, squash, tilt} = pose;
   contact(ctx, x, y, lift, dream);
   ctx.save();
   // Scale and pivot around the sprite's baseline, not the tile center.
   ctx.translate(x, y + 19 - lift);
   ctx.rotate(tilt);
-  ctx.scale(direction * (1 + squash * .65), 1 - squash);
+  ctx.scale(direction * (1 + squash * .65), (1 - squash) * heightScale);
   ctx.translate(0, -19);
   ctx.globalAlpha = alpha;
   drawSprite(ctx, dream ? dreamCel(image) : image, 52, 58);
   ctx.restore();
 }
 
-function pig(ctx, x, y, time, image, breath, speechAge, dream, alpha) {
+function pig(ctx, x, y, time, image, breath, speechAge, dream, alpha, heightScale, lift = 0) {
   const {period, phase} = breath;
   const breathing = time === null ? 0 : Math.sin(time * TAU / period + phase);
   const whisper = speechAge === undefined || time === null ? 0
     : smooth((speechAge + .16) / .23) * (1 - smooth((speechAge - 1.14) / .3));
-  contact(ctx, x, y, 0, dream);
+  contact(ctx, x, y, lift, dream);
   ctx.save();
-  ctx.translate(x, y + 19);
+  ctx.translate(x, y + 19 - lift);
   ctx.rotate(breathing * .018 + whisper * .045 * (1 + Math.sin(time * 16 + phase)));
-  ctx.scale(1 + breathing * .011 + whisper * .023, 1 - breathing * .017 - whisper * .039);
+  ctx.scale(1 + breathing * .011 + whisper * .023, (1 - breathing * .017 - whisper * .039) * heightScale);
   ctx.translate(0, -19);
   ctx.globalAlpha = alpha;
   drawSprite(ctx, dream ? dreamCel(image) : image, 52, 58);
@@ -652,7 +652,7 @@ export class Scene {
     return null;
   }
 
-  draw(now, moveDuration) {
+  draw(now, moveDuration, spriteHeight, stageLift = null) {
     if (!this.world) return;
     const ctx = this.ctx;
     const reduced = reducedMotion.matches;
@@ -702,19 +702,24 @@ export class Scene {
     for (const p of this.pigs) {
       const [x, y] = center(p);
       const key = cellKey(p);
+      const lifted = stageLift && key === cellKey(stageLift.cell);
       const variant = this.pigVariants[key];
       const sprite = this.images[["obstacle", "obstacle-crown", "obstacle-helmet"][variant]];
       const appearing = showChange && this.appearances.has(key);
       if (appearing) memoryAccent(ctx, x, y, changedAge, true);
       pig(ctx, x, y, reduced || quiet ? null : now, sprite, this.breathing[key],
         speaker && cellKey(speaker.p) === key ? speaker.age : undefined, this.dream,
-        appearing ? .84 + .16 * smooth(changedAge / .19) : 1);
+        appearing ? .84 + .16 * smooth(changedAge / .19) : 1, spriteHeight(y), lifted ? stageLift.height : 0);
+      if (lifted) {
+        targetAccent(ctx, x, y, "#e4bb827d");
+        if (stageLift.height > 24) badge(ctx, x + 22, Math.max(21, y - stageLift.height - 29), "warn", false, .78);
+      }
     }
     for (const [i, pose] of birdPoses.entries()) {
       const appearing = showChange && this.appearances.has(cellKey(this.birds[i]));
       if (appearing) memoryAccent(ctx, pose.x, pose.y, changedAge, true);
       bird(ctx, pose, this.facing, this.images.bird, this.dream,
-        appearing ? .84 + .16 * smooth(changedAge / .19) : 1);
+        appearing ? .84 + .16 * smooth(changedAge / .19) : 1, spriteHeight(pose.y));
       const face = survived ? "success" : died ? "ending" : this.world.risk ? "warn" : "angry";
       badge(ctx, clamp(pose.x + 18, 20, SIZE - 20),
         clamp(pose.y - 34 - pose.lift, 21, SIZE - 21), face, this.dream, 1);

@@ -196,6 +196,8 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
                 "reverie-lights.webp",
                 "golden-hour-lights.webp",
                 "golden-hour-matte.webp",
+                "concierge.webp",
+                "soda-guest.webp",
             )
         },
         **(sprites or {}),

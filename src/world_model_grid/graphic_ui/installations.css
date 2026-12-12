@@ -1,9 +1,19 @@
 .board-dock {
+  --tilt: 42deg;
+  --lens: 1150px;
+  --pedestal: #403328;
+  --edge: #b4935b;
+  --reflection: #ffe7ac30;
   position: relative;
   isolation: isolate;
-  margin-block-end: 14px;
-  --tilt: 24deg;
-  --lens: 870px;
+  margin-block: calc(var(--board-size) * -.18) 31px;
+  transform-origin: 72% 100%;
+}
+
+.dream .board-dock {
+  --pedestal: #302341;
+  --edge: #d7afad;
+  --reflection: #cca7ff30;
 }
 
 .board-dock::before,
@@ -15,54 +25,47 @@
   pointer-events: none;
 }
 
-/* The apron projects beyond the table in the same direction as the inlaid cells. */
 .board-dock::before {
-  inset: 7% -14% -7% -14%;
-  background: linear-gradient(180deg, transparent 58%, #05061075 83%, #07060ab2 95%, #07060a00);
-  clip-path: polygon(19% 0, 81% 0, 100% 97%, 57% 100%, 5% 98%, 0 96%);
   z-index: -2;
+  inset: auto -16% -18% -16%;
+  height: 65%;
+  background:
+    radial-gradient(ellipse at 55% 50%, #0a0814d9 4%, #100c1b8c 48%, transparent 71%),
+    radial-gradient(ellipse at 58% 57%, var(--reflection), transparent 72%);
+  transform: skewX(-11deg);
 }
 
 .board-dock::after {
-  inset: 13% -10% -3%;
   z-index: -1;
-  clip-path: polygon(14.8% 0, 85.2% 0, 98% 88%, 96.5% 100%, 3.5% 100%, 2% 88%);
-}
-
-.reality .board-dock::after {
+  inset: auto -4.7% -7.3%;
+  height: 15%;
   background:
-    linear-gradient(180deg, #a4805c 0 1%, #332b21 1.8%, transparent 4% 87%, #e8c17d 89.2%, #38291e 90% 91.2%, #a16f42 91.5% 93%, transparent 94%),
-    linear-gradient(82deg, #796340, #171e1a 11%, #3c382a 16%, #151e1d 33%, #202821 63%, #453828 84%, #251d18 97%);
+    linear-gradient(82deg, #07070c 0%, #2a2529 3%, transparent 5% 96%, #07060e 99%),
+    linear-gradient(180deg, var(--pedestal) 31%, var(--edge) 35%, #1a161b 37%,
+      var(--pedestal) 47% 68%, #100e14 73% 83%, var(--edge) 86%, #151219 90%);
+  clip-path: polygon(0 5%, 100% 5%, 97% 62%, 95% 100%, 5% 100%, 3% 66%);
 }
 
-.dream .board-dock::after {
-  background:
-    linear-gradient(180deg, #c5a2bd 0 1%, #523c63 2%, transparent 4% 88%, #ffdda5 89%, #6b3d6c 90% 91.5%, #271d4f 92% 94%, transparent 96%),
-    linear-gradient(100deg, #6a4c80 6%, #1b193b 17%, #29244c 31%, #45325d 62%, #764b78 83%, #382755 95%);
-}
-
-/* One projective matrix applies to the whole board bitmap and its physical lip. */
 .installation {
-  --rim: #b99966;
   position: relative;
-  transform: perspective(var(--lens)) rotateX(var(--tilt));
-  transform-origin: 50% 71%;
   width: 100%;
+  transform: perspective(var(--lens)) rotateX(var(--tilt));
+  transform-origin: 50% 100%;
 }
-
-.dream .installation { --rim: #d3aaaf; }
 
 .installation::before {
-  inset: -2.2% -3.9% -2.6%;
+  inset: -3.2% -4.8% -3.9%;
   background:
-    linear-gradient(180deg, var(--rim) 0%, transparent 2.3% 94%, var(--rim) 96.5%, #29202b 100%),
-    linear-gradient(94deg, #3a3129, var(--rim) 1%, #2c2829 2%, #17181c 6%, #17181c 94%, #514041 98%, var(--rim));
-  clip-path: polygon(2% 0, 98% 0, 100% 2%, 100% 98%, 98% 100%, 2% 100%, 0 98%, 0 2%);
+    linear-gradient(169deg, #f6cb8657, transparent 41%, #10101967 81%),
+    linear-gradient(180deg, var(--edge) .5%, #29242b 1.8% 3.3%, transparent 4% 94%,
+      #19141a 95%, var(--edge) 98%, #29202b 100%),
+    linear-gradient(90deg, var(--edge), var(--pedestal) 1.2% 98.5%, var(--edge));
+  clip-path: polygon(2% 0, 98% 0, 100% 3%, 100% 97%, 98% 100%, 2% 100%, 0 97%, 0 3%);
 }
 
 .installation::after {
-  inset: -1%;
-  background: linear-gradient(105deg, var(--rim), #211b23 17% 81%, var(--rim));
+  inset: -1.55%;
+  background: linear-gradient(145deg, #10151a, var(--edge) 42%, #11141e 66%, #100e17);
 }
 
 .world .installation canvas {
@@ -85,17 +88,73 @@
   box-shadow: 0 4px #261936, 0 6px 0 -2px #7f5e85;
 }
 
+.world header { position: relative; z-index: 2; }
+
+.actor, .world .actor-reach {
+  position: absolute;
+  pointer-events: none;
+}
+
+.actor {
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: clamp(35px, calc(var(--board-size) * .13), 66px);
+  opacity: 0;
+}
+
+.dream .actor { width: clamp(48px, calc(var(--board-size) * .207), 99px); }
+
+.actor img {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(2px 2px 2px #27192975);
+}
+
+.actor-shadow {
+  position: absolute;
+  inset: auto -68% -9px -14%;
+  height: 21px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 32% 40%, #110b15c9, #1a101e7d 33%, transparent 70%);
+  transform: rotate(15deg);
+}
+
+.dream .actor-shadow {
+  inset-inline: -49% -26%;
+  background: radial-gradient(ellipse at 58% 40%, #16091dc7, #25144892 31%, transparent 70%);
+  transform: rotate(-12deg);
+}
+
+.world .actor-reach {
+  z-index: 3;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
 .stage[data-view=flat] .installation { transform: none; }
+.stage[data-view=flat] .board-dock { margin-block: 8px 12px; }
 .stage[data-view=flat] .board-dock::before,
 .stage[data-view=flat] .board-dock::after { content: none; }
+.stage[data-view=flat] :is(.actor, .actor-reach) { visibility: hidden; }
 
 @media (max-width: 1080px) {
-  .board-dock { --tilt: 21deg; --lens: 900px; }
-  .board-dock::before, .board-dock::after { inset-inline: -7%; }
+  .board-dock { --tilt: 36deg; --lens: 1000px; margin-block-end: 23px; }
+}
+
+@media (max-width: 760px) {
+  .actor, .world .actor-reach { visibility: hidden; }
 }
 
 @media (max-width: 700px) {
-  .board-dock { --tilt: 16deg; --lens: 970px; margin-block-end: 9px; }
-  .board-dock::before, .board-dock::after { inset-inline: -4%; }
-  .installation::before { inset-inline: -2.5%; }
+  .board-dock { --tilt: 30deg; --lens: 970px; margin-block: -6% 28px; }
+  .board-dock::after { inset-inline: -3.5%; }
+  .installation::before { inset-inline: -3.4%; }
+  .threshold figcaption { bottom: 2px; }
 }

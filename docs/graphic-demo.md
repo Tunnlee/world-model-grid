@@ -1,6 +1,10 @@
 # Demo Reality & Dream
 
-Demo hiển thị hai grid 8×8 chạy từ cùng seed. Trong **The Midnight Premiere — The River of Dreams**, hai grid nằm trên hai mặt sàn có cùng góc quan sát. Đèn chùm và đồng hồ cơ chuyển động trong đại sảnh The Reverie. Ở Golden Hour, chai Midnight Fizz nhả bọt để kim đồng hồ đón, gạt lên viền bảng hiệu và kích hoạt một nhịp đèn. Dòng Sông Thời Gian chạy theo trục giữa. Ánh vàng tụ lại phía Reality, còn phía Dream ánh sáng phân tán thành những mảnh tím và lam. Nhân viên khách sạn và khách xem ở Golden Hour thỉnh thoảng ghé qua hai bàn. Cảnh vẫn chuyển động khi Pause. Khi Dream kết thúc, lớp ánh sáng lễ hội dịu xuống và grid giữ bước cuối để đối chiếu. Giao diện dùng tiếng Anh. Reality lấy state từ `GridEnv8x8`, encode bằng Model V và dùng Controller để chọn action. Dream nhận latent ban đầu từ cùng observation, sau đó đưa latent dự đoán của Model M sang bước kế tiếp. Mỗi khung Dream vẽ toàn bộ lớp decode được, kể cả khi model sinh thừa heo, thiếu chim hoặc đặt sai vị trí.
+Demo hiển thị hai grid 8×8 chạy từ cùng seed. Trong **The Midnight Premiere — The River of Time**, bàn Reality nằm trên bệ đồng trong đại sảnh The Reverie, còn bàn Dream là điểm xem giữa quảng trường Golden Hour. Qua góc nhìn **Perspective**, hai bàn cùng độ nghiêng và có thể chuyển sang **Overhead** để đối chiếu từng ô. Dòng Sông Thời Gian chạy giữa hai cảnh. Ánh vàng tụ quanh vòng cơ khí phía Reality rồi tách thành các vệt tím và lam phía Dream.
+
+Khi tạm dừng ở góc nhìn Perspective, nhân viên khách sạn có thể nhấc một Piggie để quan sát rồi đặt lại. Ô gốc vẫn có dấu vị trí. Ở Golden Hour, khách SoulGlad tựa tay vào mép bàn và phản ứng với bước đi hoặc dự đoán vừa xuất hiện. Chuyển động của khách và bệ bàn thuộc phần trình diễn. Khi Dream kết thúc, ánh sáng quảng trường dịu xuống và grid giữ bước cuối để đối chiếu. Giao diện dùng tiếng Anh.
+
+Reality lấy state từ `GridEnv8x8`, encode bằng Model V và dùng Controller để chọn action. Dream nhận latent ban đầu từ cùng observation, sau đó đưa latent dự đoán của Model M sang bước kế tiếp. Mỗi khung Dream vẽ toàn bộ lớp decode được, kể cả khi model sinh thừa heo, thiếu chim hoặc đặt sai vị trí.
 
 ## Chuẩn bị checkpoint
 
@@ -63,9 +67,9 @@ Khi dùng ảnh trong bản trình chiếu công khai, chọn ảnh ông có quy
 
 ## Tổ chức và tài nguyên
 
-`graphic.py` nạp checkpoint, quản lý vòng đời hai episode và phục vụ các file local. `graphic_ui/app.js` quản lý điều khiển và HUD, `art.js` vẽ grid, sprite và hiệu ứng nhân vật, `installations.css` đặt phép chiếu cho hai grid, `style.css` dàn cảnh và ánh sáng, `time-river.js` vẽ đồng hồ và dòng chảy, `salon-visitors.js` điều phối khách ghé xem, `carnival-motion.js` diễn bảng hiệu, `reverie-motion.js` vẽ cơ cấu trong đại sảnh, còn `audio.js` phát âm thanh sự kiện. WebView dùng một bộ đếm thời gian riêng cho các bước mô phỏng và `requestAnimationFrame` cho phần vẽ.
+`graphic.py` nạp checkpoint, quản lý vòng đời hai episode và phục vụ các file local. `graphic_ui/app.js` quản lý điều khiển và HUD, `art.js` vẽ grid, sprite và hiệu ứng nhân vật, `installations.css` đặt phép chiếu cho hai grid, `style.css` dàn cảnh và ánh sáng, `time-river.js` ghép lớp cơ khí và dòng thời gian, `salon-visitors.js` điều phối cử chỉ của khách theo vị trí trên hai bàn, `carnival-motion.js` diễn bảng hiệu, `reverie-motion.js` vẽ cơ cấu trong đại sảnh, còn `audio.js` phát âm thanh sự kiện. WebView dùng một bộ đếm thời gian riêng cho các bước mô phỏng và `requestAnimationFrame` cho phần vẽ.
 
-Địa hình, biểu cảm và âm thanh là tài nguyên tự tạo cho demo. Hai khung cảnh và tấm màn là minh họa tạo riêng cho demo bằng OpenAI ImageGen. Ảnh nhân vật được nạp từ tệp local do người dùng chọn. Font local là DejaVu Sans và DejaVu Serif dạng WOFF đã rút gọn. [Giấy phép font](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt)
+Địa hình, biểu cảm và âm thanh là tài nguyên tự tạo cho demo. Hai khung cảnh và hai khách chính là minh họa tạo riêng cho demo bằng OpenAI ImageGen. Sprite chim và heo được nạp từ tệp local. Font local là DejaVu Sans và DejaVu Serif dạng WOFF đã rút gọn. [Giấy phép font](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt)
 
 Bốn sprite Angry Birds đã có trong thư mục `assets/sprites/` từ commit `0df3e97`. Repo chưa có thông tin giấy phép phân phối cho các ảnh đó. Khi đóng gói hoặc phân phối lại demo, dùng các sprite có quyền phân phối. Thư mục này cũng hỗ trợ ảnh thay thế trên máy.
 
