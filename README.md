@@ -1,20 +1,54 @@
 # World Model Grid
 
-Môi trường grid 8×8 để học và thử nghiệm world model. Mục tiêu cuối cùng là giúp agent sống sót lâu nhất có thể.
+World Model Grid là một dự án cá nhân mà tôi thực hiện trong quá trình tìm hiểu về World Models và Reinforcement Learning. Dự án bắt đầu với một môi trường grid 8×8, trong đó một agent phải học cách di chuyển và tránh vật cản để sống sót lâu nhất có thể.
 
-Dự án lấy cảm hứng từ *World Models* của David Ha và Jürgen Schmidhuber (2018). [Bài báo](https://arxiv.org/abs/1803.10122) · [Bản trình bày tương tác](https://worldmodels.github.io/)
+Thay vì chỉ học cách hành động trong môi trường, tôi muốn agent có khả năng xây dựng một mô hình về môi trường mà nó đang sống. Agent có thể sử dụng mô hình này để dự đoán hệ quả của các hành động và học cách hành động trong chính môi trường mà nó dự đoán.
 
-## Trạng thái dự án
+Dự án lấy cảm hứng từ *World Models* của David Ha và Jürgen Schmidhuber (2018).
 
-- **Môi trường** `GridEnv8x8` có 5–10 vật cản tĩnh và một agent với bốn hành động. Observation là mảng `float32` shape `(3, 8, 8)`, với ba kênh one-hot cho ô trống, vật cản và agent. Bước an toàn thưởng `+1`. Va chạm hoặc ra ngoài biên thưởng `-10` và bật `terminated`. Episode sống đến giới hạn 100 bước sẽ bật `truncated`.
-- **Model V** là autoencoder xác định, nén 192 giá trị của observation xuống latent 16 chiều. Decoder tái cấu trúc observation ở dạng logits. Sử dụng Cross Entropy Loss để tính sai lệch của đầu ra và mục tiêu.
-- **Model M** nhận latent hiện tại và action one-hot để dự đoán latent kế tiếp, reward và termination logit. Pipeline đã hỗ trợ huấn luyện một bước rồi fine-tune rollout nhiều bước.
-- **Policy** có Controller tuyến tính và một lượt baseline huấn luyện bằng CEM trong môi trường tưởng tượng. 
-- **Evaluate** Phần đánh giá khả năng sống sót trong môi trường thật đang để trống.
+[Bài báo](https://arxiv.org/abs/1803.10122) · [Bản trình bày tương tác](https://worldmodels.github.io/)
 
-## Cài đặt và chạy test
+## Tổng quan
 
-Cần Python 3.14 trở lên và [uv](https://docs.astral.sh/uv/). Chạy các lệnh từ thư mục gốc repo.
+Tôi chia hệ thống thành ba thành phần chính: Model V, Model M và Controller.
+
+Model V học cách biểu diễn trạng thái của môi trường dưới dạng latent vector. Thay vì làm việc trực tiếp với observation 192 chiều, các model phía sau chỉ cần làm việc với biểu diễn 16 chiều của nó.
+
+Model M học dynamics của môi trường trong latent space. Từ trạng thái hiện tại và một action, model dự đoán trạng thái tiếp theo, reward và khả năng episode kết thúc. Bằng cách liên tục sử dụng kết quả dự đoán làm đầu vào cho bước tiếp theo, ta có thể mô phỏng một chuỗi tương tác mà không cần thực sự tương tác với môi trường.
+
+Controller sử dụng môi trường được tạo ra bởi Model M để học cách hành động.
+
+```text
+Observation
+    │
+    ▼
+ Model V ──► Latent state ──► Controller ──► Action
+                  │                            │
+                  └───────────┐   ┌────────────┘
+                              ▼   ▼
+                              Model M
+                                 │
+                                 ▼
+                    Next latent, reward, termination
+```
+
+Hiện tại, cả ba thành phần đã có training pipeline riêng. Controller cũng đã có một lượt baseline được huấn luyện bằng Cross-Entropy Method trong môi trường tưởng tượng. Tuy nhiên, khả năng sống sót của Controller trong môi trường thật vẫn chưa được đánh giá đầy đủ.
+
+## Environment
+
+Môi trường `GridEnv8x8` gồm một agent và từ 5 đến 10 vật cản tĩnh. Agent có thể di chuyển theo bốn hướng: lên, xuống, trái và phải.
+
+Observation có dtype `float32` và shape `(3, 8, 8)`. Ba channel lần lượt biểu diễn ô trống, vật cản và agent theo dạng one-hot.
+
+Mỗi bước di chuyển an toàn nhận reward `+1`. Nếu agent va vào vật cản hoặc đi ra ngoài biên, nó nhận reward `-10` và episode kết thúc với `terminated=True`. Nếu agent sống đến giới hạn 100 bước, episode kết thúc với `truncated=True`.
+
+Tôi chọn một môi trường tương đối đơn giản để có thể tập trung vào việc xây dựng và tìm hiểu các model. Với kích thước 8×8, ta cũng có thể dễ dàng quan sát sự khác biệt giữa trạng thái thật và trạng thái được model dự đoán.
+
+## Cài đặt
+
+Dự án sử dụng Python 3.14 trở lên và [uv](https://docs.astral.sh/uv/) để quản lý môi trường và dependencies.
+
+Chạy các lệnh sau từ thư mục gốc của repo:
 
 ```bash
 uv sync --locked
@@ -22,25 +56,61 @@ uv run pytest
 mkdir -p data weights
 ```
 
-Các lệnh train dùng Weights & Biases để log. Đặt `WANDB_MODE=offline` khi muốn lưu log trên máy cho Model V và Model M single-step. Các lệnh tải artifact cần kết nối W&B, đăng nhập và có quyền đọc phiên bản checkpoint tương ứng. Dữ liệu và checkpoint `.pth` được giữ ngoài Git.
+Tôi sử dụng Weights & Biases để theo dõi quá trình huấn luyện và lưu checkpoint. Nếu chỉ muốn lưu log trên máy khi train Model V hoặc Model M single-step, có thể đặt `WANDB_MODE=offline`.
+
+Các lệnh sử dụng checkpoint từ W&B artifact cần kết nối mạng, đăng nhập và có quyền truy cập artifact tương ứng.
+
+Dataset và các checkpoint `.pth` không được lưu trực tiếp trên Git.
 
 ## Thu thập dữ liệu
 
-collect_data.py tạo 100.000 episode train hoặc (và) 10.000 episode validation. Mỗi split gồm 70% episode dùng policy ngẫu nhiên và 30% dùng random walk ưu tiên hành động an toàn ở bước kế tiếp. Trên `main` và `rewrite-model-v`, dùng CLI để tạo từng split.
+Trước khi huấn luyện các model, ta cần thu thập dữ liệu từ môi trường thật.
+
+Dataset hiện tại gồm 100.000 episode cho training và 10.000 episode cho validation. Trong mỗi split, 70% số episode được thu thập bằng random policy, 30% còn lại sử dụng random walk ưu tiên các hành động an toàn ở bước kế tiếp.
+
+Việc kết hợp hai cách thu thập này nhằm giúp dataset có cả những transition dẫn đến va chạm và những episode mà agent sống được nhiều bước liên tiếp.
+
+Trên nhánh `main` và `rewrite-model-v`, có thể thu thập từng split bằng các lệnh sau:
 
 ```bash
-mkdir -p data
 uv run python -m world_model_grid.collect_data collect train
 uv run python -m world_model_grid.collect_data collect val
 ```
 
-Dữ liệu thô nằm trong `data/train_dataset.npz` và `data/val_dataset.npz`. Mỗi episode lưu `states`, `actions`, `rewards`, `next_states` và `terminated`. Collector dừng mỗi episode khi gặp `terminated` hoặc `truncated` (done) và chỉ lưu cờ `terminated`. Các episode thường có độ dài khác nhau và được lưu bằng mảng NumPy `dtype=object`. Khi tự đọc các file do project tạo, dùng `np.load(path, allow_pickle=True)`.
+Dữ liệu được lưu tại `data/train_dataset.npz` và `data/val_dataset.npz`. Mỗi episode gồm `states`, `actions`, `rewards`, `next_states` và `terminated`.
+
+Collector dừng khi gặp `terminated` hoặc `truncated`, nhưng chỉ lưu cờ `terminated` vào dataset. Vì các episode thường có độ dài khác nhau, chúng được lưu dưới dạng NumPy array với `dtype=object`.
+
+Khi đọc các dataset do project tạo:
+
+```python
+np.load(path, allow_pickle=True)
+```
 
 ## Model V
 
-### Baseline Model V v1
+Nhiệm vụ của Model V là học một biểu diễn có kích thước nhỏ hơn cho observation, đồng thời cố gắng giữ lại những thông tin cần thiết về môi trường.
 
-Kiến trúc MLP dùng một lớp ẩn 64 chiều ở mỗi phía của latent. Cấu hình baseline là Adam, LR `0.0015`, batch size `256` và `50` epoch. Cross-entropy dùng trọng số nghịch đảo tần suất lớp được tính theo batch. Các lệnh dưới đây thuộc bản v1, có thể đối chiếu ở commit `604deca` trên nhánh `rewrite-model-m`.
+Model V hiện tại là một deterministic autoencoder. Encoder nén observation từ 192 chiều xuống 16 chiều, sau đó decoder sử dụng latent vector này để tái cấu trúc observation. Đầu ra của decoder ở dạng logits và được huấn luyện bằng Cross Entropy Loss.
+
+### Model V v1
+
+Ở phiên bản đầu tiên, tôi sử dụng một MLP tương đối đơn giản với một hidden layer 64 chiều ở mỗi phía của latent:
+
+```text
+Encoder: 192 → 64 → 16
+Decoder:  16 → 64 → 192
+```
+
+Một vấn đề xuất hiện trong quá trình huấn luyện là sự chênh lệch về số lượng giữa các class. Phần lớn observation là ô trống, trong khi số lượng vật cản ít hơn và agent chỉ chiếm một ô.
+
+Tôi sử dụng class weight dựa trên nghịch đảo tần suất của từng class để giảm ảnh hưởng của sự mất cân bằng này. Tuy nhiên, việc đặt trọng số vật cản quá lớn cũng khiến model có xu hướng dự đoán thêm vật cản ở những ô vốn là ô trống.
+
+Trong các lượt train 3–6, tôi thử so sánh trọng số gốc với trọng số được lấy căn bậc hai. Trọng số gốc cho obstacle recall cao hơn, trong khi lấy căn bậc hai cải thiện precision và F1 nhẹ. Ở thời điểm đó, tôi ưu tiên recall vì việc bỏ sót vật cản có thể ảnh hưởng đến khả năng sống sót của agent.
+
+Baseline v1 sử dụng Adam với learning rate `0.0015`, batch size `256` và 50 epoch. Class weight được tính trên từng batch.
+
+Phiên bản này có thể được đối chiếu tại commit `604deca` trên nhánh `rewrite-model-m`.
 
 ```bash
 uv run python -m world_model_grid.model_v train
@@ -48,112 +118,323 @@ uv run python -m world_model_grid.model_v metrics
 uv run python -m world_model_grid.model_v recon
 ```
 
-- `train` dùng hai split dữ liệu thô, log lên Weights & Biases và lưu checkpoint có validation loss thấp nhất vào `weights/model_v_parameters.pth`.
-- `metrics` nạp checkpoint và báo agent accuracy, exact-map accuracy, obstacle precision, recall và F1 trên validation.
-- `recon` nạp checkpoint và lưu ảnh so sánh reconstruction ở `results/model_v_recon.png`.
+Lệnh `train` sử dụng hai split dữ liệu thô và lưu checkpoint có validation loss thấp nhất tại `weights/model_v_parameters.pth`.
 
-### Model V v2 trên `main`
+Lệnh `metrics` đánh giá agent accuracy, exact-map accuracy, obstacle precision, recall và F1 trên validation dataset. Lệnh `recon` tạo ảnh so sánh giữa observation thật và observation được tái cấu trúc tại `results/model_v_recon.png`.
 
-Bản viết mới nhất thêm một lớp `Linear(64, 64)` vào encoder và một lớp vào decoder, dùng SiLU và tính class weight một lần từ toàn bộ train dataset. Class weight hiện tại lấy trọng số vật cản lũy thừa `0.75`, dùng Adam với batch size `1024` và LR ban đầu `0.002`. Scheduler `ReduceLROnPlateau` dùng `patience=5` và `factor=0.5` trên `main`. Nhánh `rewrite-model-v` dùng `patience=3` cho scheduler. Early stopping dùng `patience=15` với giới hạn 1.000 epoch.
+[Báo cáo thí nghiệm Model V v1, Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
+
+### Model V v2
+
+Ở phiên bản thứ hai, tôi tăng thêm một hidden layer cho cả encoder và decoder, nhưng vẫn giữ nguyên kích thước latent.
+
+```text
+Encoder: 192 → 64 → 64 → 16
+Decoder:  16 → 64 → 64 → 192
+```
+
+Phiên bản này sử dụng SiLU. Thay vì tính lại class weight trên từng batch, tôi tính class weight một lần từ toàn bộ training dataset. Trọng số của class vật cản hiện tại được lấy lũy thừa `0.75`.
+
+Cấu hình huấn luyện trên `main`:
+
+| Parameter | Value |
+| --- | --- |
+| Optimizer | Adam |
+| Learning rate | 0.002 |
+| Batch size | 1024 |
+| Maximum epochs | 1000 |
+| Scheduler | ReduceLROnPlateau |
+| Scheduler patience | 5 |
+| Scheduler factor | 0.5 |
+| Early stopping patience | 15 |
+
+
+Để huấn luyện và quan sát reconstruction:
 
 ```bash
 uv run python -m world_model_grid.model_v train
 uv run python -m world_model_grid.model_v recon
 ```
 
-- `train` dùng hai split dữ liệu train và val, log `train/avg_loss` và `val/avg_loss` riêng, rồi lưu checkpoint có validation loss thấp nhất vào `weights/model_v_parameters.pth`. Lệnh này có thể ghi đè checkpoint đã có trên máy. Checkpoint cũng được log lên W&B với tên artifact `model-v`.
-- `recon` dùng checkpoint và tập validation để tạo ảnh reconstruction trên CPU tại `results/model_v_recon.png`.
+Training loss và validation loss được log riêng trên W&B dưới tên `train/avg_loss` và `val/avg_loss`. Checkpoint có validation loss thấp nhất được lưu tại `weights/model_v_parameters.pth` và được log lên W&B với tên artifact `model-v`.
 
-[Báo cáo các lượt train và thử nghiệm trọng số vật cản của Model V v2](docs/experiments/model_v%20v2/README.md)
+Lệnh `train` có thể ghi đè checkpoint hiện có trên máy. Lệnh `recon` sử dụng checkpoint và validation dataset để tạo ảnh reconstruction trên CPU tại `results/model_v_recon.png`.
+
+[Báo cáo các lượt train và thử nghiệm class weight của Model V v2](docs/experiments/model_v%20v2/README.md)
 
 ## Model M
 
-Trước khi train, encode hai datasplit bằng cùng checkpoint Model V đã chọn. Khi đổi encoder, cần encode lại hai split và huấn luyện lại Model M theo latent mới.
+Sau khi có một biểu diễn cho observation, bước tiếp theo là học cách biểu diễn đó thay đổi khi agent thực hiện một hành động.
+
+Model M nhận latent vector 16 chiều nối với action one-hot 4 chiều. Input 20 chiều này đi qua một backbone gồm ba hidden layer có kích thước lần lượt là 128, 256 và 128. Từ biểu diễn chung, ba head riêng biệt được sử dụng để dự đoán delta latent, reward và termination logit.
+
+```text
+Latent (16) + Action (4)
+           │
+           ▼
+    20 → 128 → 256 → 128
+                     │
+          ┌──────────┼──────────┐
+          ▼          ▼          ▼
+      Delta z      Reward   Termination
+        (16)        (1)         (1)
+```
+
+Thay vì dự đoán trực tiếp latent tiếp theo, Model M dự đoán sự thay đổi của latent hiện tại.
+
+### Chuẩn bị dữ liệu
+
+Vì Model V không cần được huấn luyện lại trong quá trình train Model M, ta có thể encode toàn bộ dataset trước khi bắt đầu huấn luyện.
 
 ```bash
 uv run python -m world_model_grid.collect_data encode train
 uv run python -m world_model_grid.collect_data encode val
+```
+
+Hai lệnh trên tạo `data/encoded_train_dataset.npz` và `data/encoded_val_dataset.npz`. Observation trong `states` và `next_states` được thay bằng latent vector tương ứng, trong khi action, reward và nhãn termination được giữ nguyên.
+
+Cả hai split cần được encode bằng cùng một checkpoint Model V. Nếu thay đổi encoder, ta cũng cần encode lại dataset và huấn luyện lại Model M trên latent space mới.
+
+### Single-step training
+
+Ở giai đoạn đầu, Model M học từ từng transition độc lập. Latent tại mỗi bước đều được lấy từ dataset đã encode, thay vì từ kết quả dự đoán trước đó của model.
+
+```bash
 uv run python -m world_model_grid.model_m single
+```
+
+Cấu hình hiện tại sử dụng Adam với learning rate `0.003`, batch size `1024` và 100 epoch.
+
+Checkpoint tốt nhất được lưu tại `weights/model_m_single_parameters.pth` và được log với tên artifact `model-m-single` trong W&B project `World-model-grid-model-m`.
+
+### Multi-step rollout training
+
+Một model dự đoán tốt ở một bước chưa chắc đã dự đoán tốt qua nhiều bước liên tiếp.
+
+Trong single-step training, input của Model M luôn đến từ observation thật đã được encode. Nhưng khi sử dụng Model M để mô phỏng môi trường, input ở bước tiếp theo lại chính là kết quả mà model vừa dự đoán.
+
+Nếu kết quả đó có sai số, sai số có thể tiếp tục ảnh hưởng đến các dự đoán phía sau. Đây là vấn đề mà tôi muốn tìm hiểu thêm thông qua dự án này.
+
+Tôi chia quá trình huấn luyện thành hai giai đoạn. Sau khi model đã học được dynamics cơ bản từ single-step training, tôi tiếp tục fine-tune model bằng multi-step rollout.
+
+```bash
 uv run python -m world_model_grid.model_m rollout
+```
+
+Lệnh này nạp model và optimizer từ artifact `model-m-single:v3`, sau đó sử dụng latent được dự đoán ở mỗi bước làm input cho bước tiếp theo.
+
+Horizon mặc định là 30, với batch size `1024` và 100 epoch. Số epoch được cấu hình cho mỗi lượt chạy cũng được log trên W&B dưới tên `epoch_run`.
+
+Một giới hạn của rollout dataset hiện tại là nó lấy 30 bước đầu tiên từ những episode có độ dài lớn hơn 30 bước. Do đó, các transition được sử dụng trong giai đoạn này đều là những bước an toàn. Đây là một điểm cần được xem xét khi đánh giá khả năng dự đoán reward và termination của model.
+
+Checkpoint tốt nhất được lưu tại `weights/model_m_rollout_parameters.pth` và được log với tên artifact `model-m-rollout`.
+
+### Evaluation
+
+```bash
 uv run python -m world_model_grid.model_m metrics
 ```
 
-Hai lệnh encode tạo `data/encoded_train_dataset.npz` và `data/encoded_val_dataset.npz`. Chúng thay observation trong `states` và `next_states` bằng latent vectors đã được Model V encode, đồng thời giữ nguyên action, reward và nhãn termination.
+Lệnh hiện tại nạp artifact `model-m-rollout:v3` để đánh giá model trên validation dataset.
 
-Cả hai giai đoạn train dùng batch size `1024` và `100` epoch. W&B ghi số epoch cấu hình cho lượt chạy ở `epoch_run`. `single` khởi tạo Adam với LR `0.003`. Model backbone nhận latent 16 chiều nối với action one-hot 4 chiều, đi qua các lớp 128, 256 và 128 chiều. Ba head dự đoán delta latent, reward và termination logits.
+Cần lưu ý rằng các metric được báo cáo ở đây vẫn là metric single-step, kể cả khi checkpoint được lấy từ rollout training. Chúng chưa phản ánh đầy đủ khả năng duy trì độ chính xác của model qua nhiều bước liên tiếp.
 
-- `single` học từ từng transition, lưu checkpoint tốt nhất vào `weights/model_m_single_parameters.pth` và log artifact `model-m-single` trong project `World-model-grid-model-m`.
-- `rollout` nạp model và optimizer từ artifact `model-m-single:v3` đã ghim trong code. Lệnh đưa kết quả latent dự đoán ở mỗi bước vào bước tiếp theo, lưu checkpoint tốt nhất vào `weights/model_m_rollout_parameters.pth` và log artifact `model-m-rollout`. Horizon mặc định là 30. Dataset rollout lấy 30 bước đầu của các episode dài hơn 30 bước, nên mặc định data dùng để rollout này chỉ chứa bước an toàn.
-- `metrics` nạp artifact `model-m-rollout:v3` và báo metric validation **một bước**.
+Các phiên bản artifact hiện đang được ghim trực tiếp trong code. Khi sử dụng checkpoint từ một lượt train mới, cần cập nhật phiên bản artifact tương ứng và đảm bảo nó được huấn luyện trên cùng latent space.
 
-Các phiên bản artifact đã ghim cần có sẵn trong W&B và được train bằng cùng encoder đã dùng để tạo dữ liệu latent. Khi dùng checkpoint từ một lượt chạy mới, cập nhật phiên bản artifact tương ứng trong code.
+[Báo cáo thí nghiệm Model M](docs/experiments/model_m/README.md)
 
 ## Controller
 
-`dream_train.py` có Controller tuyến tính nhận latent và xuất logit cho bốn hành động. Cross-Entropy Method (CEM) lấy mẫu 1.000 bộ tham số mỗi thế hệ trong 150 thế hệ. Mỗi bộ được chấm sử dụng 64 states an toàn lấy từ tập train. Controller được huấn luyện trong thế giới nội tại của Model M, được rollout mặc định là 15 bước. Điểm tích lũy sau đó được lấy trung bình trên toàn bộ 64 states cho mỗi mỗi controller được sinh ra từ 1.000 bộ tham số.
+Khi đã có Model V và Model M, agent có thể bắt đầu học cách hành động mà không cần trực tiếp tương tác với môi trường thật trong quá trình huấn luyện Controller.
+
+Controller hiện tại là một linear model nhận latent vector 16 chiều và trả về logit tương ứng với bốn action.
+
+Tôi sử dụng Cross-Entropy Method (CEM) để tìm bộ tham số cho Controller. CEM không trực tiếp tìm một chuỗi action cố định, mà tìm bộ tham số của policy được sử dụng để chọn action từ latent state.
+
+Trong mỗi thế hệ, CEM lấy mẫu 1.000 bộ tham số. Mỗi Controller được đánh giá từ 64 trạng thái an toàn lấy trong training dataset.
+
+Từ mỗi trạng thái ban đầu, Controller thực hiện action và Model M dự đoán kết quả của action đó. Quá trình này được lặp lại trong môi trường tưởng tượng với rollout horizon mặc định là 15 bước. Điểm tích lũy được lấy trung bình trên toàn bộ 64 trạng thái để đánh giá từng Controller.
+
+Quá trình tối ưu được thực hiện trong 150 thế hệ.
 
 ```bash
 uv run python -m world_model_grid.dream_train
 ```
 
-Lệnh này nạp `model-m-single:v3` từ project `World-model-grid-model-m`, lưu bộ tham số Controller tốt nhất tại `weights/controller_parameters.pth` và log artifact `controller` trong project `World-model-grid-controller`. 
+Lệnh này hiện sử dụng artifact `model-m-single:v3` từ project `World-model-grid-model-m`. Bộ tham số Controller tốt nhất được lưu tại `weights/controller_parameters.pth` và được log với tên artifact `controller` trong project `World-model-grid-controller`.
 
-[Báo cáo Controller](docs/experiments/controller/README.md)
+Kết quả hiện tại mới phản ánh khả năng đạt reward trong môi trường được Model M dự đoán. Vì Model M không phải là môi trường thật, một Controller đạt điểm cao trong quá trình dream training chưa chắc đã có khả năng sống sót tương đương khi được đưa vào `GridEnv8x8`.
 
-## Demo Reality & Dream
+Phần đánh giá này sẽ được triển khai trong `evaluate.py`.
 
-<<<<<<< HEAD
-=======
-`graphic.py` mở cửa sổ desktop **The Midnight Premiere · Reality & Dream** để quan sát cùng một Controller trong hai môi trường. **Reality** encode observation thật bằng Model V rồi thực hiện action trong `GridEnv8x8`. **Dream** bắt đầu từ cùng latent, sau đó dùng dự đoán của Model M cho bước kế tiếp và decode latent để hiển thị.
+[Báo cáo baseline Controller](docs/experiments/controller/README.md)
 
-- **Independent (Độc lập)** chọn action riêng từ state của mỗi thế giới. Khi một bên kết thúc, bên còn lại tiếp tục.
-- **Synchronized (Đồng bộ)** dùng action của Reality cho cả hai bên để so sánh cùng một chuỗi hành động. Phần so sánh kết thúc khi Reality hết action.
+## Reality & Dream
 
-Cài dependencies và tạo thư mục checkpoint:
+*The Midnight Premiere*
+
+Trong quá trình huấn luyện, tôi chủ yếu quan sát model thông qua loss, metric và các biểu đồ trên W&B. Tuy nhiên, khi sử dụng một world model, tôi cũng muốn trực tiếp nhìn thấy môi trường mà agent đang tưởng tượng.
+
+Reality & Dream được xây dựng để quan sát cùng một Controller trong hai môi trường đặt cạnh nhau.
+
+Ở **Reality**, observation thật được encode bằng Model V. Controller nhận latent, chọn action và thực hiện action đó trong `GridEnv8x8`.
+
+Ở **Dream**, quá trình bắt đầu từ cùng một latent state. Tuy nhiên, thay vì tương tác với môi trường thật, trạng thái tiếp theo được dự đoán bởi Model M. Latent được dự đoán sau đó được decode bằng Model V để hiển thị.
+
+Dream tiếp tục sử dụng kết quả dự đoán của chính nó qua từng bước.
+
+Demo hỗ trợ hai chế độ mô phỏng.
+
+### Independent
+
+Controller chọn action dựa trên trạng thái riêng của mỗi thế giới. Khi trạng thái giữa Reality và Dream bắt đầu khác nhau, Controller cũng có thể chọn những action khác nhau.
+
+Nếu một thế giới kết thúc, thế giới còn lại vẫn có thể tiếp tục.
+
+Chế độ này giúp quan sát cách cùng một policy hành động trong môi trường thật và trong môi trường mà Model M dự đoán.
+
+### Synchronized
+
+Cả Reality và Dream đều sử dụng action được chọn từ Reality.
+
+Bằng cách bắt đầu từ cùng một trạng thái và sử dụng cùng một chuỗi action, ta có thể quan sát sự khác biệt giữa hai thế giới mà không bị ảnh hưởng bởi việc Controller chọn các action khác nhau.
+
+Đây là chế độ tôi muốn sử dụng khi quan sát sai số tích lũy qua các bước rollout. Phần so sánh kết thúc khi Reality không còn action để cung cấp.
+
+### Visual design
+
+Phần giao diện lấy cảm hứng từ Penacony trong *Honkai: Star Rail*.
+
+Tôi muốn Reality và Dream có sự khác biệt rõ ràng về mặt hình ảnh, nhưng vẫn giữ nguyên logic của hai môi trường. Những khác biệt trong trạng thái của grid cần đến từ kết quả dự đoán của model, chứ không phải từ các hiệu ứng được thêm vào giao diện.
+
+### Chạy demo
+
+Trước tiên, cần chuẩn bị dependencies và checkpoint:
 
 ```bash
 uv sync --locked
 mkdir -p weights
 ```
 
-Đặt đúng checkpoint Model V đã dùng để encode dữ liệu train của checkpoint Model M tại `weights/model_v_parameters.pth`. Chuẩn bị thêm `weights/model_m_single_parameters.pth` và `weights/controller_parameters.pth` từ các artifact tương ứng. [Checkpoint và yêu cầu hệ thống](docs/graphic-demo.md#chuẩn-bị-checkpoint)
+Ba checkpoint cần thiết:
+
+```text
+weights/
+├── model_v_parameters.pth
+├── model_m_single_parameters.pth
+└── controller_parameters.pth
+```
+
+Checkpoint Model V phải tương ứng với encoder đã được sử dụng để tạo dataset huấn luyện Model M.
+
+[Checkpoint và yêu cầu hệ thống](docs/graphic-demo.md#chuẩn-bị-checkpoint)
+
+Sau khi chuẩn bị đầy đủ checkpoint, có thể khởi chạy demo bằng:
 
 ```bash
 uv run graphic.py
 ```
 
-Sau bước chuẩn bị, demo chạy offline. Đóng cửa sổ để dừng cả demo và server localhost. Khi cần kiểm tra giao diện bằng trình duyệt, dùng `uv run graphic.py --serve`. [Hướng dẫn chạy demo](docs/graphic-demo.md)
->>>>>>> graphic-demo
+Demo có thể chạy offline sau bước chuẩn bị. Khi đóng cửa sổ desktop, cả demo và localhost server đều được dừng.
 
-## Kho lưu trữ thí nghiệm
+Nếu muốn kiểm tra giao diện trực tiếp trên trình duyệt:
 
-**Model V v1, Runs 3–6.** Báo cáo so sánh trọng số vật cản gốc với trọng số lấy căn bậc hai. Trọng số gốc cho recall cao hơn nhưng dự đoán thêm vật cản ở ô trống. Lấy căn bậc hai cải thiện precision và F1 nhẹ. Baseline ưu tiên recall để giảm bỏ sót vật cản. Báo cáo bao gồm biểu đồ W&B và hai ví dụ reconstruction. [Báo cáo Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
+```bash
+uv run graphic.py --serve
+```
 
-**Model M.** Báo cáo ghi lại hai lượt train một bước làm baseline và hai lượt rollout từ cùng baseline. Các lượt rollout chững lại ở những mức khác nhau, với chênh lệch rõ nhất ở dự đoán state. [Báo cáo Model M](docs/experiments/model_m/README.md)
+[Hướng dẫn chạy demo](docs/graphic-demo.md)
 
-**Controller.** Báo cáo ghi lại baseline CEM với rollout 15 bước và các metric theo thế hệ. [Báo cáo Controller](docs/experiments/controller/README.md)
+## Experiment logs
 
-## AI Use
+Trong quá trình xây dựng dự án, tôi đã thực hiện nhiều lượt train với những thay đổi về architecture, class weight và training pipeline.
 
-I designed and implemented the core machine learning components as part of my own study of world models and reinforcement learning. This includes Model V, Model M, the Controller, and their training pipelines. I used AI to explain concepts, discuss architecture, debug issues, and reason about tensor shapes and operations.
+Tôi giữ lại các báo cáo này để có thể đối chiếu giữa các phiên bản, hiểu lý do đằng sau những thay đổi và xem lại những vấn đề chưa được giải quyết.
 
-OpenAI Codex primarily implemented the Reality & Dream graphical demo based on my specification, functional requirements, visual direction, and iterative feedback. I chose this division of work so I could focus my learning on world models and reinforcement learning.
+- [Model V v1 — Obstacle class weight, Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
+- [Model V v2 — Training experiments](docs/experiments/model_v%20v2/README.md)
+- [Model M — Single-step and rollout training](docs/experiments/model_m/README.md)
+- [Controller — CEM baseline](docs/experiments/controller/README.md)
 
 ## Future work
 
-Thử tách bản đồ vật cản tĩnh khỏi phần trạng thái agent thay đổi theo từng bước.
+Một vấn đề tôi nhận thấy khi sử dụng Model M là model đang phải liên tục dự đoán lại những thông tin vốn không thay đổi trong suốt episode.
 
-1. **Model V** dùng một encoder cho kênh vật cản và một encoder cho kênh agent. Encoder thứ ba tổng hợp hai latent thành biểu diễn chung. Khi rollout, latent bản đồ được encode từ đầu episode và dùng lại ở mọi bước.
-2. **Model M** nhận biểu diễn chung và action để dự đoán thay đổi của latent agent, reward và termination ở mỗi bước. Latent agent vừa dự đoán được ghép lại với latent bản đồ tĩnh cho bước kế tiếp. Reward và termination tiếp tục được học như phiên bản trước.
+Trong môi trường hiện tại, bản đồ vật cản là tĩnh. Tuy nhiên, vì vị trí agent và bản đồ vật cản được nén vào cùng một latent vector, mỗi lần Model M dự đoán trạng thái tiếp theo, nó cũng đang gián tiếp dự đoán lại bản đồ.
 
-## Cấu trúc mã nguồn
+Qua nhiều bước rollout, ngay cả những thông tin vốn không thay đổi cũng có thể bị ảnh hưởng bởi sai số dự đoán.
 
-- `src/world_model_grid/config.py` chứa cấu hình môi trường, đường dẫn và siêu tham số.
-- `src/world_model_grid/env.py` triển khai luật môi trường grid.
-- `src/world_model_grid/collect_data.py` thu thập và encode dữ liệu.
-- `src/world_model_grid/model_v.py` huấn luyện và đánh giá autoencoder.
-- `src/world_model_grid/model_m.py` huấn luyện mô hình dynamics.
-- `src/world_model_grid/dream_train.py` triển khai Controller và CEM. `src/world_model_grid/evaluate.py` dành cho phần đánh giá policy.
-- `graphic.py` ở thư mục gốc khởi chạy demo. `src/world_model_grid/graphic.py` quản lý hai lượt mô phỏng và phục vụ giao diện trong `graphic_ui/`.
-- `tests/test_env.py` kiểm thử môi trường. `tests/test_graphic.py` kiểm thử vòng đời hai thế giới và server desktop.
-- `docs/archive/` lưu các báo cáo và hình ảnh thí nghiệm cũ.
+Tôi muốn thử tách hai phần thông tin này ra khỏi nhau.
+
+Ở Model V, một encoder sẽ học biểu diễn của bản đồ vật cản, một encoder khác học biểu diễn của agent. Encoder thứ ba sẽ tổng hợp hai latent này thành một biểu diễn chung cho trạng thái hiện tại.
+
+Trong quá trình rollout, bản đồ chỉ cần được encode một lần ở đầu episode. Model M nhận biểu diễn chung và action, nhưng chỉ cần dự đoán sự thay đổi của latent agent, cùng với reward và termination như trước.
+
+Latent agent vừa được dự đoán sau đó được kết hợp với latent bản đồ ban đầu để tạo biểu diễn cho bước tiếp theo.
+
+```text
+Static map latent ───────────────────────────┐
+       │                                    │
+       ▼                                    ▼
+ Combined latent                      Combined latent
+       │                                    ▲
+       ▼                                    │
+    Model M ────────► Predicted agent latent
+       ▲
+       │
+     Action
+```
+
+Như vậy, Model M không còn phải vừa dự đoán sự thay đổi của môi trường, vừa cố gắng bảo toàn những thông tin vốn không thay đổi. Tôi muốn xem liệu cách biểu diễn này có thể giảm sai số tích lũy trong quá trình rollout hay không.
+
+Đây vẫn là một giả thuyết cần được kiểm chứng bằng thực nghiệm.
+
+### Long-term direction
+
+Về lâu dài, tôi muốn mở rộng môi trường hiện tại thành một môi trường có nhiều agent.
+
+Thay vì chỉ là những vật cản tĩnh, các vật cản có thể trở thành những agent có khả năng di chuyển, tấn công, học hành vi của đối phương và xây dựng world model của riêng mình.
+
+Khi đó, dynamics của môi trường không còn chỉ phụ thuộc vào action của một agent, mà còn phụ thuộc vào policy của những agent khác. Nếu các policy này liên tục thay đổi trong quá trình học, world model cũng phải học cách thích nghi với những thay đổi đó.
+
+Một trong những câu hỏi tôi muốn tìm hiểu là làm thế nào để giảm sai số tích lũy trong quá trình rollout của model-based multi-agent reinforcement learning.
+
+Môi trường grid hiện tại là bước đầu tiên để tôi tìm hiểu vấn đề này.
+
+## AI Use
+
+Tôi tự thiết kế và triển khai các thành phần machine learning cốt lõi của dự án trong quá trình tìm hiểu về World Models và Reinforcement Learning, bao gồm Model V, Model M, Controller và các training pipeline tương ứng.
+
+Trong suốt quá trình thực hiện dự án, tôi sử dụng AI để hỗ trợ tìm hiểu các khái niệm, thảo luận về kiến trúc model, debug và phân tích shape cũng như các phép toán trên tensor. Song song với đó, tôi dùng AI để hỗ trợ tôi trong việc viết README và docstrings, bước chau chuốt cuối cùng vẫn do tôi tự tay thực hiện.
+
+Phần giao diện đồ họa Reality & Dream chủ yếu được triển khai bởi OpenAI Codex dựa trên những đặc tả, yêu cầu chức năng, định hướng thiết kế và phản hồi của tôi qua từng lần chỉnh sửa.
+
+Tôi lựa chọn cách phân chia công việc này vì mục tiêu chính của dự án là tìm hiểu về World Models và Reinforcement Learning.
+
+## Project structure
+
+```text
+world-model-grid/
+├── src/
+│   └── world_model_grid/
+│       ├── config.py
+│       ├── env.py
+│       ├── collect_data.py
+│       ├── model_v.py
+│       ├── model_m.py
+│       ├── dream_train.py
+│       ├── evaluate.py
+│       └── graphic.py
+├── graphic_ui/
+├── graphic.py
+├── tests/
+│   ├── test_env.py
+│   └── test_graphic.py
+├── docs/
+│   ├── experiments/
+│   ├── archive/
+│   └── graphic-demo.md
+├── data/
+├── weights/
+└── README.md
+```
