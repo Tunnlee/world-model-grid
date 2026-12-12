@@ -1,8 +1,15 @@
+import {paintInstallationDepth} from "./installation-materials.js";
+
 const SIZE = 560, PAD = 24, TILE = 64;
 const TAU = 2 * Math.PI;
 const center = ([r, c]) => [PAD + (c + .5) * TILE, PAD + (r + .5) * TILE];
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const cellKey = ([r, c]) => r * 8 + c;
+const actionAxis = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const smooth = x => {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 function random(seed) {
   return () => {
@@ -55,37 +62,44 @@ function shape(ctx, points, color, outline) {
   }
 }
 
-function badge(ctx, x, y, size, face, alpha = 1) {
+const REVERIE_BUBBLE = {paper: "#fff0d8", edge: "#997548", ink: "#423022", glint: "#c98e52"};
+const MEMORIA_BUBBLE = {paper: "#e2ecf5ed", edge: "#a1b6d0", ink: "#27344a", glint: "#7785b1"};
+
+function badge(ctx, x, y, face, dream, alpha) {
+  const {paper, edge, ink, glint} = dream ? MEMORIA_BUBBLE : REVERIE_BUBBLE;
   ctx.save();
-  ctx.globalAlpha = alpha;
-  ellipse(ctx, x, y + 2, size + 5, size + 4, "#243e3540");
-  shape(ctx, [[x - 6, y + size], [x + 5, y + size], [x - 2, y + size + 8]], "#fff9e8");
-  ellipse(ctx, x, y, size + 4, size + 4, "#fff9e8", "#735d45", 1);
   ctx.translate(x, y);
-  ctx.scale(size / 12, size / 12);
-  if (face === "skull") {
-    ellipse(ctx, 0, -1, 9, 8, "#e0e5ed", "#404653", 1);
-    ctx.fillStyle = "#e0e5ed";
-    ctx.fillRect(-5, 3, 10, 5);
-    ellipse(ctx, -3.5, -1, 2.5, 3, "#343b47");
-    ellipse(ctx, 3.5, -1, 2.5, 3, "#343b47");
-    stroke(ctx, [[-3, 5], [-3, 8]], "#4e5962", 1);
-    stroke(ctx, [[2, 5], [2, 8]], "#4e5962", 1);
+  ctx.globalAlpha = alpha;
+  if (dream) {
+    shape(ctx, [[-7, 8], [4, 10], [-7, 17]], paper);
+    ellipse(ctx, 0, 0, 13, 13, paper, edge, 1.25);
+    ellipse(ctx, 7.5, -7.5, 1.6, 1.2, "#fff8f2");
   } else {
-    ellipse(ctx, 0, 0, 10.5, 10.5, face === "warn" ? "#bedffc" : "#ffd45f");
-    if (face === "cool") {
-      shape(ctx, [[-9,-4],[9,-4],[8,1],[2,2],[0,-1],[-2,2],[-8,1]], "#253140");
-      stroke(ctx, [[-3,5],[0,7],[4,5]], "#463543", 1.4);
-    } else {
-      ellipse(ctx, -3.5, -1, 1.25, 1.7, "#392b36");
-      ellipse(ctx, 3.5, -1, 1.25, 1.7, "#392b36");
-      if (face === "warn") ellipse(ctx, 0, 5, 2.4, 2.8, "#392b36");
-      else {
-        stroke(ctx, [[-7,-5],[-2,-3]], "#703a24", 1.7);
-        stroke(ctx, [[7,-5],[2,-3]], "#703a24", 1.7);
-        stroke(ctx, [[-3,5],[0,4],[3,5]], "#703a24", 1.4);
-      }
-    }
+    shape(ctx, [[-12,-8],[-8,-12],[8,-12],[12,-8],[12,8],[8,12],[-2,12],[-8,17],[-7,12],[-12,8]], paper, edge);
+    stroke(ctx, [[-8,-8],[-5,-9],[5,-9],[8,-8]], glint, .65);
+  }
+
+  if (face === "ending") {
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0.7, 5.4);
+    ctx.stroke();
+    stroke(ctx, [[0,-4],[0,0],[3,2]], ink, 1.6);
+    ellipse(ctx, 7.5, -2, 1.05, 1.05, glint);
+  } else if (face === "success") {
+    shape(ctx, [[0,-8],[2,-2],[8,0],[2,2],[0,8],[-2,2],[-8,0],[-2,-2]], glint, ink);
+  } else if (face === "warn") {
+    stroke(ctx, [[0,-7],[0,1]], ink, 2.4);
+    ellipse(ctx, 0, 5, 1.55, 1.55, ink);
+    stroke(ctx, [[-5,-3],[-7,-1]], glint, 1.2);
+    stroke(ctx, [[5,-3],[7,-1]], glint, 1.2);
+  } else {
+    stroke(ctx, [[-7,-4],[-2,-1]], ink, 1.85);
+    stroke(ctx, [[7,-4],[2,-1]], ink, 1.85);
+    ellipse(ctx, -3.5, 1, 1.15, 1.65, ink);
+    ellipse(ctx, 3.5, 1, 1.15, 1.65, ink);
+    stroke(ctx, [[-3,6],[0,4],[3,6]], ink, 1.5);
   }
   ctx.restore();
 }
@@ -103,321 +117,422 @@ function drawSprite(ctx, image, heightLimit, widthLimit = heightLimit) {
   return true;
 }
 
-function bird(ctx, x, y, t, direction, image, rise, squash) {
-  const bounce = Math.sin(t * 4.4) * 1.3;
-  ellipse(ctx, x, y + 19, 20 - rise * .13, 5, "#1c3b3448");
+const dreamCels = new WeakMap();
+
+function dreamCel(image) {
+  if (!image) return image;
+  if (dreamCels.has(image)) return dreamCels.get(image);
+  const naturalWidth = image.naturalWidth ?? image.width;
+  const naturalHeight = image.naturalHeight ?? image.height;
+  const ratio = 192 / Math.max(naturalWidth, naturalHeight);
+  const width = Math.round(naturalWidth * ratio);
+  const height = Math.round(naturalHeight * ratio);
+  const margin = 5;
+  const cel = document.createElement("canvas");
+  cel.width = width + margin * 2;
+  cel.height = height + margin * 2;
+  const ctx = cel.getContext("2d");
+  for (let i = 0; i < 8; i++) {
+    const angle = i * TAU / 8;
+    ctx.drawImage(image, margin + Math.cos(angle) * 4.2, margin + Math.sin(angle) * 4.2, width, height);
+  }
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = "#fce0adaf";
+  ctx.fillRect(0, 0, cel.width, cel.height);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.drawImage(image, margin, margin, width, height);
+  dreamCels.set(image, cel);
+  return cel;
+}
+
+function contact(ctx, x, y, lift, dream) {
+  const grounded = 1 - Math.min(lift / 18, 1);
+  if (dream) {
+    ellipse(ctx, x + 2, y + 18, 17, 3.5, "#3122406e");
+    ctx.beginPath();
+    ctx.ellipse(x, y + 22, 16.5 + 3 * grounded, 4, -.045, .07, 2.76);
+    ctx.strokeStyle = "#f2c4abd0";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    return;
+  }
+  ellipse(ctx, x + 5, y + 18, 23 - 4 * grounded, 5.3, `rgba(5, 11, 9, ${.26 + .13 * grounded})`);
+  ellipse(ctx, x + 1, y + 18, 14, 2.8, `rgba(5, 11, 9, ${.30 * grounded})`);
+}
+
+function bird(ctx, pose, direction, image, dream, alpha) {
+  const {x, y, lift, squash, tilt} = pose;
+  contact(ctx, x, y, lift, dream);
   ctx.save();
-  ctx.translate(x, y + bounce - rise);
-  ctx.scale(direction * (1 + squash), 1 - squash);
-  drawSprite(ctx, image, 52, 58);
+  // Scale and pivot around the sprite's baseline, not the tile center.
+  ctx.translate(x, y + 19 - lift);
+  ctx.rotate(tilt);
+  ctx.scale(direction * (1 + squash * .65), 1 - squash);
+  ctx.translate(0, -19);
+  ctx.globalAlpha = alpha;
+  drawSprite(ctx, dream ? dreamCel(image) : image, 52, 58);
   ctx.restore();
 }
 
-function pig(ctx, x, y, t, image, talking) {
-  const bob = Math.sin(t * 3.3) * 1.25;
-  ellipse(ctx, x, y + 19, 20, 4, "#163a3545");
+function pig(ctx, x, y, time, image, breath, speechAge, dream, alpha) {
+  const {period, phase} = breath;
+  const breathing = time === null ? 0 : Math.sin(time * TAU / period + phase);
+  const whisper = speechAge === undefined || time === null ? 0
+    : smooth((speechAge + .16) / .23) * (1 - smooth((speechAge - 1.14) / .3));
+  contact(ctx, x, y, 0, dream);
   ctx.save();
-  ctx.translate(x, y + bob);
-  ctx.rotate(Math.sin(t * 2.2) * .035 + (talking ? .08 * Math.sin(t * 10) : 0));
-  drawSprite(ctx, image, 52, 58);
+  ctx.translate(x, y + 19);
+  ctx.rotate(breathing * .018 + whisper * .045 * (1 + Math.sin(time * 16 + phase)));
+  ctx.scale(1 + breathing * .011 + whisper * .023, 1 - breathing * .017 - whisper * .039);
+  ctx.translate(0, -19);
+  ctx.globalAlpha = alpha;
+  drawSprite(ctx, dream ? dreamCel(image) : image, 52, 58);
+  ctx.restore();
+}
+
+function stepPose(hop, [x, y], elapsed, dream) {
+  const p = elapsed / hop.duration;
+  const anticipation = Math.sin(Math.PI * clamp(p / .19, 0, 1));
+  const flight = smooth((p - .19) / .65);
+  const settling = clamp((p - .84) / .16, 0, 1);
+  const arc = Math.sin(flight * Math.PI);
+  return {
+    x: hop.x + (x - hop.x) * flight,
+    y: hop.y + (y - hop.y) * flight,
+    lift: arc * (dream ? 13 : 10),
+    squash: (dream ? 1.24 : 1) * (.16 * anticipation - .08 * arc + .15 * Math.sin(Math.PI * settling)),
+    tilt: hop.side * (dream ? 1.22 : 1) * (-.075 * anticipation + .085 * arc - .050 * Math.sin(Math.PI * settling)),
+  };
+}
+
+function targetAccent(ctx, x, y, ink) {
+  for (const side of [-1, 1]) {
+    const c = 26 * side;
+    stroke(ctx, [[x + c, y + c - 9 * side], [x + c, y + c], [x + c - 9 * side, y + c]], ink, 1.7);
+  }
+}
+
+function memoryAccent(ctx, x, y, age, appearing) {
+  const phase = clamp(age / .19, 0, 1);
+  const span = (appearing ? 22 - 9 * phase : 12 + 10 * phase);
+  ctx.save();
+  ctx.globalAlpha = .48 * (1 - smooth(phase));
+  for (const side of [-1, 1]) {
+    const py = y + side * span * .7 - phase * 7;
+    stroke(ctx, [[x + side * (span - 5), py + 3], [x + side * span, py], [x + side * (span + 4), py - 3]],
+      appearing ? "#d9dcee" : "#9bb9e5", 1.1);
+    ellipse(ctx, x + side * (span + 6), py - 7 * phase, 1.4, 1.0, "#e1cfb2");
+  }
   ctx.restore();
 }
 
 const REALITY = {
-  light: "#456459", middle: "#273d37", dark: "#151f23",
-  metal: "#9d8c62", seam: "#518b79", glow: "#88caba",
-  strata: "#93aaa533", deep: "#0c1419", dust: "#c6b07d",
+  light: "#2a4239", middle: "#20352f", dark: "#1a2827",
+  metal: "#b69863", seam: "#9f865b", glow: "#d1b574", deep: "#111c1c",
 };
 const DREAM = {
-  light: "#504667", middle: "#322d47", dark: "#1b2134",
-  metal: "#9a96b6", seam: "#745e9f", glow: "#bcade9",
-  strata: "#b4acc638", deep: "#111122", dust: "#a591df",
+  light: "#2a4a78", middle: "#202f50", dark: "#161f3b",
+  metal: "#dac08d", seam: "#759cba", glow: "#a4d8ed", deep: "#101c34",
 };
 const palette = dream => dream ? DREAM : REALITY;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 function terrain(seed) {
   const rng = random(seed);
-  return Array.from({length: 64}, () => ({
-    tone: rng(), textureSeed: Math.floor(rng() * 2 ** 31), vein: rng(), reveal: rng(),
-    marks: Array.from({length: Math.floor(rng() * 3)}, () => ({
-      x: 10 + rng() * 43, y: 10 + rng() * 43,
-      kind: Math.floor(rng() * 5), phase: rng() * TAU,
-    })),
-  }));
+  return Array.from({length: 64}, rng);
 }
 
-function material(ctx, x, y, tile, colors) {
-  const grain = random(tile.textureSeed);
-  const face = ctx.createLinearGradient(x, y, x + TILE, y + TILE);
-  face.addColorStop(0, colors.light);
-  face.addColorStop(.52, colors.middle);
-  face.addColorStop(1, colors.dark);
-  ctx.beginPath();
-  ctx.roundRect(x + 1.2, y + 1.2, TILE - 3.5, TILE - 4.5, 4);
-  ctx.fillStyle = face;
-  ctx.fill();
+function stoneField(rng, size) {
+  const stride = size + 1;
+  const values = Float32Array.from({length: stride ** 2}, rng);
+  const ease = t => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const col = Math.floor(x * size), row = Math.floor(y * size);
+    const dx = ease(x * size - col), dy = ease(y * size - row);
+    const i = row * stride + col;
+    const near = values[i] * (1 - dx) + values[i + 1] * dx;
+    const far = values[i + stride] * (1 - dx) + values[i + stride + 1] * dx;
+    return near * (1 - dy) + far * dy;
+  };
+}
+
+function marble(ctx, seed, edge) {
+  const rng = random(seed);
+  const scale = 256;
+  const stone = document.createElement("canvas");
+  stone.width = stone.height = scale;
+  const brush = stone.getContext("2d");
+  const texture = brush.createImageData(scale, scale);
+  const cloud = stoneField(rng, 4);
+  const ripple = stoneField(rng, 12);
+  const mineral = stoneField(rng, 29);
+
+  for (let row = 0; row < scale; row++) {
+    for (let col = 0; col < scale; col++) {
+      const x = col / scale, y = row / scale;
+      const clouds = cloud(x, y), detail = ripple(x, y);
+      const flow = y * 3.4 - x * 2.7 + clouds * 1.34 + detail * .28;
+      const layers = Math.sin(Math.PI * flow);
+      const grain = mineral(x, y);
+      const tributary = Math.sin(Math.PI * (flow + .16 * (detail - .5)));
+      const branching = Math.exp(-290 * tributary ** 2) * Math.max(0, clouds - .36) * grain;
+      const edgeLight = Math.exp(-154 * layers ** 2) * (.08 + .84 * grain ** 2) + .24 * branching;
+      const flake = (rng() - .5) * 3;
+      const tone = 16 * clouds + 9 * detail + 4 * Math.sin(flow * 8 + detail * 2) + flake;
+      const i = (row * scale + col) * 4;
+      texture.data[i] = 11 + tone + edgeLight * 61;
+      texture.data[i + 1] = 24 + tone + edgeLight * 52;
+      texture.data[i + 2] = 22 + tone + edgeLight * 36;
+      texture.data[i + 3] = 255;
+    }
+  }
+
+  brush.putImageData(texture, 0, 0);
+  ctx.drawImage(stone, PAD, PAD, edge - PAD, edge - PAD);
+
+  // Reflected sconce light anchored to the hotel, across grout and stone.
   ctx.save();
-  ctx.clip();
-  ctx.fillStyle = `rgba(3,5,13,${tile.tone * .30})`;
-  ctx.fillRect(x, y, TILE, TILE);
-  for (let i = 0; i < 32; i++) {
-    const px = x + grain() * TILE, py = y + grain() * TILE;
-    const size = .4 + grain() * 2.7;
-    ctx.fillStyle = i % 2 ? colors.strata : "#060a1555";
-    ctx.fillRect(px, py, size * 1.7, size * .45);
+  ctx.translate(126, -93);
+  ctx.rotate(-.24);
+  ctx.scale(.66, 1.35);
+  const lamp = ctx.createRadialGradient(0, 0, 28, 0, 0, 354);
+  lamp.addColorStop(0, "#f6d59873");
+  lamp.addColorStop(.49, "#e1ad622a");
+  lamp.addColorStop(.7, "#d4a37414");
+  lamp.addColorStop(1, "#bc8b4d00");
+  ctx.fillStyle = lamp;
+  ctx.fillRect(-354, -354, 708, 708);
+  ctx.restore();
+  const shade = ctx.createLinearGradient(PAD, PAD, edge, edge);
+  shade.addColorStop(0, "#d9c2a008");
+  shade.addColorStop(.72, "#0c131500");
+  shade.addColorStop(1, "#07101064");
+  ctx.fillStyle = shade;
+  ctx.fillRect(PAD, PAD, edge - PAD, edge - PAD);
+}
+
+// Architectural shapes from the Golden Hour illustration, simplified and reflected
+// into a single continuous layer. They do not correspond to individual cells.
+const submergedCity = new Path2D(
+  "M90 340H473V317H444L439 265L425 245V220L422 195L415 222V246L403 265V309H386" +
+  "V274Q386 254 365 232V215H347V200L341 169L334 200V216H320V231Q294 254 294 274" +
+  "V308H277V244L264 219V202L255 178L246 201V220L231 246V309H204V275Q188 249 166 240" +
+  "Q144 249 129 275V319H90Z",
+);
+const reflectionWindows = new Path2D(
+  "M144 310V287Q144 272 157 263Q170 272 170 287V310 M180 310V289Q180 278 189 273Q198 278 198 289V310" +
+  " M310 310V278Q310 263 321 253Q332 263 332 278V310 M346 309V279Q346 259 359 251Q372 259 372 279V309" +
+  " M236 266H273 M236 279H273 M401 283H439",
+);
+
+function memoryDepth(ctx, edge) {
+  const light = ctx.createRadialGradient(368, 354, 2, 368, 354, 276);
+  light.addColorStop(0, "#506a9a60");
+  light.addColorStop(.5, "#3949762f");
+  light.addColorStop(1, "#100e2500");
+  ctx.fillStyle = light;
+  ctx.fillRect(PAD, PAD, edge - PAD, edge - PAD);
+  ctx.save();
+  ctx.translate(-22, 775);
+  ctx.transform(1.19, -.22, .1, -.92, 0, 0);
+  const mist = ctx.createLinearGradient(154, 157, 395, 343);
+  mist.addColorStop(0, "#5d94b800");
+  mist.addColorStop(.59, "#9ca5cd27");
+  mist.addColorStop(.83, "#c6a18c1d");
+  mist.addColorStop(1, "#7d8bb800");
+  ctx.fillStyle = mist;
+  ctx.fill(submergedCity);
+  ctx.strokeStyle = "#e6bd921e";
+  ctx.lineWidth = 2.7;
+  ctx.stroke(reflectionWindows);
+  ctx.restore();
+  for (let band = 0; band < 3; band++) {
+    const y = 374 + band * 13;
+    ctx.beginPath();
+    ctx.moveTo(57, y + 18);
+    ctx.bezierCurveTo(184, y - 58, 290, y + 38, 508, y - 50);
+    ctx.strokeStyle = band === 1 ? "#e9b78f2d" : "#a9ccf02b";
+    ctx.lineWidth = band === 1 ? 1.4 : .8;
+    ctx.stroke();
   }
-  for (let i = 0; i < 5; i++) {
-    const px = x + grain() * TILE, py = y + grain() * TILE;
-    const length = 5 + grain() * 17;
-    stroke(ctx, [[px, py], [px + length * .55, py + 3], [px + length, py + 2]],
-      i % 2 ? colors.strata : "#080b1880", .65);
+}
+
+function floorEmblem(ctx, dream) {
+  const mid = SIZE / 2;
+  const ink = ctx.createLinearGradient(132, 140, 444, 443);
+  ink.addColorStop(0, dream ? "#b3d7ef1c" : "#aa936019");
+  ink.addColorStop(.34, dream ? "#f1ca9b49" : "#dcc28c54");
+  ink.addColorStop(.62, dream ? "#bdb9ed37" : "#b69b6445");
+  ink.addColorStop(1, dream ? "#b3d7ef17" : "#55492e21");
+  ctx.save();
+  ctx.translate(mid, mid);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1;
+  if (dream) ctx.setLineDash([51, 13, 17, 9]);
+  for (const r of [117, 107]) {
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.lineTo(r, 0);
+    ctx.lineTo(0, r);
+    ctx.lineTo(-r, 0);
+    ctx.closePath();
+    ctx.stroke();
   }
-  if (tile.vein > .65) {
-    const dy = (tile.vein - .65) * 94;
-    const points = [[x + 2, y + 20 + dy], [x + 12, y + 18 + dy],
-      [x + 19, y + 23 + dy], [x + 25, y + 19 + dy], [x + 34, y + 23 + dy]];
-    stroke(ctx, points, "#030610b0", 2.2);
-    stroke(ctx, points.slice(1, 4), colors.seam + "a0", .8);
-    stroke(ctx, [[x + 19,y + 23 + dy],[x + 20,y + 29 + dy],[x + 24,y + 32 + dy]], "#060914b0", .8);
+  ctx.setLineDash([]);
+  for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.arc(0, 0, 84, -Math.PI / 5 - Math.PI / 2, Math.PI / 5 - Math.PI / 2);
+    ctx.stroke();
+    for (const [x, y] of [[-43, -66], [-23, -78], [0, -84], [23, -78], [43, -66]]) {
+      stroke(ctx, [[x * .55, y * .55], [x, y]], ink, .9);
+    }
+    ctx.restore();
   }
   ctx.restore();
-  stroke(ctx, [[x + 6, y + 2.4], [x + TILE - 8, y + 2.4]], colors.strata, 1);
-  stroke(ctx, [[x + 3, y + 6], [x + 3, y + TILE - 11]], colors.strata, .9);
-  stroke(ctx, [[x + 7, y + TILE - 3], [x + TILE - 7, y + TILE - 3]], "#030712", 1.2);
 }
 
-function boardSurface(tiles, dream, scale) {
+const tileFaces = new Path2D();
+for (let row = 0; row < 8; row++) {
+  for (let col = 0; col < 8; col++) {
+    tileFaces.rect(PAD + col * TILE + 2, PAD + row * TILE + 2, TILE - 4, TILE - 4);
+  }
+}
+
+function reflections(ctx, edge) {
+  ctx.save();
+  ctx.translate(SIZE / 2, SIZE / 2);
+  ctx.rotate(-.21);
+  for (const [width, offset, warm] of [[73, -158, true], [68, 111, true], [132, -36, false], [42, 240, false]]) {
+    const light = ctx.createLinearGradient(offset - width / 2, 0, offset + width / 2, 0);
+    light.addColorStop(0, "#7fabc400");
+    light.addColorStop(.3, warm ? "#c09a6426" : "#74aad02f");
+    light.addColorStop(.51, warm ? "#eac98b54" : "#9bcfe450");
+    light.addColorStop(.69, warm ? "#d7ab6d24" : "#8ebfe633");
+    light.addColorStop(1, "#7fabc400");
+    ctx.fillStyle = light;
+    ctx.fillRect(offset - width / 2 - 12, -edge, width + 24, edge * 2);
+  }
+  ctx.restore();
+  const light = ctx.createLinearGradient(PAD, PAD, edge, edge);
+  light.addColorStop(0, "#adcbe700");
+  light.addColorStop(.26, "#aac7e537");
+  light.addColorStop(.47, "#91b3e008");
+  light.addColorStop(.76, "#bf985444");
+  light.addColorStop(1, "#ecba7521");
+  ctx.fillStyle = light;
+  ctx.fillRect(PAD, PAD, edge - PAD, edge - PAD);
+}
+
+function boardSurface(tiles, dream, scale, seed) {
   const layer = document.createElement("canvas");
   layer.width = layer.height = Math.round(SIZE * scale);
   const ctx = layer.getContext("2d");
   ctx.scale(scale, scale);
   const colors = palette(dream);
-  const voidFill = ctx.createRadialGradient(SIZE / 2, SIZE / 2, 120, SIZE / 2, SIZE / 2, 390);
-  voidFill.addColorStop(0, colors.deep);
-  voidFill.addColorStop(1, "#070915");
-  ctx.fillStyle = voidFill;
-  ctx.fillRect(0, 0, SIZE, SIZE);
   const edge = SIZE - PAD;
-
-  // The dark faces below the surface follow the same light direction as the tiles.
-  shape(ctx, [[PAD - 6,edge],[edge + 6,edge],[edge - 4,edge + 13],
-    [PAD + 20,edge + 17],[PAD + 1,edge + 10]], "#080b15", colors.deep);
-  shape(ctx, [[PAD + 3,edge],[PAD + 97,edge],[PAD + 78,edge + 12],
-    [PAD + 20,edge + 16]], colors.middle);
-  shape(ctx, [[edge - 207,edge],[edge - 57,edge],[edge - 85,edge + 13],
-    [edge - 185,edge + 15]], colors.dark);
-  stroke(ctx, [[PAD + 8,edge + 9],[PAD + 69,edge + 12],[PAD + 88,edge + 7]], colors.metal + "74", .8);
-
-  ctx.shadowColor = colors.seam;
-  ctx.shadowBlur = 13;
+  const floor = ctx.createLinearGradient(0, 0, SIZE, SIZE);
+  floor.addColorStop(0, colors.light);
+  floor.addColorStop(.5, colors.middle);
+  floor.addColorStop(1, colors.dark);
   ctx.fillStyle = colors.deep;
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  if (!dream) {
+    const frame = ctx.createLinearGradient(PAD, 0, edge, SIZE);
+    frame.addColorStop(0, "#7c6745");
+    frame.addColorStop(.22, "#58472e");
+    frame.addColorStop(.5, "#3c3325");
+    frame.addColorStop(.67, "#7c684b");
+    frame.addColorStop(1, "#2a2520");
+    ctx.fillStyle = frame;
+    ctx.fillRect(8, 8, SIZE - 16, SIZE - 16);
+    ctx.fillStyle = "#111b1b";
+    ctx.fillRect(12, 12, SIZE - 24, SIZE - 26);
+    ctx.fillStyle = "#080f11";
+    ctx.fillRect(18, 18, SIZE - 36, SIZE - 39);
+  }
+  for (const inset of [6, 12, 17]) {
+    ctx.strokeStyle = inset === 12 ? colors.metal + "ad" : colors.seam + "73";
+    ctx.lineWidth = dream && inset === 6 ? .65 : 1;
+    ctx.strokeRect(inset, inset, SIZE - inset * 2, SIZE - inset * 2);
+  }
+  ctx.fillStyle = floor;
+  ctx.fillRect(PAD, PAD, edge - PAD, edge - PAD);
+  ctx.save();
   ctx.beginPath();
-  ctx.roundRect(PAD - 7, PAD - 7, 8 * TILE + 14, 8 * TILE + 14, 10);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = colors.seam + "b0";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.roundRect(PAD - 4, PAD - 4, 8 * TILE + 8, 8 * TILE + 8, 8);
-  ctx.strokeStyle = colors.metal + "78";
-  ctx.stroke();
-  tiles.forEach((tile, i) => material(ctx, PAD + i % 8 * TILE, PAD + Math.floor(i / 8) * TILE, tile, colors));
+  ctx.rect(PAD, PAD, edge - PAD, edge - PAD);
+  ctx.clip();
+  if (dream) {
+    memoryDepth(ctx, edge);
+    reflections(ctx, edge);
+  } else {
+    marble(ctx, seed, edge);
+  }
+  floorEmblem(ctx, dream);
 
-  for (const [x, y, sx, sy] of [[PAD, PAD, 1, 1], [edge, PAD, -1, 1],
-    [PAD,edge,1,-1],[edge,edge,-1,-1]]) {
-    stroke(ctx, [[x - 9*sx, y + 26*sy],[x - 9*sx, y - 2*sy],
-      [x - 2*sx,y - 9*sy],[x + 26*sx,y - 9*sy]], colors.metal + "a8", 1.2);
-    shape(ctx, [[x-11*sx,y-6*sy],[x-6*sx,y-11*sy],[x-3*sx,y-6*sy],[x-6*sx,y-3*sy]],
-      colors.metal + "da");
+  tiles.forEach((tone, i) => {
+    const x = PAD + i % 8 * TILE;
+    const y = PAD + Math.floor(i / 8) * TILE;
+    ctx.fillStyle = `rgba(2,8,16,${tone * (dream ? .14 : .22)})`;
+    ctx.fillRect(x, y, TILE, TILE);
+    if (dream) {
+      const shine = ctx.createLinearGradient(x, y, x, y + TILE * .43);
+      const shineAlpha = .06 + .12 * (.5 + .5 * Math.cos((x + .38 * y) * .015));
+      shine.addColorStop(0, `rgba(197,217,248,${shineAlpha})`);
+      shine.addColorStop(1, "#c5d9f800");
+      ctx.fillStyle = shine;
+      ctx.fillRect(x + 1, y + 1, TILE - 2, TILE * .43);
+    } else {
+      stroke(ctx, [[x + 1.5, y + TILE - 1], [x + 1.5, y + 1.5],
+        [x + TILE - 1, y + 1.5]], "#dbca9f32", .8);
+      stroke(ctx, [[x + TILE - 1, y + 2], [x + TILE - 1, y + TILE - 1],
+        [x + 2, y + TILE - 1]], "#050d11b4", 1.2);
+    }
+    ctx.strokeStyle = dream ? "#080f23b9" : "#0a1113d0";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + .5, y + .5, TILE, TILE);
+    stroke(ctx, [[x + 1, y + 1.5], [x + TILE - 1, y + 1.5]], colors.seam + "66", .65);
+  });
+  ctx.restore();
+  paintInstallationDepth(ctx, {dream, pad: PAD, edge});
+  ctx.strokeStyle = colors.metal + "93";
+  ctx.strokeRect(PAD - .5, PAD - .5, edge - PAD + 1, edge - PAD + 1);
+  for (const [x, y, sx, sy] of [[PAD,PAD,1,1], [edge,PAD,-1,1], [PAD,edge,1,-1], [edge,edge,-1,-1]]) {
+    const points = [[x - 13*sx,y + 21*sy], [x - 13*sx,y - 6*sy], [x - 6*sx,y - 6*sy],
+      [x - 6*sx,y - 13*sy], [x + 21*sx,y - 13*sy]];
+    stroke(ctx, points, colors.deep, 3);
+    stroke(ctx, points, colors.metal + "df", 1);
   }
   return layer;
 }
 
-function decorations(ctx, tiles, time, colors) {
-  tiles.forEach((tile, i) => {
-    const x = PAD + (i % 8) * TILE, y = PAD + Math.floor(i / 8) * TILE;
-    for (const m of tile.marks) {
-      const px = x + m.x, py = y + m.y;
-      const glint = Math.sin(time * 1.1 + m.phase);
-      ctx.save();
-      ctx.globalAlpha = .63 + glint * .13;
-      if (m.kind < 2) {
-        ellipse(ctx, px, py + 4, 5, 1.5, "#050810");
-        stroke(ctx, [[px,py+5],[px-1,py],[px-4+glint,py-5]], colors.seam, 1.2);
-        shape(ctx, [[px,py+2],[px+6,py-4],[px+3,py+3]], colors.glow + "a5");
-        ellipse(ctx, px - 4 + glint, py - 5, 1.6, 1.2, colors.glow);
-      } else if (m.kind === 2) {
-        shape(ctx, [[px,py-6],[px+4,py-2],[px+1,py+4],[px-3,py+1]], colors.seam);
-        shape(ctx, [[px,py-6],[px+1,py+4],[px-3,py+1]], colors.glow + "bc");
-        ellipse(ctx, px, py - 5, .9, .9, "#e8e4f5");
-      } else {
-        ellipse(ctx, px, py, 1.25, .8, colors.dust);
-        ellipse(ctx, px + 4, py - 3, .55, .55, colors.glow);
-      }
-      ctx.restore();
-    }
-  });
-}
+// The three rows follow the plain, crown and helmet sprite variants.
+const CHAT_TURN = 1.68;
+const CHAT_LEAN = .16;
+const CHAT = {
+  reality: [
+    ["Free buffet?", "Nice carpet.", "Warm towels!", "My feet are on holiday.", "Do eggs count as tips?"],
+    ["Suite, please.", "I booked a floor.", "Check under King.", "My usual bellhop.", "Keep the crown warm."],
+    ["Mind the rug.", "Keep left.", "Wet floor.", "Clear the aisle.", "Watch that beak."],
+  ],
+  dream: [
+    ["Pop that one!", "The stairs winked.", "One more encore?", "Still midnight?", "Got any SoulGlad?"],
+    ["My box, please.", "My theme, Maestro!", "Encore for me!", "I booked midnight.", "That seat is royal."],
+    ["Mind the confetti.", "Hold that glass.", "Is this dream insured?", "Watch for bubbles!", "Gravity seems suspicious."],
+  ],
+};
 
-function noiseField(randomValue, cells) {
-  const stride = cells + 1;
-  const field = Float32Array.from({length: stride ** 2}, randomValue);
-  return (u, v) => {
-    const x = u * cells, y = v * cells;
-    const i = Math.floor(x), j = Math.floor(y);
-    const fx = (x-i) ** 2 * (3-2*(x-i)), fy = (y-j) ** 2 * (3-2*(y-j));
-    const k = j * stride + i;
-    const a = field[k] * (1-fx) + field[k+1] * fx;
-    const b = field[k+stride] * (1-fx) + field[k+stride+1] * fx;
-    return a * (1-fy) + b * fy;
-  };
-}
-
-function cosmosTexture() {
-  const canvas = document.createElement("canvas");
-  const width = 580, height = 410;
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  const map = ctx.createImageData(width,height);
-  const rng = random(702071);
-  const fields = [5, 12, 23, 54, 105].map(size => noiseField(rng, size));
-  for (let y=0; y<height; y++) {
-    for (let x=0; x<width; x++) {
-      const u=x/width,v=y/height;
-      const n=fields[0](u,v)*.47+fields[1](u,v)*.25+fields[2](u,v)*.14+fields[3](u,v)*.09+fields[4](u,v)*.05;
-      const curl = (fields[1](u,v) - .5) * .22;
-      const violetBand = v - (.72 - u*.53 + .11*Math.cos(u*5)) + curl;
-      const tealBand = v - (.26 + u*.49) + curl;
-      const violet = Math.exp(-8 * violetBand ** 2) * Math.max(0, n-.27) ** 1.34 * (1.4+u);
-      const teal = Math.exp(-14 * tealBand ** 2) * Math.max(0,n-.30) ** 1.5 * (1.4-u);
-      const dust = Math.exp(-55 * (violetBand-.11) ** 2) * Math.max(0,n-.41) ** 1.8;
-      const shadow = Math.min(1, Math.hypot((u-.50)*1.2, (v-.48)*.94) * .62);
-      const j=(y*width+x)*4;
-      const texture=rng()*1.9;
-      map.data[j] = (5 + 115*violet + 38*teal + 107*dust)*(1-shadow)+texture;
-      map.data[j+1] = (6 + 64*violet + 101*teal + 66*dust)*(1-shadow)+texture;
-      map.data[j+2] = (16 + 151*violet + 137*teal + 76*dust)*(1-shadow)+texture;
-      map.data[j+3] = 255;
-    }
+function bubbleLines(ctx, word) {
+  const lines = [""];
+  for (const part of word.split(" ")) {
+    const last = lines.length - 1;
+    const combined = lines[last] ? lines[last] + " " + part : part;
+    if (lines[last] && ctx.measureText(combined).width > 84) lines.push(part);
+    else lines[last] = combined;
   }
-  ctx.putImageData(map,0,0);
-  return canvas;
+  return lines;
 }
-
-export function paintCosmos(canvas) {
-  const texture = cosmosTexture();
-  const sky = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-  const rng = random(9472);
-  const stars = Array.from({length: 475}, () => ({
-    x:rng(), y:rng(), radius:.24 + rng() ** 3 * 1.6, phase:rng()*TAU, color:rng() < .25,
-  }));
-  let width, height, ratio, last = -Infinity;
-
-  function resize() {
-    width = innerWidth;
-    height = innerHeight;
-    ratio = Math.min(devicePixelRatio, 2);
-    sky.width = canvas.width = Math.round(width * ratio);
-    sky.height = canvas.height = Math.round(height * ratio);
-    const paint = sky.getContext("2d");
-    paint.scale(ratio, ratio);
-    paint.drawImage(texture, 0, 0, width, height);
-    for (const star of stars) {
-      const x = star.x*width, y=star.y*height;
-      const alpha = .18 + star.radius * .21;
-      ellipse(paint, x, y, star.radius, star.radius, star.color
-        ? `rgba(246,217,175,${alpha})` : `rgba(193,212,248,${alpha})`);
-      if (star.radius > 1.55) {
-        stroke(paint, [[x - 3.4,y],[x + 3.4,y]], "#dfcff58c", .55);
-        stroke(paint, [[x,y - 4.0],[x,y + 4.0]], "#dfcff58c", .55);
-      }
-    }
-    if (width > 760) {
-      const x = width * .903, y = height * .137, radius = Math.min(width * .040, 61);
-      const penumbra = paint.createRadialGradient(x-radius*.47,y-radius*.39, radius*.08, x, y, radius);
-      penumbra.addColorStop(0,"#7f7491");
-      penumbra.addColorStop(.53,"#453453");
-      penumbra.addColorStop(1,"#111023");
-      ellipse(paint, x, y, radius, radius, penumbra, "#aa90bc3b", 1);
-      paint.save();
-      paint.translate(x,y);
-      paint.rotate(-.28);
-      paint.beginPath();
-      paint.ellipse(0,0, radius*1.75,radius*.39,0, .06, Math.PI-.06);
-      paint.strokeStyle="#ac94bb69";
-      paint.lineWidth=1.3;
-      paint.stroke();
-      paint.restore();
-      const moon = paint.createRadialGradient(width*.092, height*.23, 1, width*.095, height*.236, 30);
-      moon.addColorStop(0,"#b29965");
-      moon.addColorStop(.62,"#5b584e");
-      moon.addColorStop(1,"#232e35");
-      ellipse(paint, width*.096, height*.234, 24, 24, moon, "#c8bc8750", .8);
-    }
-    frame(performance.now(), true);
-  }
-
-  function frame(now, force = false) {
-    if (!force && now - last < 42) {
-      requestAnimationFrame(frame);
-      return;
-    }
-    last = now;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.drawImage(sky, 0, 0, width, height);
-    const t = reducedMotion.matches ? 0 : now / 1000;
-    for (let i=0; i<6; i++) {
-      const swell = Math.sin(t*.16 + i*.62);
-      ctx.beginPath();
-      ctx.moveTo(-40, height*(.72+i*.029));
-      ctx.bezierCurveTo(width*.26, height*(.59+i*.022+swell*.016),
-        width*.62, height*(.85+i*.021+swell*.012), width+40, height*(.29+i*.039));
-      ctx.strokeStyle = i<3 ? "#827aab25" : "#af9a6d2a";
-      ctx.lineWidth = i%2 ? .7 : 1.1;
-      ctx.stroke();
-    }
-    for (let i=0; i<30; i++) {
-      const x=width*((i*.173+t*.0017)%1),y=height*((i*.122+t*.0023)%1);
-      const alpha=.17+.13*Math.sin(t*.8+i);
-      ellipse(ctx,x,y,i%5 ? .8 : 1.4,.9, `rgba(223,199,238,${alpha})`);
-    }
-    if (!force && !reducedMotion.matches) requestAnimationFrame(frame);
-  }
-
-  resize();
-  addEventListener("resize", resize);
-  reducedMotion.addEventListener("change", () => {
-    if (reducedMotion.matches) frame(performance.now(), true);
-    else requestAnimationFrame(frame);
-  });
-  if (!reducedMotion.matches) requestAnimationFrame(frame);
-}
-
-function overlay(ctx, label, subtitle, color, progress) {
-  ctx.save();
-  ctx.globalAlpha = clamp(progress, 0, 1);
-  ctx.fillStyle = "#10121de8";
-  ctx.beginPath();
-  ctx.roundRect(86, 235, 388, 85, 8);
-  ctx.fill();
-  ctx.strokeStyle = color + "65";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.textAlign = "center";
-  ctx.fillStyle = color;
-  ctx.font = "bold 25px GridSans, sans-serif";
-  ctx.fillText(label, SIZE / 2, 269);
-  ctx.fillStyle = "#fff8e8";
-  ctx.font = "14px GridSans, sans-serif";
-  ctx.fillText(subtitle, SIZE / 2, 294);
-  ctx.restore();
-}
-
-const CHAT = ["!#$@#@", "?!@%#", "#@!?!", "@#…?!", "&$#?!"];
 
 export class Scene {
   constructor(canvas, dream, images) {
@@ -428,201 +543,286 @@ export class Scene {
     this.ctx.scale(this.scale, this.scale);
     this.dream = dream;
     this.images = images;
+    this.dialogue = dream ? CHAT.dream : CHAT.reality;
+    this.chatFontSize = 13;
+    new ResizeObserver(([entry]) => {
+      this.chatFontSize = clamp(Math.round(SIZE * 10 / entry.contentRect.width), 13, 17);
+    }).observe(canvas);
+    if (dream) {
+      this.sheen = this.ctx.createLinearGradient(-74, 0, 74, 0);
+      this.sheen.addColorStop(0, "#a6cbe500");
+      this.sheen.addColorStop(.48, "#f4d39d21");
+      this.sheen.addColorStop(.58, "#addef423");
+      this.sheen.addColorStop(1, "#a6cbe500");
+    }
   }
 
   update(world, seed, now, reset) {
+    const birds = cells(world.grid, 2);
+    const pigs = cells(world.grid, 1);
     if (reset || !this.world) {
-      this.tiles = terrain(seed);
-      this.formed = now;
+      const tiles = terrain(seed);
       const choosePig = random(seed ^ 0x53a904cf);
-      this.pigVariants = this.tiles.map(() => Math.floor(choosePig() * 3));
-      this.surface = boardSurface(this.tiles, this.dream, this.scale);
+      const chooseBreath = random(seed ^ (this.dream ? 0x6225a3f : 0x175b61));
+      this.pigVariants = tiles.map(() => Math.floor(choosePig() * 3));
+      this.breathing = tiles.map(() => ({period: 2.7 + 3.1 * chooseBreath(), phase: TAU * chooseBreath()}));
+      this.surface = boardSurface(tiles, this.dream, this.scale, seed);
       this.rng = random(seed ^ (this.dream ? 0x1bb : 0x6af));
-      this.chats = [];
+      this.conversation = null;
       this.cooldown = new Map();
-      this.nextChat = now + 1.1;
+      this.nextChat = now + (this.dream ? 1.95 : 1.1);
       this.ended = null;
-      this.oldBird = [];
-      this.moved = now;
-    } else if (world.step > this.world.step) {
-      this.oldBird = this.birds;
-      this.moved = now;
+      this.hop = null;
+      this.appearances = new Set();
+      this.remainders = [];
+      this.changedAt = now;
+      this.facing = 1;
+    } else if (world.step !== this.world.step) {
+      this.planHop(world, birds, now);
+      if (this.dream && world.status === "running") {
+        this.detectChanges(world.grid, birds, pigs);
+        this.changedAt = now;
+      }
+      if (world.action === 2 || world.action === 3) this.facing = world.action === 2 ? -1 : 1;
     }
-    this.pigs = cells(world.grid, 1);
-    this.birds = cells(world.grid, 2);
-    if (this.ended === null && world.status !== "running") this.ended = now;
+    this.pigs = pigs;
+    this.birds = birds;
+    if (this.ended === null && world.status !== "running") {
+      this.ended = now;
+      this.conversation = null;
+      this.appearances.clear();
+      this.remainders.length = 0;
+    }
     this.world = world;
   }
 
-  updateChats(now) {
-    if (this.world.status !== "running") {
-      this.chats = [];
-      return;
+  planHop(world, birds, now) {
+    const inFlight = this.hop && now - this.hop.start < (this.hop.duration ?? .27);
+    this.hop = null;
+    const axis = actionAxis[world.action];
+    if (!axis || inFlight || reducedMotion.matches || this.birds.length !== 1 || birds.length !== 1 ||
+        world.step !== this.world.step + 1 || world.status === "terminated" || world.status === "cutoff") return;
+    const [r, c] = this.birds[0];
+    const [dr, dc] = axis;
+    if (birds[0][0] !== r + dr || birds[0][1] !== c + dc) return;
+    const [x, y] = center(this.birds[0]);
+    this.hop = {x, y, side: dc || this.facing, start: now};
+  }
+
+  detectChanges(grid, birds, pigs) {
+    this.appearances.clear();
+    this.remainders.length = 0;
+    const oldGrid = this.world.grid;
+    const before = this.hop ? this.pigs : [...this.pigs, ...this.birds];
+    const current = this.hop ? pigs : [...pigs, ...birds];
+    for (const p of current) {
+      const [r, c] = p;
+      if (oldGrid[r][c] !== grid[r][c]) this.appearances.add(cellKey(p));
     }
-    const present = new Set(this.pigs.map(cellKey));
-    this.chats = this.chats.filter(chat =>
-      now - chat.start < 3.2 && chat.cells.every(p => present.has(cellKey(p))),
-    );
-    if (now < this.nextChat || this.chats.length >= 2) return;
-    this.nextChat = now + .8 + this.rng() * 2;
-    const taken = new Set(this.chats.flatMap(chat => chat.cells.map(cellKey)));
-    const free = this.pigs.filter(p => !taken.has(cellKey(p)) && (this.cooldown.get(cellKey(p)) ?? 0) < now);
+    const occupied = new Set([...birds, ...pigs].map(cellKey));
+    for (const p of before) {
+      if (!occupied.has(cellKey(p))) this.remainders.push(p);
+    }
+  }
+
+  updateChat(now) {
+    if (this.world.status !== "running") return null;
+    if (this.conversation) {
+      const {pair, start, line} = this.conversation;
+      const elapsed = now - start;
+      if (elapsed < CHAT_TURN * 2 && pair.every(([r, c]) => this.world.grid[r][c] === 1)) {
+        const turn = Math.floor(elapsed / CHAT_TURN);
+        const p = pair[turn];
+        const lines = this.dialogue[this.pigVariants[cellKey(p)]];
+        return {p, word: lines[(line + turn) % lines.length], age: elapsed - turn * CHAT_TURN - CHAT_LEAN};
+      }
+      this.conversation = null;
+      this.nextChat = now + 1.8 + this.rng() * 2.4;
+    }
+    if (now < this.nextChat) return null;
+    this.nextChat = now + 1.3 + this.rng() * 1.5;
+    const free = this.pigs.filter(p => (this.cooldown.get(cellKey(p)) ?? 0) < now);
     const pairs = free.flatMap(([r, c], i) => free.slice(i + 1)
       .filter(([rr, cc]) => Math.abs(r - rr) <= 1 && Math.abs(c - cc) <= 1)
       .map(p => [[r, c], p]));
-    if (!pairs.length) return;
+    if (!pairs.length) return null;
     const pair = pairs[Math.floor(this.rng() * pairs.length)];
-    pair.forEach(p => this.cooldown.set(cellKey(p), now + 5 + this.rng() * 3));
-    this.chats.push({cells: pair, start: now, line: Math.floor(this.rng() * CHAT.length)});
+    pair.forEach(p => this.cooldown.set(cellKey(p), now + 6 + this.rng() * 3));
+    this.conversation = {pair, start: now, line: Math.floor(this.rng() * this.dialogue[0].length)};
+    return null;
   }
 
   draw(now, moveDuration) {
     if (!this.world) return;
     const ctx = this.ctx;
+    const reduced = reducedMotion.matches;
     const died = this.world.status === "terminated";
     const survived = this.world.status === "survived";
-    const age = this.ended === null ? 0 : now - this.ended;
-    const poseTime = died ? now - Math.min(age, .5) * .72 : now;
-    const shake = died ? Math.max(0, .54 - age) * 14 : 0;
-    const gray = died ? clamp((age - .16) / .55, 0, 1) : 0;
-    this.canvas.style.filter = gray ? `grayscale(${gray})` : "";
-    ctx.clearRect(0, 0, SIZE, SIZE);
-    ctx.save();
-    ctx.translate(shake * Math.sin(now * 85), shake * Math.cos(now * 97) * .65);
-    ctx.fillStyle = palette(this.dream).deep;
-    ctx.fillRect(-14, -14, SIZE + 28, SIZE + 28);
-    ctx.drawImage(this.surface, 0, 0, SIZE, SIZE);
+    const quiet = this.ended !== null;
+    const age = quiet ? Math.max(0, now - this.ended) : 0;
     const colors = palette(this.dream);
-    decorations(ctx, this.tiles, poseTime, colors);
-    this.formation(now, colors);
-    this.boundary(poseTime, colors);
-    if (!["bird", "obstacle", "obstacle-crown", "obstacle-helmet"].every(key => this.images[key])) {
-      ctx.restore();
-      return;
+    ctx.drawImage(this.surface, 0, 0, SIZE, SIZE);
+    if (this.dream && quiet) {
+      const dusk = .30 * (reduced ? 1 : smooth(age / .8));
+      ctx.fillStyle = `rgba(15, 15, 40, ${dusk})`;
+      ctx.fillRect(0, 0, SIZE, SIZE);
+    } else if (this.dream && !reduced) {
+      this.glassSheen(now);
+      this.boundary(now, colors);
     }
-    if (this.dream) {
-      for (let i = 0; i < 9; i++) {
-        const x = PAD + ((i * 73 + now * (4 + i % 4)) % (8 * TILE));
-        const y = PAD + ((i * 111) % (8 * TILE)) + 4 * Math.sin(now + i);
-        ellipse(ctx, x, y, 1.6, 1.6, `rgba(245,236,255,${.29 + .15 * Math.sin(now * 2 + i)})`);
-      }
-    }
-    this.updateChats(now);
-    const speakers = this.chats.map(chat => ({
-      p: chat.cells[Math.floor((now - chat.start) / 1.05) % 2],
-      word: CHAT[(chat.line + Math.floor((now - chat.start) / 1.05)) % CHAT.length],
-      age: (now - chat.start) % 1.05,
-    }));
-    for (const p of this.pigs) {
-      const [x, y] = center(p);
-      const variant = this.pigVariants[cellKey(p)];
-      const sprite = this.images[["obstacle", "obstacle-crown", "obstacle-helmet"][variant]];
-      pig(ctx, x, y, poseTime + cellKey(p) * .31, sprite, speakers.some(s => cellKey(s.p) === cellKey(p)));
+    if (!["bird", "obstacle", "obstacle-crown", "obstacle-helmet"].every(key => this.images[key])) return;
+    if (this.hop) {
+      this.hop.duration ??= Math.min(.255, moveDuration);
+      if (reduced || this.hop.duration < .13 || now - this.hop.start >= this.hop.duration) this.hop = null;
     }
 
-    const birdPositions = this.birds.map(p => {
-      const [x, y] = center(p);
-      const old = this.oldBird[0];
-      if (this.birds.length !== 1 || this.oldBird.length !== 1 ||
-          Math.abs(p[0] - old[0]) + Math.abs(p[1] - old[1]) !== 1) return [x, y];
-      const [ox, oy] = center(old);
-      const progress = clamp((now - this.moved) / moveDuration, 0, 1);
-      const ease = 1 - (1 - progress) ** 3;
-      return [ox + (x - ox) * ease, oy + (y - oy) * ease];
+    const changedAge = now - this.changedAt;
+    const showChange = !reduced && !quiet && changedAge < .19;
+    if (showChange) {
+      for (const p of this.remainders) memoryAccent(ctx, ...center(p), changedAge, false);
+    }
+    const speaker = this.updateChat(now);
+    const logicalBirds = this.birds.map(center);
+    const birdPoses = logicalBirds.map(([x, y]) => {
+      if (this.hop) {
+        targetAccent(ctx, x, y, this.dream ? "#dcddf6da" : "#edcd86df");
+        return stepPose(this.hop, [x, y], Math.max(0, now - this.hop.start), this.dream);
+      }
+      const idle = quiet || reduced ? 0 : Math.sin(now * 2.18 + (x + y) * .024);
+      const lift = survived && !reduced ? smooth(age / .7) * (8 + Math.sin(now * 3.1) * 1.2) : 0;
+      const collision = !reduced && !this.dream && died && this.world.impact && age < .25;
+      if (!collision) return {x, y, lift, squash: idle * .028, tilt: idle * .021};
+      const [dr, dc] = actionAxis[this.world.action] ?? [0, 0];
+      const recoil = Math.sin(age / .25 * Math.PI) * (1 - age / .25);
+      return {x: x - dc * recoil * 12, y: y - dr * recoil * 10,
+        lift: 0, squash: recoil * .28, tilt: -dc * recoil * .15};
     });
 
-    if (survived && birdPositions.length) this.aura(birdPositions, now, age);
-    for (const [x, y] of birdPositions) {
-      const rise = survived ? clamp(age, 0, 1) * (11 + 2 * Math.sin(now * 4)) : 0;
-      bird(ctx, x, y, poseTime, this.world.action === 2 ? -1 : 1, this.images.bird, rise, shake * .017);
-      const face = survived ? "cool" : died ? "skull" : this.world.risk ? "warn" : "angry";
-      const lift = died ? 9 * clamp(age * 1.6, 0, 1) : 0;
-      badge(ctx, clamp(x + 18, 20, SIZE - 20), clamp(y - 34 - rise - lift, 21, SIZE - 21), 12, face, died || survived ? clamp(age * 2, .2, 1) : 1);
-    }
-
-    const boxes = [];
-    for (const {p, word, age: bubbleAge} of speakers) {
+    if (survived && !reduced && age < 2) this.aura(logicalBirds, now, age);
+    for (const p of this.pigs) {
       const [x, y] = center(p);
-      const pos = [clamp(x, 34, SIZE - 34), clamp(y - 26, 15, SIZE - 17)];
-      if (birdPositions.some(([bx, by]) => Math.abs(bx - pos[0]) < 55 && Math.abs(by - pos[1]) < 56) ||
-          boxes.some(([bx, by]) => Math.abs(bx - pos[0]) < 68 && Math.abs(by - pos[1]) < 24)) continue;
-      boxes.push(pos);
-      this.chatBubble(pos, word, bubbleAge);
+      const key = cellKey(p);
+      const variant = this.pigVariants[key];
+      const sprite = this.images[["obstacle", "obstacle-crown", "obstacle-helmet"][variant]];
+      const appearing = showChange && this.appearances.has(key);
+      if (appearing) memoryAccent(ctx, x, y, changedAge, true);
+      pig(ctx, x, y, reduced || quiet ? null : now, sprite, this.breathing[key],
+        speaker && cellKey(speaker.p) === key ? speaker.age : undefined, this.dream,
+        appearing ? .84 + .16 * smooth(changedAge / .19) : 1);
     }
-    if (died && this.world.impact && age < .9) this.bonk(age);
-    if (died && age > .44) {
-      overlay(ctx, "THÂN TỬ ĐẠO TIÊU", this.dream ? "Termination dự đoán" : "Episode đã kết thúc", "#fff3db", (age - .44) * 3);
+    for (const [i, pose] of birdPoses.entries()) {
+      const appearing = showChange && this.appearances.has(cellKey(this.birds[i]));
+      if (appearing) memoryAccent(ctx, pose.x, pose.y, changedAge, true);
+      bird(ctx, pose, this.facing, this.images.bird, this.dream,
+        appearing ? .84 + .16 * smooth(changedAge / .19) : 1);
+      const face = survived ? "success" : died ? "ending" : this.world.risk ? "warn" : "angry";
+      badge(ctx, clamp(pose.x + 18, 20, SIZE - 20),
+        clamp(pose.y - 34 - pose.lift, 21, SIZE - 21), face, this.dream, 1);
     }
-    if (survived && age > .42) {
-      overlay(ctx, "ĐỘ KIẾP THÀNH CÔNG", this.dream ? "Sống sót dự đoán · 100 bước" : "Sống sót · 100 bước", "#ffe68e", (age - .42) * 3);
-    }
-    ctx.restore();
+    const reservedBirds = [...logicalBirds, ...birdPoses.map(({x, y, lift}) => [x, y - lift])];
+    if (speaker && speaker.age >= 0) this.drawChat(speaker, reservedBirds, reduced);
+    if (!this.dream && died && this.world.impact && age < .9) this.bonk(age, reduced);
   }
 
-  formation(now, colors) {
-    const elapsed = now - this.formed;
-    if (elapsed > .9 || reducedMotion.matches) return;
+  glassSheen(time) {
     const ctx = this.ctx;
-    for (let i = 0; i < this.tiles.length; i++) {
-      const r = Math.floor(i / 8), c = i % 8;
-      const delay = Math.hypot(r - 3.5, c - 3.5) * .075 + this.tiles[i].reveal * .13;
-      const formed = clamp((elapsed - delay) / .28, 0, 1);
-      const x = PAD + c*TILE, y = PAD + r*TILE;
-      ctx.fillStyle = `rgba(7,9,19,${.96 * (1 - formed)})`;
-      ctx.fillRect(x, y, TILE, TILE);
-      if (formed > 0 && formed < 1) {
-        ctx.globalAlpha = Math.sin(formed * Math.PI) * .7;
-        ctx.strokeStyle = colors.glow;
-        ctx.strokeRect(x+2,y+2,TILE-5,TILE-6);
-        ctx.globalAlpha = 1;
-      }
-    }
+    const position = (time % 15) / 15;
+    const edge = SIZE - 2 * PAD;
+    ctx.save();
+    ctx.clip(tileFaces);
+    ctx.translate(PAD - 125 + position * (edge + 250), SIZE / 2);
+    ctx.rotate(-.22);
+    ctx.globalAlpha = Math.sin(position * Math.PI) * .64;
+    ctx.fillStyle = this.sheen;
+    ctx.fillRect(-74, -SIZE, 148, SIZE * 2);
+    ctx.restore();
   }
 
   boundary(time, colors) {
     const ctx = this.ctx;
-    for (let i = 0; i < 14; i++) {
-      const edge = i % 4;
-      const along = PAD + ((i * 161 + time * (6 + i % 3)) % (SIZE - PAD * 2));
-      const drift = 3 * Math.sin(time * 1.15 + i);
-      const x = edge % 2 ? (edge === 1 ? 10 : SIZE - 10) + drift : along;
-      const y = edge % 2 ? along : (edge === 0 ? 10 : SIZE - 10) + drift;
-      ctx.globalAlpha = .25 + .22 * Math.sin(time * 1.7 + i);
-      ellipse(ctx, x, y, i % 3 ? 1 : 1.7, 1, colors.glow);
+    for (let i = 0; i < 7; i++) {
+      const x = PAD + ((i * 141 + time * (3 + i % 2)) % (SIZE - PAD * 2));
+      const y = i % 2 ? 9 : SIZE - 9;
+      ctx.globalAlpha = .25 + .20 * Math.sin(time * .67 + i);
+      stroke(ctx, [[x - 3, y], [x + 4, y]], colors.glow, .85);
     }
     ctx.globalAlpha = 1;
   }
 
-  chatBubble([x, y], word, age) {
+  drawChat({p, word, age}, birdPositions, reduced) {
     const ctx = this.ctx;
+    const lineHeight = this.chatFontSize + 2;
+    const positions = [...birdPositions, ...this.pigs.map(center)];
+    ctx.font = `bold ${this.chatFontSize}px GridSans, sans-serif`;
+    const [anchor, py] = center(p);
+    const lines = bubbleLines(ctx, word);
+    const w = Math.max(...lines.map(line => ctx.measureText(line).width)) / 2 + 7;
+    const h = lines.length * lineHeight / 2 + 4;
+    // A short lateral shift can keep the tail attached while clearing a neighbor.
+    for (const offset of [0, 29, -29, 50, -50]) {
+      const x = clamp(anchor + offset, w + 7, SIZE - w - 7);
+      for (const y of [py - 42 - h, py + 34 + h]) {
+        const pointerAbove = y > py;
+        if (y - h < 4 || y + h > SIZE - 4) continue;
+        const top = y - h - (pointerAbove ? 7 : 2);
+        const bottom = y + h + (pointerAbove ? 2 : 7);
+        // Include the speaker and the current destination, even during a hop.
+        if (positions.some(([sx, sy]) =>
+          Math.abs(sx - x) < w + 30 && bottom > sy - 33 && top < sy + 21)) continue;
+        this.chatBubble({x, y, w, h, pointerAbove}, anchor, lines, age, lineHeight, reduced);
+        return;
+      }
+    }
+  }
+
+  chatBubble({x, y, w, h, pointerAbove}, anchor, lines, age, lineHeight, reduced) {
+    const ctx = this.ctx;
+    const {paper, edge, ink, glint} = this.dream ? MEMORIA_BUBBLE : REVERIE_BUBBLE;
+    const entry = reduced ? 1 : smooth(age / .19);
+    const exit = reduced ? 1 : 1 - smooth((age - 1.18) / .28);
+    const drift = this.dream && !reduced ? (1 - entry) * 2 - (1 - exit) * 1.1 : 0;
     ctx.save();
-    ctx.translate(x, y);
-    const scale = 1 - .25 * Math.exp(-age * 13) * Math.cos(age * 27);
-    ctx.scale(scale, scale);
-    ctx.globalAlpha = clamp((1.05 - age) * 8, 0, 1);
-    shape(ctx, [[-5,8],[6,8],[0,15]], "#fffaf0");
-    ctx.fillStyle = "#fffaf0";
-    ctx.beginPath();
-    ctx.roundRect(-27, -9, 54, 19, 7);
-    ctx.fill();
-    ctx.fillStyle = "#435545";
-    ctx.font = "bold 10px GridSans, sans-serif";
+    ctx.translate(x, y + drift);
+    ctx.globalAlpha = entry * exit;
+    if (!reduced && !this.dream) ctx.scale(.96 + entry * .04, .96 + entry * .04);
+    ctx.shadowColor = this.dream ? "#accefa43" : "#101312a2";
+    ctx.shadowBlur = this.dream ? 7 : 4;
+    const tail = clamp(anchor - x, -w + 7, w - 7);
+    const edgeY = pointerAbove ? -h : h;
+    const tipY = edgeY + (pointerAbove ? -6 : 6);
+    shape(ctx, [[tail - 5, edgeY], [tail + 5, edgeY], [tail, tipY]], paper);
+    if (this.dream) {
+      ctx.beginPath();
+      ctx.roundRect(-w, -h, w * 2, h * 2, Math.min(8, h));
+      ctx.fillStyle = paper;
+      ctx.fill();
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+    } else {
+      shape(ctx, [[-w,-h + 4],[-w + 4,-h],[w - 4,-h],[w,-h + 4],[w,h - 4],[w - 4,h],[-w + 4,h],[-w,h - 4]],
+        paper, edge);
+    }
+    ctx.shadowBlur = 0;
+    ellipse(ctx, w - 5, -h + 4, 1.3, 1, glint);
+    ctx.fillStyle = ink;
     ctx.textAlign = "center";
-    ctx.fillText(word, 0, 4);
+    ctx.textBaseline = "middle";
+    lines.forEach((line, i) => ctx.fillText(line, 0, (i - (lines.length - 1) / 2) * lineHeight));
     ctx.restore();
   }
 
-  bonk(age) {
+  bonk(age, reduced) {
     const ctx = this.ctx;
     const [x, y] = center(this.world.impact).map(p => clamp(p, 25, SIZE - 25));
     ctx.save();
-    ctx.globalAlpha = 1 - age / .9;
-    for (let i = 0; i < 10; i++) {
+    ctx.globalAlpha = reduced ? 1 : 1 - age / .9;
+    for (let i = 0; !reduced && i < 10; i++) {
       const angle = i * TAU / 10;
       stroke(ctx, [[x + 16 * Math.cos(angle), y + 16 * Math.sin(angle)],
         [x + (28 + 38 * age) * Math.cos(angle), y + (28 + 38 * age) * Math.sin(angle)]], "#ffe080", 3);
     }
-    ctx.font = "bold 25px GridSans, sans-serif";
+    ctx.font = "italic bold 25px GridSerif, Georgia, serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 4;
     ctx.strokeStyle = "#542c3d";

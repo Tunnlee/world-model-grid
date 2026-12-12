@@ -102,6 +102,28 @@ Lệnh này nạp `model-m-single:v3` từ project `World-model-grid-model-m`, l
 
 ## Demo Reality & Dream
 
+<<<<<<< HEAD
+=======
+`graphic.py` mở cửa sổ desktop **The Midnight Premiere · Reality & Dream** để quan sát cùng một Controller trong hai môi trường. **Reality** encode observation thật bằng Model V rồi thực hiện action trong `GridEnv8x8`. **Dream** bắt đầu từ cùng latent, sau đó dùng dự đoán của Model M cho bước kế tiếp và decode latent để hiển thị.
+
+- **Independent (Độc lập)** chọn action riêng từ state của mỗi thế giới. Khi một bên kết thúc, bên còn lại tiếp tục.
+- **Synchronized (Đồng bộ)** dùng action của Reality cho cả hai bên để so sánh cùng một chuỗi hành động. Phần so sánh kết thúc khi Reality hết action.
+
+Cài dependencies và tạo thư mục checkpoint:
+
+```bash
+uv sync --locked
+mkdir -p weights
+```
+
+Đặt đúng checkpoint Model V đã dùng để encode dữ liệu train của checkpoint Model M tại `weights/model_v_parameters.pth`. Chuẩn bị thêm `weights/model_m_single_parameters.pth` và `weights/controller_parameters.pth` từ các artifact tương ứng. [Checkpoint và yêu cầu hệ thống](docs/graphic-demo.md#chuẩn-bị-checkpoint)
+
+```bash
+uv run graphic.py
+```
+
+Sau bước chuẩn bị, demo chạy offline. Đóng cửa sổ để dừng cả demo và server localhost. Khi cần kiểm tra giao diện bằng trình duyệt, dùng `uv run graphic.py --serve`. [Hướng dẫn chạy demo](docs/graphic-demo.md)
+>>>>>>> graphic-demo
 
 ## Kho lưu trữ thí nghiệm
 

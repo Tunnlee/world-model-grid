@@ -1,0 +1,101 @@
+.board-dock {
+  position: relative;
+  isolation: isolate;
+  margin-block-end: 14px;
+  --tilt: 24deg;
+  --lens: 870px;
+}
+
+.board-dock::before,
+.board-dock::after,
+.installation::before,
+.installation::after {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+}
+
+/* The apron projects beyond the table in the same direction as the inlaid cells. */
+.board-dock::before {
+  inset: 7% -14% -7% -14%;
+  background: linear-gradient(180deg, transparent 58%, #05061075 83%, #07060ab2 95%, #07060a00);
+  clip-path: polygon(19% 0, 81% 0, 100% 97%, 57% 100%, 5% 98%, 0 96%);
+  z-index: -2;
+}
+
+.board-dock::after {
+  inset: 13% -10% -3%;
+  z-index: -1;
+  clip-path: polygon(14.8% 0, 85.2% 0, 98% 88%, 96.5% 100%, 3.5% 100%, 2% 88%);
+}
+
+.reality .board-dock::after {
+  background:
+    linear-gradient(180deg, #a4805c 0 1%, #332b21 1.8%, transparent 4% 87%, #e8c17d 89.2%, #38291e 90% 91.2%, #a16f42 91.5% 93%, transparent 94%),
+    linear-gradient(82deg, #796340, #171e1a 11%, #3c382a 16%, #151e1d 33%, #202821 63%, #453828 84%, #251d18 97%);
+}
+
+.dream .board-dock::after {
+  background:
+    linear-gradient(180deg, #c5a2bd 0 1%, #523c63 2%, transparent 4% 88%, #ffdda5 89%, #6b3d6c 90% 91.5%, #271d4f 92% 94%, transparent 96%),
+    linear-gradient(100deg, #6a4c80 6%, #1b193b 17%, #29244c 31%, #45325d 62%, #764b78 83%, #382755 95%);
+}
+
+/* One projective matrix applies to the whole board bitmap and its physical lip. */
+.installation {
+  --rim: #b99966;
+  position: relative;
+  transform: perspective(var(--lens)) rotateX(var(--tilt));
+  transform-origin: 50% 71%;
+  width: 100%;
+}
+
+.dream .installation { --rim: #d3aaaf; }
+
+.installation::before {
+  inset: -2.2% -3.9% -2.6%;
+  background:
+    linear-gradient(180deg, var(--rim) 0%, transparent 2.3% 94%, var(--rim) 96.5%, #29202b 100%),
+    linear-gradient(94deg, #3a3129, var(--rim) 1%, #2c2829 2%, #17181c 6%, #17181c 94%, #514041 98%, var(--rim));
+  clip-path: polygon(2% 0, 98% 0, 100% 2%, 100% 98%, 98% 100%, 2% 100%, 0 98%, 0 2%);
+}
+
+.installation::after {
+  inset: -1%;
+  background: linear-gradient(105deg, var(--rim), #211b23 17% 81%, var(--rim));
+}
+
+.world .installation canvas {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  box-shadow: none;
+}
+
+.world.reality .hud {
+  border: 1px solid #ac885f7d;
+  border-top-color: #d3a97a;
+  background: linear-gradient(103deg, #403426, #19221d 39%, #241c18);
+  box-shadow: 0 4px #191c18, 0 6px 0 -2px #957148;
+}
+
+.world.dream .hud {
+  border-top-color: #b195d7;
+  background: linear-gradient(100deg, #24183ce8, #22213eef 66%, #422747df);
+  box-shadow: 0 4px #261936, 0 6px 0 -2px #7f5e85;
+}
+
+.stage[data-view=flat] .installation { transform: none; }
+.stage[data-view=flat] .board-dock::before,
+.stage[data-view=flat] .board-dock::after { content: none; }
+
+@media (max-width: 1080px) {
+  .board-dock { --tilt: 21deg; --lens: 900px; }
+  .board-dock::before, .board-dock::after { inset-inline: -7%; }
+}
+
+@media (max-width: 700px) {
+  .board-dock { --tilt: 16deg; --lens: 970px; margin-block-end: 9px; }
+  .board-dock::before, .board-dock::after { inset-inline: -4%; }
+  .installation::before { inset-inline: -2.5%; }
+}

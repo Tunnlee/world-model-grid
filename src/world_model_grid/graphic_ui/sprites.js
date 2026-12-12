@@ -39,7 +39,7 @@ function crop(canvas, pixels) {
       y1 = Math.max(y1, y);
     }
   }
-  if (x1 < x0) throw new Error("Không tìm thấy nhân vật trong ảnh.");
+  if (x1 < x0) throw new Error("No character found in the image.");
   canvas.getContext("2d").putImageData(pixels, 0, 0);
   const out = document.createElement("canvas");
   out.width = x1 - x0 + 1;
@@ -90,7 +90,7 @@ export function cutout(source, kind) {
       return alpha(i) > 12 && !(r > g + 10 && g > b + 10);
     });
     if (!body[center] || body.reduce((total, value) => total + value, 0) < width * height * .12) {
-      throw new Error("Ảnh heo cần nền vàng/cam hoặc nền trong suốt.");
+      throw new Error("Use a transparent, yellow, or orange background for pig sprites.");
     }
     body.forEach((inside, i) => {
       if (!inside) data[i * 4 + 3] = 0;
