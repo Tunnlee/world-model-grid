@@ -1,6 +1,6 @@
 # Demo Reality & Dream
 
-Demo hiển thị hai grid 8×8 chạy từ cùng seed. Trong **Penacony — The Midnight Premiere**, The Reverie là đại sảnh bằng đá và đồng, còn Golden Hour là một đô thị lễ hội treo giữa trời đêm. Grid Reality nằm trong hốc đá viền đồng với bóng đổ từ gờ khung. Grid Dream lơ lửng trong các lớp kính khúc xạ ánh đèn của thành phố. Ở giữa hai cõi, nếp nhung The Threshold giữ điểm treo và chuyển động dọc thân vải. Mép hướng về Dream mỏng dần, rách thành sợi rồi tan thành Memoria. Ánh đèn, đối thoại và chuyển động nhân vật dùng đồng hồ trình bày riêng. Nút Pause dừng các bước mô phỏng, còn khung cảnh vẫn chuyển động nhẹ. Khi Dream kết thúc, ánh sáng phía lễ hội dịu xuống và grid giữ frame cuối để đối chiếu. Giao diện dùng tiếng Anh. Reality lấy state từ `GridEnv8x8`, encode bằng Model V và dùng Controller để chọn action. Dream nhận latent ban đầu từ cùng observation, sau đó đưa latent dự đoán của Model M sang bước kế tiếp. Mỗi khung Dream vẽ toàn bộ lớp decode được, kể cả khi model sinh thừa heo, thiếu chim hoặc đặt sai vị trí.
+Demo hiển thị hai grid 8×8 chạy từ cùng seed. Trong **The Midnight Premiere — Act II: The Carnival of Impossibilities**, hai grid nằm trên hai mặt sàn có cùng góc quan sát. The Reverie là gian trưng bày lát đá jade, còn Golden Hour là quảng trường lễ hội có đường ray cuộn lên trời và bảng hiệu Midnight Fizz biết diễn trò. Tấm màn ở giữa chuyển từ nhung sang sợi Memoria, rồi cuộn thành những nét vẽ nhỏ phía Dream. Đèn, tấm màn và bảng hiệu vẫn hoạt động khi Pause. Khi Dream kết thúc, lớp ánh sáng lễ hội dịu xuống và grid giữ bước cuối để đối chiếu. Giao diện dùng tiếng Anh. Reality lấy state từ `GridEnv8x8`, encode bằng Model V và dùng Controller để chọn action. Dream nhận latent ban đầu từ cùng observation, sau đó đưa latent dự đoán của Model M sang bước kế tiếp. Mỗi khung Dream vẽ toàn bộ lớp decode được, kể cả khi model sinh thừa heo, thiếu chim hoặc đặt sai vị trí.
 
 ## Chuẩn bị checkpoint
 
@@ -57,12 +57,13 @@ Khi dùng ảnh trong bản trình chiếu công khai, chọn ảnh ông có quy
 
 - **Independent (Độc lập)** cho Controller chọn action theo state của mỗi thế giới. Mỗi bên tự dừng khi termination hoặc đủ 100 bước.
 - **Synchronized (Đồng bộ)** dùng cùng action từ Reality. Dream có thể dừng trước, còn phần so sánh kết thúc khi Reality hết action.
+- Trong **View**, chọn **Perspective** để nhìn xiên hoặc **Overhead** để xem lưới từ trên xuống. Đổi góc nhìn giữ nguyên lượt mô phỏng.
 - **Replay** giữ seed và bố cục địa hình. **New Map** đổi seed cho cả hai bên. Đổi chế độ bắt đầu lượt mới với seed hiện tại.
 - Bấm **Space** để chạy hoặc tạm dừng, **→** để đi một bước khi đã tạm dừng, **R** để chạy lại, **N** để đổi map và **M** để bật/tắt âm thanh. Điều khiển bằng chuột luôn có sẵn trên thanh công cụ.
 
 ## Tổ chức và tài nguyên
 
-`graphic.py` nạp checkpoint, quản lý vòng đời hai episode và phục vụ các file local. `graphic_ui/app.js` quản lý điều khiển và HUD, `art.js` vẽ grid, sprite và hiệu ứng nhân vật, `style.css` dàn cảnh và chuyển ánh sáng sân khấu qua các trạng thái, còn `audio.js` phát âm thanh sự kiện. WebView dùng một bộ đếm thời gian riêng cho các bước mô phỏng và `requestAnimationFrame` cho phần vẽ.
+`graphic.py` nạp checkpoint, quản lý vòng đời hai episode và phục vụ các file local. `graphic_ui/app.js` quản lý điều khiển và HUD, `art.js` vẽ grid, sprite và hiệu ứng nhân vật, `installations.css` đặt phép chiếu cho hai grid, `style.css` dàn cảnh và ánh sáng, `living-veil.js` vẽ tấm màn, `carnival-motion.js` diễn bảng hiệu, còn `audio.js` phát âm thanh sự kiện. WebView dùng một bộ đếm thời gian riêng cho các bước mô phỏng và `requestAnimationFrame` cho phần vẽ.
 
 Địa hình, biểu cảm và âm thanh là tài nguyên tự tạo cho demo. Hai khung cảnh và tấm màn là minh họa tạo riêng cho demo bằng OpenAI ImageGen. Ảnh nhân vật được nạp từ tệp local do người dùng chọn. Font local là DejaVu Sans và DejaVu Serif dạng WOFF đã rút gọn. [Giấy phép font](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt)
 

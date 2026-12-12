@@ -25,7 +25,7 @@ h1, h2, p { margin: 0; }
   position: relative;
   isolation: isolate;
   min-block-size: 100svh;
-  padding: clamp(40px, 7.1svh, 85px) clamp(24px, 5.8vw, 130px) clamp(18px, 2.5svh, 32px);
+  padding: clamp(32px, 5.7svh, 75px) clamp(24px, 5.8vw, 130px) clamp(18px, 2.5svh, 32px);
 }
 
 .reality-scenery, .dream-scenery {
@@ -38,7 +38,7 @@ h1, h2, p { margin: 0; }
 
 .reality-scenery {
   background:
-    linear-gradient(270deg, #140f10 0%, #17120c66 9%, transparent 29%),
+    linear-gradient(270deg, #100c10 0%, #140f0b69 8%, transparent 24%),
     linear-gradient(0deg, #151214 0%, transparent 26%),
     url(/reverie-matte.webp) center / cover no-repeat,
     #151915;
@@ -48,8 +48,8 @@ h1, h2, p { margin: 0; }
   --dusk: 0;
   inset: 0 0 0 50%;
   background:
-    linear-gradient(90deg, #140f1c 0%, #14112240 11%, transparent 30%),
-    linear-gradient(0deg, #14121e 0%, transparent 29%),
+    linear-gradient(90deg, #140e19 0%, #20102248 9%, transparent 24%),
+    linear-gradient(0deg, #151023 0%, transparent 22%),
     url(/golden-hour-matte.webp) center / cover no-repeat,
     #101221;
 }
@@ -179,12 +179,30 @@ h1 {
 .ampersand { color: #d9b170; font-size: .65em; font-style: italic; }
 .title-dream { color: #fff0db; font-style: italic; }
 
+.act-title {
+  margin-top: 8px;
+  color: #f3d39f;
+  font: italic clamp(.75rem, 1.23vw, 1rem)/1.12 var(--serif);
+  letter-spacing: .04em;
+  text-shadow: 0 1px 9px #0b0a13, 0 1px 2px #000;
+}
+
+#carnival-performance {
+  position: absolute;
+  right: 1.8%;
+  top: 3.7%;
+  width: clamp(108px, 37%, 280px);
+  transform: skewY(-11deg) rotate(-1deg);
+  height: auto;
+  aspect-ratio: 1.85;
+}
+
 .worlds {
   display: grid;
   grid-template-columns: var(--board-size) minmax(0, 1fr) var(--board-size);
   align-items: start;
   width: min(100%, calc(var(--board-size) * 2 + clamp(42px, 18vw, 310px)));
-  margin: clamp(14px, 3svh, 42px) auto 0;
+  margin: clamp(3px, 1.25svh, 16px) auto 0;
 }
 
 .threshold {
@@ -208,17 +226,17 @@ h1 {
 
 .threshold-fold {
   position: absolute;
-  inset: -26px 4% 1%;
+  inset: -4px 8.75% 2%;
 }
 
 .threshold-fold::before {
   content: "";
   position: absolute;
   z-index: 1;
-  inset: -4px auto auto 15.5%;
-  width: 35%;
-  height: 7px;
-  background: linear-gradient(#bd9564, #783f2b 30%, #e5bf83 45%, #4c2822 95%);
+  inset: -7px auto auto 8%;
+  width: 47%;
+  height: 12px;
+  background: linear-gradient(#563419 8%, #dab364 9% 18%, #754e30 20% 38%, #b88653 42%, #402b22 62% 85%, #b68856 90%);
   clip-path: polygon(0 50%, 5% 0, 95% 0, 100% 50%, 95% 100%, 5% 100%);
 }
 
@@ -409,9 +427,11 @@ dialog input[type=file]::file-selector-button { color: var(--ivory); font: inher
   .stage { padding-top: 25px; padding-bottom: 15px; }
   .marquee { margin-top: 6px; padding-block: 6px 9px; }
   h1 { font-size: clamp(2.6rem, 4.5vw, 4.4rem); }
-  .world header { height: 49px; }
-  .worlds { margin-top: 12px; }
-  .threshold-fold { inset-block-start: -15px; }
+  .world header { height: 49px; position: relative; top: 8px; }
+  .worlds { margin-top: 3px; }
+  .threshold-fold { inset-block-start: 0; }
+  .act-title { margin-top: 3px; }
+  #carnival-performance { top: 3.5%; width: clamp(98px, 37%, 220px); }
   .console { margin-top: 10px; }
 }
 
@@ -421,7 +441,7 @@ dialog input[type=file]::file-selector-button { color: var(--ivory); font: inher
 }
 
 @media (max-width: 700px) {
-  .stage { --board-size: min(100%, 440px); display: flex; flex-direction: column; padding: 34px 16px 28px; }
+  .stage { --board-size: min(100%, 440px); display: flex; flex-direction: column; padding: 34px 19px 28px; }
   .reality-scenery {
     inset: 0 0 50%;
     background:
@@ -440,12 +460,14 @@ dialog input[type=file]::file-selector-button { color: var(--ivory); font: inher
   .threshold { height: 170px; }
   .threshold::before { inset: 0; }
   .threshold-fold { inset: -6px 0 16px; width: 82px; margin-inline: auto; }
-  .threshold-fold::before { height: 4px; inset-block-start: -2px; }
+  .threshold-fold::before { height: 5px; inset-block-start: -3px; }
+  #carnival-performance { top: 6%; right: 3%; width: clamp(103px, 31%, 180px); }
   .reverie-practicals { background-position: center 44%; }
   .dream-marquees::before { background-position: center 40%; }
   .console { order: 1; width: min(100%, 440px); margin-top: 10px; }
   .marquee { padding-inline: 6px; }
   .eyebrow { letter-spacing: .16em; }
+  .act-title { margin-top: 4px; }
   h1 { font-size: clamp(2.2rem, 9.5vw, 4.7rem); }
 }
 

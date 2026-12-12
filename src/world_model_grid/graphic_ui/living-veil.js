@@ -175,6 +175,16 @@ function drawFragments(ctx, silhouette, fibers, width, height, scale, time, ener
       ctx.stroke();
     }
     ctx.beginPath();
+    const curl = smoothstep(.21, .43, age) * (1 - smoothstep(.48, .72, age));
+    if (tint === 0 && curl > 0) {
+      // As the fragment loses weight, it curls into a small drawn flourish.
+      const loop = scale * (2 + 3 * phase) * curl;
+      ctx.moveTo(x - loop * .95, py + loop * .68);
+      ctx.bezierCurveTo(x - loop * .13, py - loop * 1.55, x + loop * 1.52, py - loop, x + loop * .72, py - loop * .12);
+      ctx.quadraticCurveTo(x + loop * .32, py + loop * .39, x + loop * .04, py - loop * .17);
+      ctx.stroke();
+    }
+    ctx.beginPath();
     ctx.arc(x, py, grain * .7, 0, TAU);
     ctx.fill();
   }

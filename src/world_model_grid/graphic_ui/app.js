@@ -1,11 +1,12 @@
 import {Scene} from "./art.js";
 import {LivingVeil} from "./living-veil.js";
+import {CarnivalMotion} from "./carnival-motion.js";
 import {loadSprite} from "./sprites.js";
 import {Sound} from "./audio.js";
 
 const byId = id => document.getElementById(id);
 const ui = Object.fromEntries(
-  ["play", "step", "replay", "new", "speed", "mode", "sound", "error", "summary", "seed", "mode-note"]
+  ["play", "step", "replay", "new", "speed", "mode", "projection", "sound", "error", "summary", "seed", "mode-note"]
     .map(id => [id, byId(id)]),
 );
 const images = {};
@@ -40,19 +41,20 @@ const story = {
     cutoff: "The hall has closed for the evening.",
   },
   dream: {
-    welcome: "Golden Hour is ready for its midnight show.",
+    welcome: "The floor is open. The ceiling may disagree.",
     new: "A different night takes the stage.",
     restart: "Once more, from the first note.",
-    pause: "The orchestra holds its breath.",
-    playing: "Midnight has room for one more song.",
+    pause: "The band takes five. Midnight takes forever.",
+    playing: "The band is in time. The buildings are improvising.",
     terminated: "The last note lingers after the lights go down.",
-    waking: "The music fades. The lobby lights are still on.",
+    waking: "The carnival misses a beat. The lobby lights are still on.",
     survived: "The curtain falls. Midnight stays.",
     cutoff: "The orchestra leaves the last note hanging.",
   },
 };
 const dreamScenery = byId("dream-scenery");
 const veil = new LivingVeil(byId("living-veil"));
+const carnival = new CarnivalMotion(byId("carnival-performance"));
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let entry;
 reducedMotion.addEventListener("change", () => {
@@ -248,6 +250,9 @@ ui.new.onclick = () => {
 };
 ui.mode.onchange = () => reset(state.seed, ui.mode.value, "welcome");
 ui.speed.onchange = () => schedule();
+ui.projection.onchange = () => {
+  document.querySelector(".stage").dataset.view = ui.projection.value;
+};
 ui.sound.onclick = async () => {
   await sound.toggle();
   refreshLabels();
@@ -283,7 +288,9 @@ function animate(stamp) {
   const resting = state?.dream.status === "terminated" || state?.dream.status === "cutoff";
   const energy = resting ? .16 : 1;
   veilEnergy += (energy - veilEnergy) * Math.min(1, (now - lastDraw) * 2.1);
-  veil.draw(now, {reduced: reducedMotion.matches, energy: veilEnergy});
+  const reduced = reducedMotion.matches;
+  veil.draw(now, {reduced, energy: veilEnergy});
+  carnival.draw(now, {reduced, resting});
   lastDraw = now;
   requestAnimationFrame(animate);
 }

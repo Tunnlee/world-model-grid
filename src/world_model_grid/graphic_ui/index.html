@@ -18,12 +18,14 @@
       <div id="dream-scenery" class="dream-scenery" aria-hidden="true">
         <div class="dream-air"></div>
         <div class="dream-marquees"></div>
+        <canvas id="carnival-performance" width="370" height="200"></canvas>
       </div>
       <header class="masthead">
         <div class="brand">World Model Grid</div>
         <div class="marquee">
           <p class="eyebrow"><span>Penacony</span> <span>The Midnight Premiere</span></p>
           <h1>Reality <span class="ampersand">&amp;</span> <span class="title-dream">Dream</span></h1>
+          <p class="act-title">Act II · The Carnival of Impossibilities</p>
         </div>
       </header>
       <div class="worlds">
@@ -32,8 +34,10 @@
             <div class="realm-heading"><p>The Reverie</p><h2 id="reality-title">Reality</h2></div>
             <output id="reality-status" class="status"></output>
           </header>
-          <div class="installation">
-            <canvas id="reality" width="560" height="560" role="img" aria-label="Reality grid from the environment"></canvas>
+          <div class="board-dock">
+            <div class="installation">
+              <canvas id="reality" width="560" height="560" role="img" aria-label="Reality grid from the environment"></canvas>
+            </div>
           </div>
           <div id="reality-hud" class="hud"></div>
           <p id="reality-note" class="world-note" aria-live="polite"></p>
@@ -50,8 +54,10 @@
             <div class="realm-heading"><p>Golden Hour</p><h2 id="dream-title">Dream</h2></div>
             <output id="dream-status" class="status"></output>
           </header>
-          <div class="installation">
-            <canvas id="dream" width="560" height="560" role="img" aria-label="Dream grid decoded from the world model"></canvas>
+          <div class="board-dock">
+            <div class="installation">
+              <canvas id="dream" width="560" height="560" role="img" aria-label="Dream grid decoded from the world model"></canvas>
+            </div>
           </div>
           <div id="dream-hud" class="hud"></div>
           <p id="dream-note" class="world-note" aria-live="polite"></p>
@@ -68,6 +74,7 @@
           <div class="controls settings">
             <label>Speed <select id="speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
             <label>Mode <select id="mode"><option value="independent">Independent</option><option value="synchronized">Synchronized</option></select></label>
+            <label>View <select id="projection"><option value="spatial">Perspective</option><option value="flat">Overhead</option></select></label>
             <button id="sprites" aria-haspopup="dialog">Sprites</button>
             <button id="sound" aria-pressed="false" title="M">♪ Audio</button>
           </div>

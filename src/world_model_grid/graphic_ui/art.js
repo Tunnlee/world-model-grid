@@ -117,11 +117,47 @@ function drawSprite(ctx, image, heightLimit, widthLimit = heightLimit) {
   return true;
 }
 
+const dreamCels = new WeakMap();
+
+function dreamCel(image) {
+  if (!image) return image;
+  if (dreamCels.has(image)) return dreamCels.get(image);
+  const naturalWidth = image.naturalWidth ?? image.width;
+  const naturalHeight = image.naturalHeight ?? image.height;
+  const ratio = 192 / Math.max(naturalWidth, naturalHeight);
+  const width = Math.round(naturalWidth * ratio);
+  const height = Math.round(naturalHeight * ratio);
+  const margin = 5;
+  const cel = document.createElement("canvas");
+  cel.width = width + margin * 2;
+  cel.height = height + margin * 2;
+  const ctx = cel.getContext("2d");
+  for (let i = 0; i < 8; i++) {
+    const angle = i * TAU / 8;
+    ctx.drawImage(image, margin + Math.cos(angle) * 4.2, margin + Math.sin(angle) * 4.2, width, height);
+  }
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = "#fce0adaf";
+  ctx.fillRect(0, 0, cel.width, cel.height);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.drawImage(image, margin, margin, width, height);
+  dreamCels.set(image, cel);
+  return cel;
+}
+
 function contact(ctx, x, y, lift, dream) {
-  const grounded = 1 - Math.min(lift / 16, 1);
-  const ink = dream ? "18, 18, 38" : "5, 11, 9";
-  ellipse(ctx, x, y + 17, 20 - 4 * grounded, 5, `rgba(${ink}, ${.26 + .13 * grounded})`);
-  ellipse(ctx, x, y + 18, 14, 2.8, `rgba(${ink}, ${.30 * grounded})`);
+  const grounded = 1 - Math.min(lift / 18, 1);
+  if (dream) {
+    ellipse(ctx, x + 2, y + 18, 17, 3.5, "#3122406e");
+    ctx.beginPath();
+    ctx.ellipse(x, y + 22, 16.5 + 3 * grounded, 4, -.045, .07, 2.76);
+    ctx.strokeStyle = "#f2c4abd0";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    return;
+  }
+  ellipse(ctx, x + 5, y + 18, 23 - 4 * grounded, 5.3, `rgba(5, 11, 9, ${.26 + .13 * grounded})`);
+  ellipse(ctx, x + 1, y + 18, 14, 2.8, `rgba(5, 11, 9, ${.30 * grounded})`);
 }
 
 function bird(ctx, pose, direction, image, dream, alpha) {
@@ -134,7 +170,7 @@ function bird(ctx, pose, direction, image, dream, alpha) {
   ctx.scale(direction * (1 + squash * .65), 1 - squash);
   ctx.translate(0, -19);
   ctx.globalAlpha = alpha;
-  drawSprite(ctx, image, 52, 58);
+  drawSprite(ctx, dream ? dreamCel(image) : image, 52, 58);
   ctx.restore();
 }
 
@@ -150,11 +186,11 @@ function pig(ctx, x, y, time, image, breath, speechAge, dream, alpha) {
   ctx.scale(1 + breathing * .011 + whisper * .023, 1 - breathing * .017 - whisper * .039);
   ctx.translate(0, -19);
   ctx.globalAlpha = alpha;
-  drawSprite(ctx, image, 52, 58);
+  drawSprite(ctx, dream ? dreamCel(image) : image, 52, 58);
   ctx.restore();
 }
 
-function stepPose(hop, [x, y], elapsed) {
+function stepPose(hop, [x, y], elapsed, dream) {
   const p = elapsed / hop.duration;
   const anticipation = Math.sin(Math.PI * clamp(p / .19, 0, 1));
   const flight = smooth((p - .19) / .65);
@@ -163,9 +199,9 @@ function stepPose(hop, [x, y], elapsed) {
   return {
     x: hop.x + (x - hop.x) * flight,
     y: hop.y + (y - hop.y) * flight,
-    lift: arc * 10,
-    squash: .16 * anticipation - .08 * arc + .15 * Math.sin(Math.PI * settling),
-    tilt: hop.side * (-.075 * anticipation + .085 * arc - .050 * Math.sin(Math.PI * settling)),
+    lift: arc * (dream ? 13 : 10),
+    squash: (dream ? 1.24 : 1) * (.16 * anticipation - .08 * arc + .15 * Math.sin(Math.PI * settling)),
+    tilt: hop.side * (dream ? 1.22 : 1) * (-.075 * anticipation + .085 * arc - .050 * Math.sin(Math.PI * settling)),
   };
 }
 
@@ -481,9 +517,9 @@ const CHAT = {
     ["Mind the rug.", "Keep left.", "Wet floor.", "Clear the aisle.", "Watch that beak."],
   ],
   dream: [
-    ["Pop that one!", "What a tune.", "One more dream?", "Still midnight?", "Got any SoulGlad?"],
-    ["My box, please.", "Play my theme!", "Encore for me!", "I booked midnight.", "That seat is royal."],
-    ["Mind the confetti.", "Hold that glass.", "Is this dream insured?", "Bubble patrol!", "Gravity seems suspicious."],
+    ["Pop that one!", "The stairs winked.", "One more encore?", "Still midnight?", "Got any SoulGlad?"],
+    ["My box, please.", "My theme, Maestro!", "Encore for me!", "I booked midnight.", "That seat is royal."],
+    ["Mind the confetti.", "Hold that glass.", "Is this dream insured?", "Watch for bubbles!", "Gravity seems suspicious."],
   ],
 };
 
@@ -650,7 +686,7 @@ export class Scene {
     const birdPoses = logicalBirds.map(([x, y]) => {
       if (this.hop) {
         targetAccent(ctx, x, y, this.dream ? "#dcddf6da" : "#edcd86df");
-        return stepPose(this.hop, [x, y], Math.max(0, now - this.hop.start));
+        return stepPose(this.hop, [x, y], Math.max(0, now - this.hop.start), this.dream);
       }
       const idle = quiet || reduced ? 0 : Math.sin(now * 2.18 + (x + y) * .024);
       const lift = survived && !reduced ? smooth(age / .7) * (8 + Math.sin(now * 3.1) * 1.2) : 0;
