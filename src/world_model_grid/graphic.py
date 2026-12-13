@@ -313,6 +313,9 @@ def main():
     )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument(
+        "--legacy", action="store_true", help="Open the earlier pywebview presentation."
+    )
+    parser.add_argument(
         "--serve",
         action="store_true",
         help="Serve the interface without opening a desktop window.",
@@ -331,6 +334,10 @@ def main():
     )
     args = parser.parse_args()
 
+    if not args.serve and not args.legacy and args.host != "127.0.0.1":
+        parser.error(
+            "The native desktop session uses the 127.0.0.1 loopback interface."
+        )
     sprites = {}
     auto_cutouts = []
     extensions = (".png", ".jpg", ".jpeg", ".webp")
@@ -371,7 +378,9 @@ def main():
         server = server_for(
             simulation,
             args.host,
-            8765 if args.port is None else args.port,
+            (8765 if args.legacy or args.serve else 0)
+            if args.port is None
+            else args.port,
             sprites,
             cutouts,
         )
@@ -385,8 +394,14 @@ def main():
             if args.serve:
                 print(f"World Model Grid · {url}", flush=True)
                 server.serve_forever()
-            else:
+            elif args.legacy:
                 run_desktop(server, url)
+            else:
+                from .native_viewer import run_native
+
+                run_native(server, url)
+        except FileNotFoundError as exc:
+            parser.error(str(exc))
         except KeyboardInterrupt:
             pass
 
