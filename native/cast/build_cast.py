@@ -1,5 +1,3 @@
-"""Build the two original articulated visitors. Run in Blender's background Python."""
-
 from math import cos, pi, sin
 from pathlib import Path
 
@@ -27,7 +25,7 @@ def material(name, color, metallic=0.0, roughness=0.42):
 
 
 class Sculpt:
-    """Batch disconnected pieces on the same moving joint into one indexed mesh."""
+    # Batch disconnected pieces on the same moving joint into one indexed mesh.
 
     def __init__(self, name, parent=None, at=(0, 0, 0)):
         self.node = bpy.data.objects.new(name, None)

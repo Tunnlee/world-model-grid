@@ -36,11 +36,38 @@ func verify_grid() -> void:
 		check(count == board.figures.size(),"Unexpected native entity")
 	print("STATE ",JSON.stringify(scene.snapshot,"",true,true))
 
+func press_key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	root.push_input(event)
+	event = event.duplicate()
+	event.pressed = false
+	root.push_input(event)
+
+func verify_controls() -> void:
+	var first: Dictionary = scene.snapshot
+	scene.hud.buttons.Replay.grab_focus()
+	press_key(KEY_RIGHT)
+	await settled()
+	check(scene.snapshot.reality.step == 1, "Step did not advance Reality")
+	press_key(KEY_R)
+	await settled()
+	check(scene.snapshot.seed == first.seed and scene.snapshot.reality == first.reality and scene.snapshot.dream == first.dream, "Replay did not restore the initial worlds")
+	scene.command("New map")
+	await settled()
+	var map_seed := int(scene.snapshot.seed)
+	check(map_seed == scene.expected_seed and scene.snapshot.reality.step == 0, "New map failed to reset")
+	scene.option("Mode",1)
+	await settled()
+	check(int(scene.snapshot.seed) == map_seed and scene.snapshot.mode == "synchronized", "Changing mode did not keep the seed")
+
 func run() -> void:
 	scene = load("res://salon.tscn").instantiate()
 	root.add_child(scene)
 	await settled()
 	scene.set_view(2)
+	await verify_controls()
 	for seed_id in [0,42]:
 		for mode in ["independent","synchronized"]:
 			scene.expected_seed = seed_id

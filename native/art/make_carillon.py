@@ -1,5 +1,3 @@
-"""Generate the original exhibition bell with Python's standard library."""
-
 import math
 import struct
 import wave

@@ -6,6 +6,8 @@ Reality lấy observation từ `GridEnv8x8`, encode bằng Model V và dùng Con
 
 ![Hai bàn 8×8 và Dòng Sông Thời Gian, chụp trực tiếp trong Godot với seed 42.](images/beautiful-madness.webp)
 
+[Video 38 giây ghi trực tiếp từ cửa sổ Godot khi chạy offline với seed 42](media/beautiful-madness.mp4)
+
 ## Chuẩn bị checkpoint
 
 Cài **Godot 4.7 bản editor** (đã kiểm thử với 4.7.2). Đặt `godot` hoặc `godot4` vào PATH. Cũng có thể đặt biến môi trường `GODOT_BIN` bằng đường dẫn tuyệt đối tới file thực thi, kể cả file `.exe` trên Windows. Blender 4.3 chỉ dùng khi muốn dựng lại hai model nhân vật. Cài dependencies Python trước khi chạy offline:
@@ -42,10 +44,12 @@ Client đọc `GET /api/state` khi kết nối và gửi `POST /api/step` hoặc
 
 ## Điều khiển bản 3D
 
-- **Play**, **Step**, **Replay**, **New map**, **Speed** và **Mode** điều khiển hai episode. Independent dùng policy trên state của từng thế giới. Synchronized dùng chung action của Reality.
+- **Play**, **Step**, **Replay**, **New map**, **Speed** và **Mode** điều khiển hai episode. Independent dùng policy trên state của từng thế giới. Synchronized dùng chung action của Reality. Nhấn **Space** để chạy hoặc tạm dừng, **→** để đi một bước, **R** để chạy lại cùng seed và **N** để đổi map. Sau khi nhấn Replay, nút Step sáng lại khi cảnh đã nhận xong trạng thái ban đầu.
 - **Perspective**, **Side**, **Reality close** và **Dream close** cho xem bàn từ những góc khác nhau. **Inspection** chuyển sang camera trực giao, hiển thị chỉ số hàng và cột từ 0 đến 7 và tạm ngừng tương tác trình diễn.
 - **Ambience** bật hoặc tắt hoạt động của khung cảnh. **Audio** bật tiếng chuông trong không gian. **Light** giảm độ phân giải render và số hạt dòng thời gian. **Enamel** và **Matte** thay chất liệu quân trên bàn.
 - Concierge có thể nhấc một Piggie ở ô với tới được khi đang Pause. Vòng kim loại đánh dấu ô gốc. Bấm Step hoặc Replay trả quân về ngay. SoulGlad nhìn theo Red trên grid Dream và tì tay vào mép bàn. Chuyển động của bệ, tay và bóng đổ được tính trong cùng không gian 3D.
+
+![Góc nhìn xiên, góc Inspection với tọa độ 0–7 và hai góc cận cảnh ở seed 42.](images/beautiful-madness-views.webp)
 
 ## Tài nguyên bản native
 

@@ -41,7 +41,9 @@ func setup(is_dream: bool) -> void:
 	for i in 8:
 		var along := (i-3.5)*PITCH
 		for at in [Vector3(along,1.231,-1.81),Vector3(-1.81,1.231,along)]:
-			var letter := A.signboard(coordinates,str(i),at,.119,Color("fff9e2"))
+			var letter := A.signboard(coordinates,str(i),at,.134,Color("171725"))
+			letter.outline_size = 4
+			letter.outline_modulate = Color("ffe8ba")
 			letter.rotation.x = -PI*.5
 
 func set_snapshot(world: Dictionary, seed_id: int) -> void:

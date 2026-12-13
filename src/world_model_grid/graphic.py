@@ -323,7 +323,8 @@ def main():
     parser.add_argument(
         "--port",
         type=int,
-        help="HTTP port (default: 8765, or a free port if occupied).",
+        help="Port for the local backend. The native app picks a free port. "
+        "--serve and --legacy prefer 8765.",
     )
     parser.add_argument("--bird-image", type=Path)
     parser.add_argument("--obstacle-image", type=Path)

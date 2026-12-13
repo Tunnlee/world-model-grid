@@ -100,6 +100,8 @@ func _init_lights() -> void:
 
 func set_view(index: int) -> void:
 	view = index
+	if hud.selectors.has("View"):
+		hud.selectors.View.select(index)
 	for host in hosts:
 		host.cancel()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL if view == 2 else Camera3D.PROJECTION_PERSPECTIVE
@@ -244,10 +246,16 @@ func _process(delta: float) -> void:
 				bell.pitch_scale = 1.23 if i == 0 else .72
 				bell.play()
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo: return
+	if event.alt_pressed or event.ctrl_pressed or event.meta_pressed:
+		return
+	for selector: OptionButton in hud.selectors.values():
+		if selector.get_popup().visible: return
 	match event.keycode:
 		KEY_SPACE: command("Play")
 		KEY_RIGHT: command("Step")
 		KEY_R: command("Replay")
 		KEY_N: command("New map")
+		_: return
+	get_viewport().set_input_as_handled()
