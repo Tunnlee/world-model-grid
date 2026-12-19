@@ -80,10 +80,10 @@ export function hash(n) {
 }
 
 export function project(w, h, dream, overhead) {
-  const width = Math.min(w * (overhead ? 0.76 : 0.796), h * (overhead ? 0.75 : 0.97));
+  const width = Math.min(w * (overhead ? 0.75 : 0.753), h * (overhead ? 0.75 : 0.815));
   const depth = width * (overhead ? 1 : 0.66);
   const center = w * (dream ? 0.514 : 0.486);
-  const bottom = h * (overhead ? 0.905 : 0.884);
+  const bottom = h * (overhead ? 0.905 : 0.887);
   const taper = overhead ? 0 : 0.222;
   function point(col, row) {
     const v = row / 8;
@@ -222,7 +222,7 @@ export function table(c, projection, dream, panorama) {
   polygon(c, frame(0));
   c.clip();
   c.globalCompositeOperation = "screen";
-  c.globalAlpha = dream ? 0.42 : 0.18;
+  c.globalAlpha = dream ? 0.31 : 0.12;
   const half = panorama.width / 2;
   c.translate(center, top + depth);
   c.scale(1, -1);
@@ -238,8 +238,11 @@ export function table(c, projection, dream, panorama) {
       c.font = "bold " + Math.max(10, 13 * unit) + "px Grid";
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillText(i, ...point(i + 0.5, -0.41));
-      c.fillText(i, ...point(-0.42, i + 0.5));
+      for (const [x, y] of [point(i + 0.5, -0.45), point(-0.45, i + 0.5)]) {
+        oval(c, x, y, Math.max(8, 10 * unit), Math.max(8, 10 * unit), "#091427e8");
+        c.fillStyle = "#fff5d9";
+        c.fillText(i, x, y);
+      }
     }
   }
   for (const [x, y] of frame(0.148)) {

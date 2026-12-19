@@ -179,7 +179,8 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
         **{
             f"/{path.name}": path
             for path in UI.iterdir()
-            if path.is_file() and path.suffix in {".js", ".css", ".woff", ".webp", ".svg"}
+            if path.is_file()
+            and path.suffix in {".js", ".css", ".woff", ".webp", ".svg"}
         },
         **(sprites or {}),
     }

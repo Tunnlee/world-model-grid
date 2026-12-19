@@ -122,22 +122,32 @@ export class Realm {
     this.projection = project(w, h, this.dream, overhead);
     this.show.resize(w, h);
     this.c = fit(this.fx, w, h);
-    this.ground = fit(this.back, w, h);
+    this.lastPaint = null;
+    this.settled = false;
+    table(fit(this.back, w, h), this.projection, this.dream, this.panorama);
+    this.pieces.replaceChildren();
+    this.entities.clear();
     this.rebuild();
   }
 
   rebuild() {
-    if (!this.state || !this.ground) return;
-    const c = this.ground;
-    c.clearRect(0, 0, this.w, this.h);
-    table(c, this.projection, this.dream, this.panorama);
-    this.pieces.replaceChildren();
-    this.entities.clear();
-    this.talk = [];
-    this.state.grid.flat().forEach((kind, key) => {
-      if (!kind) return;
-      const red = kind === 2;
-      const slot = red ? 0 : variant(this.seed, key);
+    if (!this.state || !this.projection) return;
+    // Keep every stationary sprite and contact sheet in its own small layer.
+    // Even at 4x, the marble, reflections and crystal rim never need repainting.
+    const cells = this.state.grid.flat();
+    const slots = cells.map((kind, key) =>
+      kind === 2 ? 0 : kind === 1 ? variant(this.seed, key) : null,
+    );
+    for (const [key, entity] of this.entities) {
+      if (slots[key] !== entity.slot) {
+        entity.node.remove();
+        entity.contact.remove();
+        this.entities.delete(key);
+      }
+    }
+    slots.forEach((slot, key) => {
+      if (slot === null || this.entities.has(key)) return;
+      const red = slot === 0;
       const at = this.projection.cell(key);
       const sprite = this.sprites[slot];
       const node = puppet(sprite, at.size, this.dream, red);
@@ -145,10 +155,31 @@ export class Realm {
       node.dataset.slot = slot;
       node.style.left = at.x - at.size * 0.58 + "px";
       node.style.top = at.foot - at.size * 1.16 + "px";
-      paintContact(c, at, sprite, this.dream, red);
-      this.pieces.append(node);
-      this.entities.set(key, { node, red, at, slot });
+      node.style.zIndex = String(1 + (key >> 3));
+      const contact = document.createElement("canvas");
+      contact.className = "contact";
+      contact.style.cssText =
+        "left:" +
+        (at.x - at.size * 0.5) +
+        "px;top:" +
+        (at.foot - 0.2 * at.size) +
+        "px;width:" +
+        at.size +
+        "px;height:" +
+        at.size * 0.4 +
+        "px";
+      paintContact(
+        fit(contact, at.size, at.size * 0.4),
+        { x: at.size * 0.5, foot: at.size * 0.2, size: at.size },
+        sprite,
+        this.dream,
+        red,
+      );
+      this.pieces.append(contact, node);
+      this.entities.set(key, { node, contact, red, at, slot });
     });
+    this.talk?.forEach((n) => n.remove());
+    this.talk = [];
     const labels = Array.from(
       this.entities,
       ([k, e]) => (e.red ? "Red" : "Pig") + " at " + (k >> 3) + ", " + (k % 8),
@@ -170,6 +201,7 @@ export class Realm {
     const last = reset ? [] : redKeys(old.grid);
     this.from = last.length === 1 && birds.length === 1 ? last[0] : null;
     this.arrival = reset;
+    this.settled = false;
     this.show.ended = this.dream && s.status === "terminated";
     if (reset || s.grid.flat().some((v, i) => v !== old.grid[i >> 3][i % 8])) this.rebuild();
     const [step, action, reward, total] = this.metrics;
@@ -196,6 +228,7 @@ export class Realm {
     if (this.dream && birds.length !== 1)
       line = "Decoded Red × " + birds.length + (line ? "  ·  " + line : "");
     this.caption.textContent = line;
+    this.caption.dataset.mood = s.status === "running" && s.risk ? "risk" : s.status;
     if (reset) this.start = now;
   }
 
@@ -234,6 +267,20 @@ export class Realm {
       bubble.textContent = lines[(cycle + i) % lines.length][turn];
       bubble.style.left = Math.max(76, Math.min(this.w - 76, at.x)) + "px";
       bubble.style.top = Math.max(32, at.foot - at.size - 5) + "px";
+      // Keep speech off occupied squares. Use the sky when adjacent rows are full.
+      const bx = parseFloat(bubble.style.left),
+        by = parseFloat(bubble.style.top);
+      if (
+        [...this.entities.values()].some(
+          ({ at: a }) =>
+            Math.abs(a.x - bx) < 75 + a.size * 0.5 && a.foot > by - 27 && a.foot - a.size < by,
+        ) ||
+        i
+      ) {
+        bubble.style.top =
+          Math.max(30, this.projection.bottom - this.projection.depth - 25 - i * 30) + "px";
+        bubble.classList.add("aside");
+      }
       this.pieces.append(bubble);
       this.talk.push(bubble);
     }
@@ -306,11 +353,13 @@ export class Realm {
   }
 
   finale(age, win, bonk) {
+    if (this.settled) return;
     const c = this.c;
     if (this.dirty) c.clearRect(0, 0, this.w, this.h);
     this.dirty = false;
     if (this.show.ended) {
-      this.show.c.clearRect(0, 0, 600, 325);
+      this.show.clear();
+      this.settled = age >= 1300;
       const fade = clamp(age / 1300);
       const shade = gradient(c, 0, 0, 0, this.h * 0.72, "#17152fd9", "#1c134300");
       c.globalAlpha = fade;

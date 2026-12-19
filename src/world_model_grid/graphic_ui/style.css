@@ -220,10 +220,11 @@ section {
   isolation: isolate;
   overflow: hidden;
   min-height: clamp(350px, 36vw, 580px);
-  background: url(/panorama.webp) left top/200% 100% no-repeat;
+  --bank: left;
+  background: url(/panorama.webp) var(--bank) bottom/200% 133% no-repeat;
 }
 #dream .stage {
-  background-position: right top;
+  --bank: right;
 }
 .stage::before,
 .stage::after {
@@ -231,10 +232,11 @@ section {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(#07091033, transparent 26%, transparent 61%, var(--shade));
+  background: url(/panorama.webp) var(--bank) top/200% 74% no-repeat;
+  mask-image: linear-gradient(black 41%, transparent 48%);
 }
 .stage::after {
-  background: linear-gradient(transparent 90%, var(--shade));
+  background: linear-gradient(transparent 88%, var(--shade));
 }
 .show,
 .flourish,
@@ -648,4 +650,29 @@ dialog label {
 }
 #dream .whisper::after {
   border-top-color: #f5e1ff;
+}
+
+.table,
+.show,
+#flight {
+  will-change: transform;
+}
+.pieces .contact {
+  will-change: auto;
+}
+.whisper {
+  z-index: 12;
+}
+.whisper.aside {
+  border: 1px solid #835436;
+}
+.caption[data-mood="risk"] {
+  color: #ffbb86;
+}
+.caption[data-mood="risk"]::before {
+  content: "! ";
+  font-weight: bold;
+}
+.caption[data-mood="survived"]::before {
+  content: "✦  ";
 }

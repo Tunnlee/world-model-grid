@@ -40,7 +40,8 @@ function lobby(c, t) {
     }
   }
   c.save();
-  c.translate(300, 186);
+  c.translate(300, 168);
+  c.scale(0.79, 1);
   oval(c, 0, 0, 34, 30, gradient(c, -34, 0, 68, 0, "#744225", pale, "#a95c35"), gold, 2);
   oval(c, 0, 0, 30, 26, "#19292b", night, 1);
   for (let i = 0; i < 11; i++) {
@@ -112,7 +113,8 @@ function skyline(c, t) {
     recoil = beat(p - 5.6, 0.45);
   const puff = beat(p - 6.4, 2.7);
   c.save();
-  c.translate(290, 119 + 4 * Math.sin(t * 1.1));
+  c.translate(300, 119 + 4 * Math.sin(t * 1.1));
+  c.scale(0.84, 1);
   c.rotate(-0.15 + Math.sin(t * 0.8) * 0.05 + recoil * 0.1);
   c.scale(1 + 0.08 * recoil, 1 - 0.12 * recoil);
   glow(c, 0, 0, 123, "#ffa85872");
@@ -201,16 +203,22 @@ export class Theatre {
     this.dream = dream;
   }
   resize(w, h) {
-    const height = Math.ceil(h * 0.54);
+    const height = Math.ceil(h * 0.4);
+    this.canvas.style.left = this.dream ? "0" : "12%";
+    if (!this.dream) w *= 0.76;
     this.canvas.style.width = w + "px";
     this.canvas.style.height = height + "px";
     this.c = fit(this.canvas, w, height);
-    this.c.scale(w / 600, h / 600);
+    this.c.scale(w / (this.dream ? 600 : 456), (h * (this.dream ? 0.85 : 0.74)) / 600);
+    if (!this.dream) this.c.translate(-72, 0);
+  }
+  clear() {
+    this.c.clearRect(0, 0, 600, 330);
   }
   draw(t) {
     if (this.dream && this.ended) return;
     const c = this.c;
-    c.clearRect(0, 0, 600, 325);
+    this.clear();
     this.paint(c, t);
   }
 }

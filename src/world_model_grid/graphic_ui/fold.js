@@ -58,24 +58,56 @@ function page(c) {
       0.65,
     );
   }
-  for (let i = 0; i < 6; i++) {
-    const y = 39 + i * 102;
-    c.save();
-    c.translate(0, y);
-    // Five curling strips of the page become weightless at their tips.
-    for (let n = 0; n < 5; n++) {
+  // Strips of gilding peel away in staggered fans. Narrow inner folds
+  // remain attached to each page, the outer faces turn cool and translucent.
+  for (const [y, reach, sweep, count] of [
+    [65, 95, -62, 6],
+    [136, 58, -39, 4],
+    [223, 76, -97, 5],
+    [364, 60, -42, 3],
+    [480, 80, -115, 6],
+    [565, 55, -46, 4],
+    [616, 77, -42, 6],
+  ]) {
+    for (let n = 0; n < count; n++) {
+      const yy = y + n * 4,
+        x = root(yy) - 5,
+        end = x + reach - n * 6,
+        tip = yy + sweep + 3 * n;
       c.beginPath();
-      c.moveTo(47, n * 6);
-      c.bezierCurveTo(88, n * 4 + 26, 77, -45 + n * 9, 118 + n * 4, -29 + n * 3);
-      c.bezierCurveTo(83, -48 + n * 9, 95, n * 6 + 41, 47, n * 6 + 5);
-      c.fillStyle = gradient(c, 49, 0, 86, 0, "#af6236", pearl, "#ffcf7c", "#fff8e9", "#94efff00");
+      c.moveTo(x, yy);
+      c.bezierCurveTo(x + 24, yy + 9, x + 14, tip + 7, end, tip);
+      c.bezierCurveTo(x + 24, tip + 9, x + 23, yy + 17, x, yy + 4);
+      c.fillStyle = gradient(
+        c,
+        x,
+        yy,
+        end - x,
+        tip - yy,
+        "#ffe699",
+        n % 2 ? pearl : "#ffb345",
+        "#fff8e9",
+        "#94efff00",
+      );
       c.fill();
+      if (n % 2 === 0) {
+        const xx = end - 5;
+        polygon(
+          c,
+          [
+            [xx, tip],
+            [xx + 9, tip - 13],
+            [xx + 7, tip - 3],
+            [xx + 13, tip + 2],
+          ],
+          n % 4 ? "#affbffb3" : "#fff4c0dc",
+        );
+      }
     }
-    c.restore();
   }
   for (let y = 0; y < 600; y += 6) {
     const x = root(y);
-    glow(c, x + 5, y, 20, "#ffe9946b", 0.75);
+    glow(c, x + 5, y, 20, "#ffe99444", 0.75);
     const k = hash(y);
     spark(c, x + (k % 44), y - (k % 7), 1 + (k % 4), k % 2 ? pearl : "#a6faff");
   }
@@ -241,10 +273,10 @@ export class Fold {
     for (let i = 0; i < 43; i++) {
       const f = (t * (0.21 + (hash(i) % 14) * 0.01) + i * 0.618) % 1;
       const y = hash(i + 50) % 630;
-      const x = root(y) + 121 * f;
+      const x = root(y) + (y < 215 ? 120 : 82) * f;
       const dy = y - 60 * f + 14 * Math.sin(6 * f + i) * f;
       c.globalAlpha = Math.sin(Math.PI * f);
-      if (i % 6 === 0) crane(c, x, dy, 0.25 + f * 0.92, t * 5 + i);
+      if (i % 6 === 0) crane(c, x, dy, 0.35 + f * 1.15, t * 5 + i);
       else spark(c, x, dy, 2 + (hash(i) % 6), i % 3 ? pearl : "#8ffaff");
     }
     c.globalAlpha = 1;
