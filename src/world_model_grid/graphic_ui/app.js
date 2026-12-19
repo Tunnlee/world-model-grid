@@ -162,7 +162,13 @@ function draw(now) {
   for (const r of realms) r.draw(now, quiet);
 }
 function animate(now) {
-  if (ready && !quiet) draw(now);
+  if (ready && !quiet) {
+    try {
+      draw(now);
+    } catch (err) {
+      fail(err);
+    }
+  }
   requestAnimationFrame(animate);
 }
 
@@ -221,7 +227,13 @@ document.addEventListener("keydown", (e) => {
 });
 
 function refreshSprites() {
-  document.querySelectorAll("#files img").forEach((img, i) => (img.src = sprites[i].toDataURL()));
+  document.querySelectorAll("#files canvas").forEach((preview, i) => {
+    const sprite = sprites[i];
+    const scale = 76 / Math.max(sprite.width, sprite.height);
+    preview.width = Math.round(sprite.width * scale);
+    preview.height = Math.round(sprite.height * scale);
+    preview.getContext("2d").drawImage(sprite, 0, 0, preview.width, preview.height);
+  });
   resize();
 }
 
@@ -229,7 +241,9 @@ const edits = [0, 0, 0, 0];
 ["Red", "Minion Pig", "King Pig", "Helmet Pig"].forEach((name, i) => {
   const label = document.createElement("label");
   label.innerHTML =
-    '<img alt=""><span>' + name + '</span><input type="file" accept="image/webp,image/png,image/jpeg">';
+    '<canvas aria-hidden="true"></canvas><span>' +
+    name +
+    '</span><input type="file" accept="image/webp,image/png,image/jpeg">';
   $("files").append(label);
   label.querySelector("input").onchange = async (e) => {
     const file = e.target.files[0];

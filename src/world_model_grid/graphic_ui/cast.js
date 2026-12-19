@@ -1,4 +1,4 @@
-import { fit, hash, glow, oval, polygon, project, spark, table } from "./geometry.js";
+import { fit, hash, gradient, glow, oval, polygon, project, spark, table } from "./geometry.js";
 import { Theatre } from "./theatre.js";
 import { chime } from "./audio.js";
 
@@ -121,6 +121,7 @@ export class Realm {
     this.h = h;
     this.projection = project(w, h, this.dream, overhead);
     this.show.resize(w, h);
+    this.show.overhead = overhead;
     this.c = fit(this.fx, w, h);
     this.lastPaint = null;
     this.settled = false;
@@ -294,7 +295,7 @@ export class Realm {
     const progress = clamp(age / this.duration);
     const bonk = !this.dream && s.status === "terminated";
     const win = s.status === "survived";
-    if (!quiet || this.lastPaint !== this.since) this.show.draw(t);
+    if (!quiet || this.lastPaint !== this.since) this.show.draw(t, age);
     this.lastPaint = this.since;
     this.whisper(now, quiet);
     for (const [key, { at, node, slot, red }] of this.entities) {
@@ -352,13 +353,52 @@ export class Realm {
     this.finale(age, win, bonk);
   }
 
+  coronation(c, f) {
+    const scale = Math.min(this.w / 520, this.h / 500);
+    c.save();
+    c.translate(this.projection.center, this.h * 0.168);
+    c.scale(scale, scale);
+    glow(c, 0, 0, 142, "#fff48baf", 0.66);
+    for (const sign of [-1, 1]) {
+      c.save();
+      c.scale(sign, 1);
+      for (let i = 0; i < 7; i++) {
+        const x = 32 + i * 15;
+        const lift = (88 - i * 6) * Math.sin(Math.PI * f);
+        polygon(
+          c,
+          [
+            [11, 24],
+            [x, 15 - i * 3],
+            [x + 46 - i * 2, 18 - lift],
+            [x + 10, 20 - i * 2],
+          ],
+          i % 2 ? "#ffce74" : "#fff3c3",
+          "#ab5e31",
+          1,
+        );
+      }
+      c.restore();
+    }
+    oval(c, 0, 0, 43, 43, "#1e1c39", "#ffdf93", 3);
+    oval(c, 0, 0, 38, 38, null, "#d79b49");
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6 + f;
+      spark(c, Math.cos(a) * 49, Math.sin(a) * 49, 5, "#fff7c6");
+    }
+    c.font = "italic 32px Book";
+    c.textAlign = "center";
+    c.fillStyle = "#fff3bf";
+    c.fillText("100", 0, 10);
+    c.restore();
+  }
+
   finale(age, win, bonk) {
     if (this.settled) return;
     const c = this.c;
     if (this.dirty) c.clearRect(0, 0, this.w, this.h);
     this.dirty = false;
     if (this.show.ended) {
-      this.show.clear();
       this.settled = age >= 1300;
       const fade = clamp(age / 1300);
       const shade = gradient(c, 0, 0, 0, this.h * 0.72, "#17152fd9", "#1c134300");
@@ -404,6 +444,7 @@ export class Realm {
       const f = age / 2900;
       c.save();
       c.globalAlpha = Math.sin(Math.PI * f) ** 0.6;
+      if (!this.projection.overhead) this.coronation(c, f);
       for (const { red, at } of this.entities.values()) {
         if (!red) continue;
         const { x, foot, size } = at,

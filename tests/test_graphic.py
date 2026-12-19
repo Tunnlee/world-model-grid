@@ -177,3 +177,61 @@ def test_desktop_loop_owns_backend_lifetime(monkeypatch):
         assert not any(
             thread.name == "world-model-grid-http" for thread in enumerate_threads()
         )
+
+
+def test_chromium_desktop_uses_disposable_app_profile(monkeypatch):
+    from pathlib import Path
+
+    from world_model_grid import graphic
+
+    profiles = []
+    url = "http://127.0.0.1:8765"
+
+    def launch(command, check):
+        assert f"--app={url}" in command
+        profile = next(
+            arg.partition("=")[2]
+            for arg in command
+            if arg.startswith("--user-data-dir=")
+        )
+        assert Path(profile).is_dir()
+        profiles.append(Path(profile))
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(graphic.sys, "platform", "linux")
+    monkeypatch.setattr(graphic.shutil, "which", lambda name: "/bin/chromium")
+    monkeypatch.setattr(graphic.subprocess, "run", launch)
+    graphic.open_window(url)
+    assert len(profiles) == 1
+    assert not profiles[0].exists()
+
+
+def test_local_assets_are_served_without_exposing_other_files():
+    from urllib.error import HTTPError
+    from threading import Thread
+
+    import pytest
+
+    from world_model_grid.graphic import UI
+
+    sim, _ = make_sim()
+    with server_for(sim, "127.0.0.1", 0) as server:
+        origin = f"http://127.0.0.1:{server.server_port}"
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            for file in UI.iterdir():
+                if file.suffix in {".js", ".woff", ".css", ".svg", ".webp", ".html"}:
+                    route = "/" if file.name == "index.html" else "/" + file.name
+                    with urlopen(origin + route, timeout=2) as response:
+                        assert response.read() == file.read_bytes()
+                        assert (
+                            "default-src 'self'"
+                            in response.headers["Content-Security-Policy"]
+                        )
+            with pytest.raises(HTTPError) as error:
+                urlopen(origin + "/../graphic.py", timeout=2)
+            assert error.value.code == 404
+        finally:
+            server.shutdown()
+            thread.join()

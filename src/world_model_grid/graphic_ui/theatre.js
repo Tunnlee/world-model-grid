@@ -10,7 +10,7 @@ const tau = 2 * Math.PI;
 
 // The elevator opens briefly, then closes. Its rotating indicator and the
 // pendants have different masses and keep moving between arrivals.
-function lobby(c, t) {
+function lobby(c, t, aspect) {
   const phase = t % 16;
   const door = clamp((phase - 4) / 1.2) - clamp((phase - 8) / 1.5);
   const gap = 19 * (0.5 - 0.5 * Math.cos(Math.PI * door));
@@ -41,7 +41,7 @@ function lobby(c, t) {
   }
   c.save();
   c.translate(300, 168);
-  c.scale(0.79, 1);
+  c.scale(0.89 * aspect, 1);
   oval(c, 0, 0, 34, 30, gradient(c, -34, 0, 68, 0, "#744225", pale, "#a95c35"), gold, 2);
   oval(c, 0, 0, 30, 26, "#19292b", night, 1);
   for (let i = 0; i < 11; i++) {
@@ -105,7 +105,7 @@ function bowler(c, y, a) {
   c.restore();
 }
 
-function skyline(c, t) {
+function skyline(c, t, aspect, fade) {
   // A silent-film double take. A passing flock knocks off the moon's hat.
   // The hat hovers, drops, then coughs up a much smaller hat.
   const p = t % 14;
@@ -114,7 +114,9 @@ function skyline(c, t) {
   const puff = beat(p - 6.4, 2.7);
   c.save();
   c.translate(300, 119 + 4 * Math.sin(t * 1.1));
-  c.scale(0.84, 1);
+  c.scale(aspect * (1 - fade * 0.99), 1);
+  c.translate(0, fade * fade * 102);
+  c.rotate(fade * 2);
   c.rotate(-0.15 + Math.sin(t * 0.8) * 0.05 + recoil * 0.1);
   c.scale(1 + 0.08 * recoil, 1 - 0.12 * recoil);
   glow(c, 0, 0, 123, "#ffa85872");
@@ -206,6 +208,7 @@ export class Theatre {
     const height = Math.ceil(h * 0.4);
     this.canvas.style.left = this.dream ? "0" : "12%";
     if (!this.dream) w *= 0.76;
+    this.aspect = Math.min(1.1, (h * (this.dream ? 0.85 : 0.74)) / (this.dream ? w : w / 0.76));
     this.canvas.style.width = w + "px";
     this.canvas.style.height = height + "px";
     this.c = fit(this.canvas, w, height);
@@ -215,10 +218,15 @@ export class Theatre {
   clear() {
     this.c.clearRect(0, 0, 600, 330);
   }
-  draw(t) {
-    if (this.dream && this.ended) return;
+  draw(t, age) {
+    const fade = this.ended ? clamp(age / 1300) : 0;
+    if (fade === 1 && this.dark) return;
+    this.dark = fade === 1;
     const c = this.c;
     this.clear();
-    this.paint(c, t);
+    if (this.dark || this.overhead) return;
+    c.globalAlpha = 1 - fade;
+    this.paint(c, t, this.aspect, fade);
+    c.globalAlpha = 1;
   }
 }
