@@ -1,0 +1,381 @@
+import { fit, hash, glow, oval, polygon, project, spark, table } from "./geometry.js";
+import { Theatre } from "./theatre.js";
+import { chime } from "./audio.js";
+
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const actions = ["↑ Up", "↓ Down", "← Left", "→ Right"];
+const whispers = [
+  [
+    ["Room for two?", "Billed for three."],
+    ["Check out?", "Still a square."],
+    ["Late again?", "By one tile."],
+  ],
+  [
+    ["Who hired gravity?", "The understudy."],
+    ["Is that my echo?", "I was here first."],
+    ["Where is tomorrow?", "On the ceiling."],
+  ],
+];
+
+export function signed(value) {
+  const n = Number(value.toFixed(2));
+  return (n > 0 ? "+" : "") + n;
+}
+
+export function variant(seed, key) {
+  return 1 + (hash(seed ^ Math.imul(key + 1, 0x9e3779b1)) % 3);
+}
+
+export function pairs(keys) {
+  const found = [],
+    used = new Set();
+  for (const a of keys) {
+    if (used.has(a)) continue;
+    const b = keys.find(
+      (k) =>
+        k !== a &&
+        !used.has(k) &&
+        Math.abs((k % 8) - (a % 8)) <= 1 &&
+        Math.abs((k >> 3) - (a >> 3)) <= 1,
+    );
+    if (b === undefined) continue;
+    found.push([a, b]);
+    used.add(a);
+    used.add(b);
+    if (found.length === 2) break;
+  }
+  return found;
+}
+
+function puppet(sprite, size, dream, red) {
+  const node = document.createElement("canvas");
+  const side = size * 1.16;
+  node.style.width = node.style.height = side + "px";
+  const c = fit(node, side, side),
+    mid = side / 2;
+  const scale = ((red ? 0.99 : 0.88) * size) / Math.max(sprite.width, sprite.height);
+  const w = sprite.width * scale,
+    h = sprite.height * scale;
+  c.imageSmoothingQuality = "high";
+  if (dream) {
+    c.shadowColor = "#bbf5ff";
+    c.shadowBlur = size * 0.1;
+  } else {
+    c.shadowColor = "#000b";
+    c.shadowOffsetY = 2;
+    c.shadowBlur = 3;
+  }
+  c.drawImage(sprite, mid - w / 2, side - h, w, h);
+  return node;
+}
+
+function paintContact(c, at, sprite, dream, red) {
+  const { x, foot: y, size } = at;
+  c.save();
+  c.translate(x, y);
+  c.scale(size, size);
+  oval(c, 0, 0, 0.44, 0.115, dream ? "#110d4380" : "#0509099c");
+  oval(c, 0, 0, 0.32, 0.077, "#09041f96");
+  if (red) oval(c, 0, 0, 0.48, 0.14, null, "#ffe99c", 0.028);
+  if (dream) {
+    c.globalAlpha = 0.21;
+    c.scale(1, -1);
+    c.drawImage(sprite, -0.31, -0.17, 0.62, 0.16);
+  }
+  c.restore();
+}
+
+function ending(dream, s) {
+  if (s.status === "cutoff") return "Cutoff · No more Reality actions";
+  if (s.status === "survived") return dream ? "Predicted survival" : "Actual survival";
+  if (s.status === "terminated")
+    return dream ? "Predicted termination" : s.pig_hit ? "Collision · Pig" : "Collision · Boundary";
+  return "";
+}
+
+export class Realm {
+  constructor(id, sprites, panorama) {
+    this.root = document.getElementById(id);
+    this.dream = id === "dream";
+    this.root.append(document.querySelector("#realm").content.cloneNode(true));
+    const find = (q) => this.root.querySelector(q);
+    this.stage = find(".stage");
+    this.pieces = find(".pieces");
+    this.caption = find(".caption");
+    this.status = find(".status");
+    this.track = find(".track div");
+    this.metrics = this.root.querySelectorAll("dd");
+    this.back = find(".table");
+    this.fx = find(".flourish");
+    this.show = new Theatre(this.root, this.dream);
+    this.panorama = panorama;
+    this.sprites = sprites;
+    this.entities = new Map();
+    find("small").textContent = this.dream ? "Dream" : "Reality";
+    find("h2").textContent = this.dream ? "Golden Hour" : "The Reverie";
+  }
+
+  resize(overhead) {
+    const { clientWidth: w, clientHeight: h } = this.stage;
+    this.w = w;
+    this.h = h;
+    this.projection = project(w, h, this.dream, overhead);
+    this.show.resize(w, h);
+    this.c = fit(this.fx, w, h);
+    this.ground = fit(this.back, w, h);
+    this.rebuild();
+  }
+
+  rebuild() {
+    if (!this.state || !this.ground) return;
+    const c = this.ground;
+    c.clearRect(0, 0, this.w, this.h);
+    table(c, this.projection, this.dream, this.panorama);
+    this.pieces.replaceChildren();
+    this.entities.clear();
+    this.talk = [];
+    this.state.grid.flat().forEach((kind, key) => {
+      if (!kind) return;
+      const red = kind === 2;
+      const slot = red ? 0 : variant(this.seed, key);
+      const at = this.projection.cell(key);
+      const sprite = this.sprites[slot];
+      const node = puppet(sprite, at.size, this.dream, red);
+      node.dataset.key = key;
+      node.dataset.slot = slot;
+      node.style.left = at.x - at.size * 0.58 + "px";
+      node.style.top = at.foot - at.size * 1.16 + "px";
+      paintContact(c, at, sprite, this.dream, red);
+      this.pieces.append(node);
+      this.entities.set(key, { node, red, at, slot });
+    });
+    const labels = Array.from(
+      this.entities,
+      ([k, e]) => (e.red ? "Red" : "Pig") + " at " + (k >> 3) + ", " + (k % 8),
+    );
+    this.pieces.setAttribute("aria-label", labels.join(". ") || "Empty board");
+    this.utterance = "";
+  }
+
+  accept(snapshot, reset, interval, now) {
+    const s = snapshot[this.root.id],
+      old = this.state;
+    if (!reset && old && old.step === s.step && old.status === s.status) return;
+    this.state = s;
+    this.seed = snapshot.seed;
+    this.since = now;
+    this.duration = Math.min(410, interval * 0.86);
+    const redKeys = (grid) => grid.flat().flatMap((v, i) => (v === 2 ? [i] : []));
+    const birds = redKeys(s.grid);
+    const last = reset ? [] : redKeys(old.grid);
+    this.from = last.length === 1 && birds.length === 1 ? last[0] : null;
+    this.arrival = reset;
+    this.show.ended = this.dream && s.status === "terminated";
+    if (reset || s.grid.flat().some((v, i) => v !== old.grid[i >> 3][i % 8])) this.rebuild();
+    const [step, action, reward, total] = this.metrics;
+    step.querySelector("b").textContent = s.step;
+    step.querySelector("span").textContent = " / " + snapshot.limit;
+    action.textContent = actions[s.action] || "—";
+    reward.textContent = signed(s.reward);
+    total.textContent = signed(s.total);
+    reward.title = String(s.reward);
+    total.title = String(s.total);
+    this.track.style.transform = "scaleX(" + s.step / snapshot.limit + ")";
+    let line = "";
+    if (s.status === "running" && s.risk) line = "Model M · Termination risk on next step";
+    if (s.status === "terminated") {
+      line = this.dream
+        ? "The band has forgotten the ending."
+        : "BONK!  ·  The deposit is non-refundable.";
+      chime(this.dream ? "fade" : "bonk", s.pig_hit);
+    }
+    if (s.status === "survived") {
+      line = this.dream ? "Encore! Even gravity applauds." : "Suite 100 · Complimentary ascension.";
+      chime("survived");
+    }
+    if (this.dream && birds.length !== 1)
+      line = "Decoded Red × " + birds.length + (line ? "  ·  " + line : "");
+    this.caption.textContent = line;
+    if (reset) this.start = now;
+  }
+
+  report(playing, finished) {
+    const s = this.state;
+    this.status.dataset.state = s.status === "running" && playing ? "playing" : s.status;
+    this.status.textContent =
+      ending(this.dream, s) +
+      (s.status === "running"
+        ? (playing ? "Playing" : "Paused") + (this.dream ? " · Predicted" : " · Actual")
+        : finished
+          ? ""
+          : " · Waiting");
+  }
+
+  whisper(now, quiet) {
+    const age = (now - this.start) / 1000 + (this.dream ? 1.8 : 0);
+    const cycle = Math.floor(age / 9);
+    const phase = age % 9;
+    const cue =
+      quiet || this.state.status !== "running" || phase < 3 || phase > 6.2
+        ? ""
+        : cycle + "-" + Number(phase > 4.55);
+    if (this.utterance === cue) return;
+    this.utterance = cue;
+    this.talk.forEach((n) => n.remove());
+    this.talk = [];
+    if (!cue) return;
+    const keys = Array.from(this.entities.keys()).filter((k) => !this.entities.get(k).red);
+    const lines = whispers[Number(this.dream)];
+    for (const [i, pair] of pairs(keys).entries()) {
+      const turn = Number(phase > 4.55);
+      const { at } = this.entities.get(pair[turn]);
+      const bubble = document.createElement("div");
+      bubble.className = "whisper";
+      bubble.textContent = lines[(cycle + i) % lines.length][turn];
+      bubble.style.left = Math.max(76, Math.min(this.w - 76, at.x)) + "px";
+      bubble.style.top = Math.max(32, at.foot - at.size - 5) + "px";
+      this.pieces.append(bubble);
+      this.talk.push(bubble);
+    }
+  }
+
+  draw(now, quiet) {
+    if (!this.state) return;
+    const age = quiet ? 5000 : now - this.since;
+    const t = quiet ? 0 : now / 1000,
+      s = this.state;
+    const progress = clamp(age / this.duration);
+    const bonk = !this.dream && s.status === "terminated";
+    const win = s.status === "survived";
+    if (!quiet || this.lastPaint !== this.since) this.show.draw(t);
+    this.lastPaint = this.since;
+    this.whisper(now, quiet);
+    for (const [key, { at, node, slot, red }] of this.entities) {
+      let x = 0,
+        y = 0,
+        bend = 0,
+        angle = 0;
+      if (!quiet) {
+        bend = (red ? 0.021 : 0.036) * Math.sin(t * (2.1 + slot * 0.36) + key * 3.7);
+        if (!red)
+          angle =
+            0.042 * Math.pow(Math.max(0, Math.sin(0.9 * t + key * 1.6)), 14) * (slot === 2 ? -1 : 1);
+        if (this.arrival) y -= at.size * 0.38 * Math.sin(Math.PI * clamp(age / 540));
+        if (red && this.from !== null && progress < 1 && !bonk) {
+          const old = this.projection.cell(this.from);
+          const u = clamp((progress - 0.16) / 0.63),
+            arc = Math.sin(Math.PI * u);
+          const glide = u * u * (3 - 2 * u);
+          x = (old.x - at.x) * (1 - glide);
+          y = (old.foot - at.foot) * (1 - glide) - arc * at.size * 0.43;
+          bend +=
+            0.16 * Math.sin(Math.PI * clamp(progress / 0.16)) -
+            0.09 * arc +
+            0.15 * Math.sin(Math.PI * clamp((progress - 0.79) / 0.21));
+        }
+        if (bonk && age < 540 && s.impact) {
+          const [r, col] = s.impact;
+          if (red) {
+            const [tx, ty] = this.projection.point(col + 0.5, r + 0.5);
+            const kick =
+              0.42 * Math.sin(Math.PI * clamp(age / 160)) -
+              0.22 * Math.sin(Math.PI * clamp((age - 160) / 350));
+            x = (tx - at.x) * kick;
+            y = (ty - at.y) * kick;
+            bend += Math.abs(kick) * 0.5;
+          } else if (s.pig_hit && key === r * 8 + col) {
+            angle += 0.29 * Math.sin(age / 24) * (1 - age / 540);
+          }
+        }
+        if (red && win) y -= at.size * 0.43 * Math.sin(Math.PI * clamp(age / 2100));
+      }
+      node.style.transform =
+        "translate(" +
+        x +
+        "px," +
+        y +
+        "px) rotate(" +
+        angle +
+        "rad) scale(" +
+        (1 + bend) +
+        "," +
+        (1 - bend) +
+        ")";
+    }
+    this.finale(age, win, bonk);
+  }
+
+  finale(age, win, bonk) {
+    const c = this.c;
+    if (this.dirty) c.clearRect(0, 0, this.w, this.h);
+    this.dirty = false;
+    if (this.show.ended) {
+      this.show.c.clearRect(0, 0, 600, 325);
+      const fade = clamp(age / 1300);
+      const shade = gradient(c, 0, 0, 0, this.h * 0.72, "#17152fd9", "#1c134300");
+      c.globalAlpha = fade;
+      c.fillStyle = shade;
+      c.fillRect(0, 0, this.w, this.h);
+      c.globalAlpha = 1;
+      if (age < 1300)
+        for (let i = 0; i < 28; i++) {
+          spark(
+            c,
+            (this.w * i) / 28,
+            this.h * (0.11 + 0.16 * Math.sin(i) + fade * 0.5),
+            7 * (1 - fade),
+            "#fbeab8",
+          );
+        }
+      this.dirty = true;
+    }
+    if (bonk && age < 1050 && this.state.impact) {
+      const [row, col] = this.state.impact;
+      const [px, py] = this.projection.point(col + 0.5, row + 0.5);
+      const x = Math.max(54, Math.min(this.w - 54, px)),
+        y = Math.min(this.h - 55, py - 24);
+      c.save();
+      c.translate(x, y);
+      c.rotate(-0.15);
+      c.globalAlpha = clamp((1050 - age) / 350);
+      const star = Array.from({ length: 24 }, (_, i) => {
+        const a = (i * Math.PI) / 12,
+          r = i % 2 ? 1 : 1.46;
+        return [Math.cos(a) * r * 45, Math.sin(a) * r * 22];
+      });
+      polygon(c, star, "#ffce4c", "#8f302a", 3);
+      c.font = "bold 21px Grid";
+      c.fillStyle = "#531930";
+      c.textAlign = "center";
+      c.fillText("BONK!", 0, 8);
+      c.restore();
+      this.dirty = true;
+    }
+    if (win && age < 2900) {
+      const f = age / 2900;
+      c.save();
+      c.globalAlpha = Math.sin(Math.PI * f) ** 0.6;
+      for (const { red, at } of this.entities.values()) {
+        if (!red) continue;
+        const { x, foot, size } = at,
+          y = foot - size * (1 + 0.45 * Math.sin(Math.PI * clamp(age / 2100)));
+        for (let i = 0; i < 3; i++)
+          oval(c, x, y - size * i * 0.16, size * (0.48 + 0.2 * i), size * 0.14, null, "#ffe587", 2);
+        for (let i = 0; i < 20; i++) {
+          const a = i * Math.PI * 0.1 + f * 2;
+          spark(
+            c,
+            x + Math.cos(a) * size * (1 + f),
+            y + Math.sin(a) * size * (0.7 + f),
+            size * 0.13,
+            "#fff5c7",
+          );
+        }
+      }
+      for (let i = 0; i < 37; i++)
+        spark(c, (this.w * i) / 37, this.h * (1.1 - 1.3 * f + 0.21 * Math.sin(i * 54)), 8, "#ffdf84");
+      c.restore();
+      this.dirty = true;
+    }
+  }
+}

@@ -2,7 +2,10 @@ import argparse
 import errno
 import json
 import mimetypes
+import shutil
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -174,31 +177,9 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
     files = {
         "/": UI / "index.html",
         **{
-            f"/{name}": UI / name
-            for name in (
-                "style.css",
-                "installations.css",
-                "installation-materials.js",
-                "time-river.js",
-                "salon-visitors.js",
-                "carnival-motion.js",
-                "reverie-motion.js",
-                "app.js",
-                "art.js",
-                "audio.js",
-                "sprites.js",
-                "sans.woff",
-                "sans-bold.woff",
-                "serif.woff",
-                "serif-italic.woff",
-                "mark.png",
-                "reverie-matte.webp",
-                "reverie-lights.webp",
-                "golden-hour-lights.webp",
-                "golden-hour-matte.webp",
-                "concierge.webp",
-                "soda-guest.webp",
-            )
+            f"/{path.name}": path
+            for path in UI.iterdir()
+            if path.is_file() and path.suffix in {".js", ".css", ".woff", ".webp", ".svg"}
         },
         **(sprites or {}),
     }
@@ -274,19 +255,48 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
     return ThreadingHTTPServer((host, port), Handler)
 
 
-def run_desktop(server, url):
+def open_window(url):
+    # A unique profile keeps the process separate from any existing browser.
+    if sys.platform == "linux":
+        for name in ("chromium", "google-chrome", "chromium-browser"):
+            browser = shutil.which(name)
+            if not browser:
+                continue
+            with tempfile.TemporaryDirectory(prefix="midnight-fold-") as profile:
+                result = subprocess.run(
+                    [
+                        browser,
+                        f"--app={url}",
+                        f"--user-data-dir={profile}",
+                        "--window-size=1260,900",
+                        "--disable-background-networking",
+                        "--disable-component-update",
+                        "--disable-sync",
+                        "--no-first-run",
+                        "--no-default-browser-check",
+                    ],
+                    check=False,
+                )
+                if result.returncode == 0:
+                    return
+                break
+
     import webview
 
     gui = {"linux": "qt", "win32": "edgechromium"}.get(sys.platform)
     webview.create_window(
-        "The Midnight Premiere · Reality & Dream",
+        "The Midnight Fold · World Model Grid",
         url,
         width=1260,
-        height=1030,
-        min_size=(420, 560),
-        background_color="#0d1115",
+        height=900,
+        min_size=(360, 540),
+        background_color="#0b101b",
         text_select=True,
     )
+    webview.start(gui=gui, private_mode=True)
+
+
+def run_desktop(server, url):
     worker = Thread(
         target=server.serve_forever,
         kwargs={"poll_interval": 0.1},
@@ -295,7 +305,7 @@ def run_desktop(server, url):
     )
     worker.start()
     try:
-        webview.start(gui=gui, private_mode=True)
+        open_window(url)
     finally:
         server.shutdown()
         worker.join()
@@ -313,9 +323,6 @@ def main():
     )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument(
-        "--legacy", action="store_true", help="Open the earlier pywebview presentation."
-    )
-    parser.add_argument(
         "--serve",
         action="store_true",
         help="Serve the interface without opening a desktop window.",
@@ -323,8 +330,7 @@ def main():
     parser.add_argument(
         "--port",
         type=int,
-        help="Port for the local backend. The native app picks a free port. "
-        "--serve and --legacy prefer 8765.",
+        help="HTTP port (default: 8765, or a free port if occupied).",
     )
     parser.add_argument("--bird-image", type=Path)
     parser.add_argument("--obstacle-image", type=Path)
@@ -335,10 +341,8 @@ def main():
     )
     args = parser.parse_args()
 
-    if not args.serve and not args.legacy and args.host != "127.0.0.1":
-        parser.error(
-            "The native desktop session uses the 127.0.0.1 loopback interface."
-        )
+    if not args.serve and args.host != "127.0.0.1":
+        parser.error("Desktop mode uses the 127.0.0.1 loopback interface.")
     sprites = {}
     auto_cutouts = []
     extensions = (".png", ".jpg", ".jpeg", ".webp")
@@ -379,9 +383,7 @@ def main():
         server = server_for(
             simulation,
             args.host,
-            (8765 if args.legacy or args.serve else 0)
-            if args.port is None
-            else args.port,
+            8765 if args.port is None else args.port,
             sprites,
             cutouts,
         )
@@ -395,12 +397,8 @@ def main():
             if args.serve:
                 print(f"World Model Grid · {url}", flush=True)
                 server.serve_forever()
-            elif args.legacy:
-                run_desktop(server, url)
             else:
-                from .native_viewer import run_native
-
-                run_native(server, url)
+                run_desktop(server, url)
         except FileNotFoundError as exc:
             parser.error(str(exc))
         except KeyboardInterrupt:

@@ -1,0 +1,274 @@
+// All coordinates are CSS pixels. Only backing stores know about DPR.
+export function fit(canvas, w, h) {
+  const scale = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
+  return ctx;
+}
+
+export function polygon(c, points, fill, line, width = 1) {
+  c.beginPath();
+  points.forEach(([x, y]) => c.lineTo(x, y));
+  c.closePath();
+  if (fill) {
+    c.fillStyle = fill;
+    c.fill();
+  }
+  if (line) {
+    c.strokeStyle = line;
+    c.lineWidth = width;
+    c.stroke();
+  }
+}
+
+export function oval(c, x, y, rx, ry, fill, line, width = 1) {
+  c.beginPath();
+  c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  if (fill) {
+    c.fillStyle = fill;
+    c.fill();
+  }
+  if (line) {
+    c.strokeStyle = line;
+    c.lineWidth = width;
+    c.stroke();
+  }
+}
+
+export function gradient(c, x, y, dx, dy, ...stops) {
+  const paint = c.createLinearGradient(x, y, x + dx, y + dy);
+  stops.forEach((s, i) => paint.addColorStop(i / (stops.length - 1), s));
+  return paint;
+}
+
+export function glow(c, x, y, r, color, aspect = 1) {
+  const light = c.createRadialGradient(x, y, 0, x, y, r);
+  light.addColorStop(0, color);
+  light.addColorStop(1, color.slice(0, 7) + "00");
+  c.save();
+  c.translate(x, y);
+  c.scale(1, aspect);
+  c.translate(-x, -y);
+  c.fillStyle = light;
+  c.fillRect(x - r, y - r, r * 2, r * 2);
+  c.restore();
+}
+
+export function spark(c, x, y, r, color) {
+  polygon(
+    c,
+    [
+      [x, y - r],
+      [x + r * 0.13, y - r * 0.18],
+      [x + r * 0.7, y],
+      [x + r * 0.13, y + r * 0.18],
+      [x, y + r],
+      [x - r * 0.13, y + r * 0.18],
+      [x - r * 0.7, y],
+      [x - r * 0.13, y - r * 0.18],
+    ],
+    color,
+  );
+}
+
+export function hash(n) {
+  n = Math.imul(n ^ (n >>> 16), 0x7feb352d);
+  n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
+  return (n ^ (n >>> 16)) >>> 0;
+}
+
+export function project(w, h, dream, overhead) {
+  const width = Math.min(w * (overhead ? 0.76 : 0.796), h * (overhead ? 0.75 : 0.97));
+  const depth = width * (overhead ? 1 : 0.66);
+  const center = w * (dream ? 0.514 : 0.486);
+  const bottom = h * (overhead ? 0.905 : 0.884);
+  const taper = overhead ? 0 : 0.222;
+  function point(col, row) {
+    const v = row / 8;
+    const scale = (1 - taper) / (1 - taper * v);
+    return [center + (col / 8 - 0.5) * width * scale, bottom - depth * (1 - v * scale)];
+  }
+  function cell(key) {
+    const col = key % 8,
+      row = Math.floor(key / 8);
+    const [x, y] = point(col + 0.5, row + 0.5);
+    const size = point(col + 1, row + 0.5)[0] - point(col, row + 0.5)[0];
+    const rise = point(col, row + 1)[1] - point(col, row)[1];
+    return { x, y, size: Math.min(size, rise * 1.36), foot: y + rise * 0.355 };
+  }
+  return { point, cell, center, bottom, width, depth, overhead };
+}
+
+// Cached once per projection. The rim, inlay and feet use the same homography.
+export function table(c, projection, dream, panorama) {
+  const { point, center, bottom, width, depth, overhead } = projection;
+  const top = bottom - depth,
+    unit = width / 500;
+  const rim = dream ? "#ffde98" : "#ffd391";
+  const jewel = dream ? "#9af6ff" : "#72ddcd";
+  const metal = gradient(
+    c,
+    center - width * 0.55,
+    0,
+    width * 1.1,
+    0,
+    "#70412b",
+    "#ffc170",
+    "#744327",
+    "#ffe9a6",
+    "#9a5b35",
+    "#fff6b2",
+    "#965637",
+    "#ffbf6b",
+    "#573222",
+  );
+  function rect(x, y, u, v) {
+    return [point(x, y), point(u, y), point(u, v), point(x, v)];
+  }
+  function frame(p) {
+    return rect(-p, -p, 8 + p, 8 + p);
+  }
+
+  glow(c, center, bottom + 24 * unit, width * 0.68, dream ? "#8b70ffaf" : "#000000fe", 0.132);
+  if (dream) {
+    // A cut crystal suspended above the canal, with a second image underneath.
+    for (let i = 0; i < 25; i++) {
+      const x = center + ((i - 12) * width) / 24;
+      glow(c, x, bottom + 28 * unit, 13 * unit, i % 3 ? "#9d7bff88" : "#ffcafa99", 2.6);
+    }
+    oval(c, center, bottom + 39 * unit, width * 0.38, 13 * unit, null, "#e3baff77");
+  }
+  const face = frame(0.212);
+  const lip = (overhead ? 7 : 21) * unit;
+  const edge = (n, i) => [face[i][0], face[i][1] + n * lip];
+  for (let i = 1; i <= 3; i++) {
+    const j = (i + 1) % 4;
+    polygon(
+      c,
+      [edge(0, i), edge(0, j), edge(1, j), edge(1, i)],
+      dream
+        ? gradient(c, 0, bottom, 0, lip, "#edb4ff", "#554286", "#1a1e55", "#94e6ff")
+        : gradient(c, 0, bottom, 0, lip, "#70422b", "#1c2b2c", "#071b23", "#482822"),
+      metal,
+      2 * unit,
+    );
+  }
+  for (let i = 0; i < 32; i++) {
+    const x = edge(0, 3)[0] + ((edge(0, 2)[0] - edge(0, 3)[0]) * i) / 32;
+    const dx = (edge(0, 2)[0] - edge(0, 3)[0]) / 32,
+      y = edge(0, 3)[1];
+    if (dream) {
+      polygon(
+        c,
+        [
+          [x, y],
+          [x + dx, y],
+          [x + dx / 2, y + lip * (i % 4 ? 1 : 1.44)],
+        ],
+        i % 2 ? "#94dcff40" : "#fad1ff4a",
+        "#e7caff77",
+        0.75,
+      );
+    } else {
+      c.fillStyle = metal;
+      c.fillRect(x, y, 1.6 * unit, lip);
+      if (!(i % 4)) c.fillRect(x - 4 * unit, y, 9 * unit, lip);
+    }
+  }
+  polygon(c, face, metal, rim, 1.5 * unit);
+  polygon(c, frame(0.173), dream ? "#332656" : "#142529", "#331e1b", 2 * unit);
+  polygon(c, frame(0.1), metal, rim, unit);
+  polygon(c, frame(0.065), dream ? "#73699d" : "#051b22", "#151429", 1.4 * unit);
+  const stone = dream
+    ? ["#705891", "#424778", "#566b98", "#423867"]
+    : ["#15414a", "#0a2430", "#123942", "#091e2a"];
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const odd = (row + col) % 2,
+        cell = rect(col, row, col + 1, row + 1);
+      const facet = gradient(c, ...cell[0], 0, cell[3][1] - cell[0][1], stone[odd], stone[odd + 2]);
+      polygon(c, cell, facet, dream ? "#ffdcfb92" : "#d8b37696", 1.1 * unit);
+      polygon(
+        c,
+        [cell[0], cell[1], point(col + 1, row + 0.045), point(col, row + 0.045)],
+        dream ? "#efffff28" : "#090e18a6",
+      );
+      const [x, y] = point(col + 0.5, row + 0.5);
+      if (!dream) {
+        // Branching mineral veins with no runtime randomness.
+        for (let i = 0; i < 15; i++) {
+          let u = hash(551 * row + col * 33 + i) / 2 ** 32,
+            v = hash(i + col * 35) / 2 ** 32;
+          c.beginPath();
+          c.moveTo(...point(col + u, row + v));
+          for (let n = 0; n < 6; n++) {
+            u += 0.036;
+            v += ((hash(n + i * 54 + row * 954) % 11) - 3) * 0.016;
+            if (u > 1 || v < 0 || v > 1) break;
+            c.lineTo(...point(col + u, row + v));
+          }
+          c.strokeStyle = "#a4efff15";
+          c.lineWidth = unit * 0.7;
+          c.stroke();
+        }
+      } else {
+        glow(c, x, y, 26 * unit, "#d6faff1c", 0.75);
+      }
+    }
+  }
+  c.save();
+  polygon(c, frame(0));
+  c.clip();
+  c.globalCompositeOperation = "screen";
+  c.globalAlpha = dream ? 0.42 : 0.18;
+  const half = panorama.width / 2;
+  c.translate(center, top + depth);
+  c.scale(1, -1);
+  c.drawImage(panorama, dream ? half : 0, 0, half, panorama.height * 0.7, -width / 2, 0, width, depth);
+  c.restore();
+  for (let i = 0; i <= 8; i++) {
+    for (let j = 0; j <= 8; j++) {
+      const [x, y] = point(i, j);
+      spark(c, x, y, (dream ? 3.6 : 2.1) * unit, dream ? "#fff8f9" : "#ffe5ae");
+    }
+    if (overhead && i < 8) {
+      c.fillStyle = "#fff5d9";
+      c.font = "bold " + Math.max(10, 13 * unit) + "px Grid";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(i, ...point(i + 0.5, -0.41));
+      c.fillText(i, ...point(-0.42, i + 0.5));
+    }
+  }
+  for (const [x, y] of frame(0.148)) {
+    oval(c, x, y, 8 * unit, 6 * unit, metal, rim);
+    oval(c, x, y, 5 * unit, 3.5 * unit, dream ? "#c052bf" : "#166558", jewel);
+    spark(c, x - 2 * unit, y - unit, 3 * unit, "#ffffff");
+  }
+  if (!overhead) {
+    const y = edge(0.54, 3)[1];
+    c.save();
+    c.translate(center, y);
+    c.scale(unit, unit);
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 25,
+        r = i === 0 ? 17 : 7;
+      polygon(
+        c,
+        [
+          [x - r * 1.5, 0],
+          [x, -r],
+          [x + r * 1.5, 0],
+          [x, r],
+        ],
+        "#17202e",
+        rim,
+        1.5,
+      );
+      spark(c, x, 0, r * 0.76, jewel);
+    }
+    c.restore();
+  }
+}

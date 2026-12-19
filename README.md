@@ -107,14 +107,14 @@ Luồng này nạp `model-m-single:v3` từ project `World-model-grid-model-m`, 
 
 ## Demo Reality & Dream
 
-`graphic.py` mở cửa sổ desktop **The Beautiful Madness · World Model Grid** để quan sát cùng một Controller trong hai môi trường. **Reality** encode observation thật bằng Model V rồi thực hiện action trong `GridEnv8x8`. **Dream** bắt đầu từ cùng latent, sau đó dùng dự đoán của Model M cho bước kế tiếp và decode latent để hiển thị.
+`graphic.py` mở cửa sổ desktop **The Midnight Fold · World Model Grid** để quan sát cùng một Controller trong hai môi trường. **Reality** encode observation thật bằng Model V rồi thực hiện action trong `GridEnv8x8`. **Dream** bắt đầu từ cùng latent, sau đó dùng dự đoán của Model M cho bước kế tiếp và decode latent để hiển thị.
 
-Bản dựng 3D **The Beautiful Madness** đặt hai grid trong The Reverie và Golden Hour. Chọn **Perspective** để quan sát các nhân vật quanh bàn hoặc **Inspection** để đọc từng ô từ trên xuống. [Điều khiển và tài nguyên của demo](docs/graphic-demo.md)
+Bản 2D **The Midnight Fold** đặt bàn đá của The Reverie cạnh mặt kính treo trên kênh Golden Hour. Các trang sổ ở giữa tách thành chim giấy. Chọn **Perspective** để xem cả cảnh hoặc **Overhead** để đối chiếu từng ô theo hàng và cột. [Điều khiển và tài nguyên của demo](docs/graphic-demo.md)
 
 - **Independent (Độc lập)** chọn action riêng từ state của mỗi thế giới. Khi một bên kết thúc, bên còn lại tiếp tục.
 - **Synchronized (Đồng bộ)** dùng action của Reality cho cả hai bên để so sánh cùng một chuỗi hành động. Phần so sánh kết thúc khi Reality hết action.
 
-Cài Godot 4.7 bản editor và đặt lệnh `godot` vào PATH, hoặc đặt `GODOT_BIN` trỏ tới file thực thi. Sau đó cài dependencies và tạo thư mục checkpoint:
+Cài dependencies và tạo thư mục checkpoint trước khi chạy offline.
 
 ```bash
 uv sync --locked
@@ -127,7 +127,7 @@ mkdir -p weights
 uv run graphic.py
 ```
 
-Sau bước chuẩn bị, demo chạy offline. Đóng cửa sổ để dừng cả demo và server localhost. Để mở bản **The River of Time** bằng pywebview, dùng `uv run graphic.py --legacy`. Lệnh `uv run graphic.py --serve` phục vụ API và giao diện web qua localhost. [Hướng dẫn chạy demo](docs/graphic-demo.md)
+Sau bước chuẩn bị, demo chạy offline. Đóng cửa sổ để dừng cả demo và server localhost. Lệnh `uv run graphic.py --serve` phục vụ API và giao diện web qua localhost. [Hướng dẫn chạy demo](docs/graphic-demo.md)
 
 ## Kho lưu trữ thí nghiệm
 
@@ -158,6 +158,6 @@ Thử tách bản đồ vật cản bất biến khỏi phần trạng thái tha
 - `src/world_model_grid/model_v.py` huấn luyện và đánh giá autoencoder.
 - `src/world_model_grid/model_m.py` huấn luyện mô hình dynamics.
 - `src/world_model_grid/dream_train.py` triển khai Controller và CEM. `src/world_model_grid/evaluate.py` dành cho phần đánh giá policy.
-- `graphic.py` ở thư mục gốc khởi chạy demo. `src/world_model_grid/graphic.py` quản lý hai lượt mô phỏng. Client Godot nằm trong `native/`, còn giao diện web cũ nằm trong `graphic_ui/`.
+- `graphic.py` ở thư mục gốc khởi chạy demo. `src/world_model_grid/graphic.py` quản lý hai lượt mô phỏng. Phần hiển thị 2D nằm trong `src/world_model_grid/graphic_ui/`.
 - `tests/test_env.py` kiểm thử môi trường. `tests/test_graphic.py` kiểm thử vòng đời hai thế giới và server desktop.
 - `docs/archive/` lưu các báo cáo và hình ảnh thí nghiệm cũ.

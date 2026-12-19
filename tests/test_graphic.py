@@ -164,6 +164,7 @@ def test_desktop_loop_owns_backend_lifetime(monkeypatch):
         with urlopen(visited[0] + "/api/state", timeout=2) as response:
             assert response.status == 200
 
+    monkeypatch.setattr("world_model_grid.graphic.shutil.which", lambda _: None)
     monkeypatch.setitem(
         sys.modules,
         "webview",
