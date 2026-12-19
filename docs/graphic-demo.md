@@ -91,3 +91,22 @@ uv run --with playwright python tests/measure_graphic.py --port 8765 --output /t
 ```
 
 Mỗi lần đo dùng thư mục output mới. Script reset server về seed 42, chạy Independent với âm thanh và chuyển động bật, sau đó dùng seed 0 để kiểm tra va chạm. Giữ cửa sổ hiển thị suốt lượt đo. Có thể truyền `--software` cho script để so sánh khi buộc Chromium dựng bằng CPU. `report.json` chứa số đo tổng hợp. Mỗi dòng dữ liệu trong các mảng JSON còn lại ghi thời gian từ đầu mẫu, khoảng cách giữa hai callback tính bằng ms, bước Reality và bước Dream.
+
+### Kết quả trên máy Cloud Linux
+
+Bản giao diện `7a0b90a` chạy trên Debian 13, CPU AMD EPYC 9V74 giới hạn 2 vCPU, không có GPU phần cứng. Chromium 156.0.8078.79 ở chế độ app, màn hình 1364×1024, 60,01 Hz. Cửa sổ mặc định yêu cầu 1260×900, viewport thực 1180×812, DPR 1. Dùng Python 3.14, PyTorch 2.15.0 CPU, các file tác giả cung cấp gồm Model V epoch 216, Model M single epoch 98 và Controller. Tất cả hiệu ứng bật, Independent, Perspective. Đo riêng với lượt ghi hình.
+
+Bảng dưới ghi nhịp callback `requestAnimationFrame` ở lượt Chromium mặc định, chưa đo thời điểm compositor đưa từng frame lên màn hình. Hai hàng kết thúc là phần trích trong mẫu 4×. Hai cột cuối đếm khoảng frame dài hơn ngưỡng.
+
+| Pha | Giây | Bước cuối Reality / Dream | FPS | p95 ms | p99 ms | >25 ms | >50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Idle | 10,01 | 0 / 0 | 57,82 | 16,8 | 49,9 | 10 | 2 |
+| 1× | 12,01 | 19 / 19 | 57,02 | 16,8 | 33,4 | 16 | 5 |
+| 4× | 20,01 | 100 / 21 | 56,82 | 16,8 | 50,0 | 32 | 9 |
+| Dream kết thúc | 1,70 | 30 / 21 | 58,25 | 16,8 | 49,9 | 2 | 0 |
+| Reality đạt 100 | 3,10 | 100 / 21 | 58,72 | 16,8 | 50,0 | 2 | 0 |
+| Va chạm, seed 0 | 4,02 | 2 / 3 | 57,77 | 16,8 | 33,3 | 8 | 0 |
+
+15 giây đầu ở 4× đạt 56,02 FPS, Reality đi được 93 bước. Kết quả còn dao động. Một lượt có truy vấn WebGL nhận diện SwiftShader đạt 56,42 / 51,36 / 53,72 FPS ở Idle / 1× / 4×. Lượt ép dựng bằng CPU đạt 55,42 / 56,85 / 58,41 FPS. Chưa đạt 60 FPS ổn định. Chưa đo trên RTX 5080, Windows hay macOS.
+
+Đã kiểm tra 844 lần hiển thị với cả hai góc nhìn, đối chiếu 108.032 ô và 19.790 vị trí sprite với chuyển động giảm để đọc tọa độ chân. Không có lỗi JS hoặc request ra ngoài localhost trong lượt này. Đã kiểm tra đổi mode, đổi map liên tiếp, Replay, ảnh thay thế và bố cục từ 320 đến 1920 px. Đã thử đóng cửa sổ khi 8765 bận và xác nhận cổng phụ được giải phóng.
