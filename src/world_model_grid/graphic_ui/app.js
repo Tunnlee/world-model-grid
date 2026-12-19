@@ -54,8 +54,11 @@ function renderControls() {
   for (const id of ["play", "step", "replay", "new"]) $(id).disabled = !ready;
   $("play").disabled = !ready || final;
   $("step").disabled = !ready || final || busy;
-  $("play").querySelector("b").textContent = playing ? "Pause" : "Play";
-  icon($("play").firstElementChild, playing ? "pause" : "play");
+  const label = playing ? "Pause" : "Play";
+  if ($("play").querySelector("b").textContent !== label) {
+    $("play").querySelector("b").textContent = label;
+    icon($("play").firstElementChild, playing ? "pause" : "play");
+  }
   $("motion").setAttribute("aria-pressed", quiet);
   $("motion").title = quiet ? "Restore motion" : "Reduce motion";
   $("mode").disabled = !ready;
@@ -77,11 +80,8 @@ function apply(next, reset) {
   if (final) {
     playing = false;
     const { reality: a, dream: b } = next;
-    $("summary").textContent =
-      "Dream − Reality     ·     Steps " +
-      signed(b.step - a.step) +
-      "     ·     Total reward " +
-      signed(b.total - a.total);
+    $("summary").lastElementChild.textContent =
+      "Steps " + signed(b.step - a.step) + "     ·     Total reward " + signed(b.total - a.total);
   }
 }
 
@@ -153,6 +153,7 @@ function reset(nextSeed, nextMode, sound) {
 
 function resize() {
   if (!ready) return;
+  document.body.classList.toggle("quiet", quiet);
   fold.resize();
   for (const r of realms) r.resize($("view").value === "overhead");
   draw(performance.now());

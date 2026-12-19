@@ -207,8 +207,8 @@ def test_chromium_desktop_uses_disposable_app_profile(monkeypatch):
 
 
 def test_local_assets_are_served_without_exposing_other_files():
-    from urllib.error import HTTPError
     from threading import Thread
+    from urllib.error import HTTPError
 
     import pytest
 

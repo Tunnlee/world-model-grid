@@ -101,6 +101,9 @@ export class Realm {
     const find = (q) => this.root.querySelector(q);
     this.stage = find(".stage");
     this.pieces = find(".pieces");
+    this.shimmer = document.createElement("div");
+    this.shimmer.className = "shimmer";
+    this.stage.prepend(this.shimmer);
     this.caption = find(".caption");
     this.status = find(".status");
     this.track = find(".track div");
@@ -154,6 +157,11 @@ export class Realm {
       const node = puppet(sprite, at.size, this.dream, red);
       node.dataset.key = key;
       node.dataset.slot = slot;
+      if (!red) {
+        node.style.setProperty("--cycle", 4.5 - slot * 0.44 + (key % 5) * 0.1 + "s");
+        node.style.setProperty("--delay", -(key % 13) * 0.41 + "s");
+        node.style.setProperty("--tilt", slot === 2 ? "-3deg" : "3deg");
+      }
       node.style.left = at.x - at.size * 0.58 + "px";
       node.style.top = at.foot - at.size * 1.16 + "px";
       node.style.zIndex = String(1 + (key >> 3));
@@ -204,6 +212,8 @@ export class Realm {
     this.arrival = reset;
     this.settled = false;
     this.show.ended = this.dream && s.status === "terminated";
+    this.pieces.classList.toggle("still", this.show.ended);
+    this.shimmer.hidden = this.show.ended;
     if (reset || s.grid.flat().some((v, i) => v !== old.grid[i >> 3][i % 8])) this.rebuild();
     const [step, action, reward, total] = this.metrics;
     step.querySelector("b").textContent = s.step;
@@ -236,13 +246,14 @@ export class Realm {
   report(playing, finished) {
     const s = this.state;
     this.status.dataset.state = s.status === "running" && playing ? "playing" : s.status;
-    this.status.textContent =
+    const message =
       ending(this.dream, s) +
       (s.status === "running"
         ? (playing ? "Playing" : "Paused") + (this.dream ? " · Predicted" : " · Actual")
         : finished
           ? ""
           : " · Waiting");
+    if (this.status.textContent !== message) this.status.textContent = message;
   }
 
   whisper(now, quiet) {
@@ -288,7 +299,7 @@ export class Realm {
   }
 
   draw(now, quiet) {
-    if (!this.state) return;
+    if (!this.state || this.settled) return;
     const age = quiet ? 5000 : now - this.since;
     const t = quiet ? 0 : now / 1000,
       s = this.state;
@@ -298,16 +309,22 @@ export class Realm {
     if (!quiet || this.lastPaint !== this.since) this.show.draw(t, age);
     this.lastPaint = this.since;
     this.whisper(now, quiet);
-    for (const [key, { at, node, slot, red }] of this.entities) {
+    for (const [key, { at, node, red }] of this.entities) {
+      if (!red) {
+        const hit = bonk && s.pig_hit && s.impact && key === s.impact[0] * 8 + s.impact[1];
+        const idle = !quiet && !(age < 540 && (this.arrival || hit));
+        if (node.classList.contains("idle") !== idle) node.classList.toggle("idle", idle);
+        if (idle) {
+          if (node.style.transform) node.style.transform = "";
+          continue;
+        }
+      }
       let x = 0,
         y = 0,
         bend = 0,
         angle = 0;
       if (!quiet) {
-        bend = (red ? 0.021 : 0.036) * Math.sin(t * (2.1 + slot * 0.36) + key * 3.7);
-        if (!red)
-          angle =
-            0.042 * Math.pow(Math.max(0, Math.sin(0.9 * t + key * 1.6)), 14) * (slot === 2 ? -1 : 1);
+        if (red) bend = 0.021 * Math.sin(t * 2.1 + key * 3.7);
         if (this.arrival) y -= at.size * 0.38 * Math.sin(Math.PI * clamp(age / 540));
         if (red && this.from !== null && progress < 1 && !bonk) {
           const old = this.projection.cell(this.from);

@@ -280,6 +280,8 @@ section {
   width: 16%;
   bottom: var(--hud);
   z-index: 2;
+}
+#page {
   mask-image: linear-gradient(black 92%, transparent);
 }
 #dream::after {
@@ -369,12 +371,28 @@ dd b {
   font-weight: 400;
 }
 #summary {
-  border-top: 1px solid var(--hair);
-  font-size: 13px;
-  padding: 8px 14px;
-  text-align: center;
-  color: var(--gold);
+  min-width: 210px;
+  text-align: left;
+  font-size: 12px;
+  padding-right: 14px;
+  line-height: 1.6;
+  color: #fff6e4;
 }
+#summary:not([hidden]) ~ :is(#play, #step) {
+  display: none;
+}
+@media (max-width: 740px) {
+  #summary {
+    min-width: 0;
+    padding: 0;
+    font-size: 10px;
+  }
+  #summary small {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+}
+
 footer {
   border-top: 1px solid var(--hair);
   min-height: 78px;
@@ -559,6 +577,8 @@ dialog label {
     top: 50%;
     height: 16vw;
     transform: translateY(-34%);
+  }
+  #page {
     mask-image: none;
   }
   .hud {
@@ -711,4 +731,55 @@ dialog label {
   .stage {
     min-height: 340px;
   }
+}
+
+/* Breathe on the compositor. Impact and arrival take over the transform only
+   during their own gesture. The final Dream frame can then stand still. */
+@keyframes breathe {
+  0%,
+  50%,
+  100% {
+    transform: scale(0.973, 1.027);
+  }
+  25%,
+  75% {
+    transform: scale(1.03, 0.97);
+  }
+  82% {
+    transform: scale(1.012, 0.988) rotate(var(--tilt));
+  }
+}
+body:not(.quiet) .pieces:not(.still) .idle {
+  animation: breathe var(--cycle) ease-in-out var(--delay) infinite;
+}
+.stage .shimmer {
+  position: absolute;
+  width: 6%;
+  height: 22%;
+  top: 53%;
+  left: 1%;
+  background: linear-gradient(105deg, transparent 18%, #ffedb096 48%, transparent 65%);
+  mask-image: linear-gradient(transparent, black, transparent);
+  pointer-events: none;
+}
+#dream .shimmer {
+  left: auto;
+  right: 1%;
+  background: linear-gradient(72deg, transparent 20%, #facaeea3 50%, transparent 65%);
+}
+@keyframes ripple {
+  from {
+    transform: translate(-25%, -6%) skewY(14deg) scaleX(0.3);
+    opacity: 0.25;
+  }
+  to {
+    transform: translate(40%, 10%) skewY(-16deg) scaleX(1);
+    opacity: 1;
+  }
+}
+body:not(.quiet) .shimmer {
+  animation: ripple 3.6s ease-in-out infinite alternate;
+}
+body:not(.quiet) #dream .shimmer {
+  animation-duration: 2.3s;
 }

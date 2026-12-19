@@ -219,12 +219,13 @@ export class Theatre {
     this.c.clearRect(0, 0, 600, 330);
   }
   draw(t, age) {
+    if (this.overhead) return;
     const fade = this.ended ? clamp(age / 1300) : 0;
     if (fade === 1 && this.dark) return;
     this.dark = fade === 1;
     const c = this.c;
     this.clear();
-    if (this.dark || this.overhead) return;
+    if (this.dark) return;
     c.globalAlpha = 1 - fade;
     this.paint(c, t, this.aspect, fade);
     c.globalAlpha = 1;
