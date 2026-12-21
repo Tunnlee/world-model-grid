@@ -233,7 +233,7 @@ class DreamTrainer:
                 self.pop_size, self.n_state, config.LATENT_DIM
             )  # (1000,64,16)
 
-            done = pred_t.flatten() > 0.0
+            done = pred_t.flatten() >= 0.0
             alive_mask = torch.where(done, 0.0, alive_mask)
 
         return total_reward.reshape(self.pop_size, self.n_state).mean(
