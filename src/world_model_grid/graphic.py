@@ -2,7 +2,10 @@ import argparse
 import errno
 import json
 import mimetypes
+import shutil
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,6 +23,14 @@ from .model_v import ModelV
 
 UI = Path(__file__).with_name("graphic_ui")
 MODES = ("independent", "synchronized")
+
+
+@dataclass(frozen=True)
+class Prediction:
+    latent: torch.Tensor
+    reward: float
+    terminated: bool
+    probability: float
 
 
 class Models:
@@ -43,8 +54,11 @@ class Models:
 
     def predict(self, latent, action):
         next_latent, reward, logit = self.dynamics(latent, self.actions[action])
-        # DreamTrainer uses a strict comparison at zero.
-        return next_latent, float(reward.item()), bool(logit.item() > 0)
+        # Preserve the viewer’s strict threshold. Training uses >= 0.
+        return Prediction(
+            next_latent, float(reward.item()), logit.item() > 0,
+            float(logit.sigmoid().item()),
+        )
 
 
 @dataclass
@@ -56,6 +70,7 @@ class World:
     action: int | None = None
     status: str = "running"
     risk: bool = False
+    termination_probability: float | None = None
     impact: list[int] | None = None
     pig_hit: bool = False
 
@@ -69,6 +84,28 @@ class World:
             self.status = "terminated"
         elif truncated or self.step == config.MAX_STEPS_PER_EPISODE:
             self.status = "survived"
+
+
+def compare_grids(reality, dream):
+    """Count each differing decoded cell once, including agent/pig swaps."""
+    extra, missing, agent = [], [], []
+    for r, (real_row, dream_row) in enumerate(zip(reality, dream, strict=True)):
+        for c, (actual, decoded) in enumerate(zip(real_row, dream_row, strict=True)):
+            if actual == decoded:
+                continue
+            if decoded == 1:
+                extra.append([r, c])
+            elif actual == 1:
+                missing.append([r, c])
+            else:
+                agent.append([r, c])
+    return {
+        "cells": sum(map(len, reality)),
+        "different": len(extra) + len(missing) + len(agent),
+        "extra": extra,
+        "missing": missing,
+        "agent_only": agent,
+    }
 
 
 class Simulation:
@@ -86,8 +123,17 @@ class Simulation:
         self.dream_latent = self.models.encode(self.reality_state)
         self.reality = World(self.reality_state.argmax(0).tolist())
         self.dream = World(self.models.decode(self.dream_latent))
+        self.discrepancy_history = []
+        self.record_discrepancy()
         self.plan()
         return self.snapshot()
+
+    def record_discrepancy(self):
+        self.discrepancy = None
+        if self.mode != "synchronized" or self.reality.step != self.dream.step:
+            return
+        self.discrepancy = compare_grids(self.reality.grid, self.dream.grid)
+        self.discrepancy_history.append(self.discrepancy["different"])
 
     def plan(self):
         self.reality_plan = None
@@ -95,19 +141,24 @@ class Simulation:
         if self.reality.status == "running":
             latent = self.models.encode(self.reality_state)
             self.reality_plan = self.models.action(latent)
-            self.reality.risk = self.models.predict(latent, self.reality_plan)[2]
+            self.reality_prediction = self.models.predict(latent, self.reality_plan)
+            self.reality.risk = self.reality_prediction.terminated
         if self.dream.status == "running":
             action = (
                 self.reality_plan
                 if self.mode == "synchronized"
                 else self.models.action(self.dream_latent)
             )
-            self.dream_plan = (action, *self.models.predict(self.dream_latent, action))
-            self.dream.risk = self.dream_plan[-1]
+            self.dream_plan = action
+            self.dream_prediction = self.models.predict(self.dream_latent, action)
+            self.dream.risk = self.dream_prediction.terminated
 
     @torch.inference_mode()
     def step(self):
+        if self.reality_plan is None and self.dream_plan is None:
+            return self.snapshot()
         if self.reality_plan is not None:
+            self.reality.termination_probability = self.reality_prediction.probability
             action = self.reality_plan
             row, col = self.env.agent_position
             dr, dc = config.ACTION_MAP[action]
@@ -121,15 +172,20 @@ class Simulation:
                 self.reality.impact = [int(coordinate) for coordinate in target]
                 self.reality.pig_hit = self.env.is_collision(*target)
         if self.dream_plan is not None:
-            action, self.dream_latent, reward, terminated = self.dream_plan
+            prediction = self.dream_prediction
+            self.dream_latent = prediction.latent
+            self.dream.termination_probability = prediction.probability
             grid = self.models.decode(self.dream_latent)
-            self.dream.advance(grid, action, reward, terminated)
+            self.dream.advance(
+                grid, self.dream_plan, prediction.reward, prediction.terminated
+            )
         if (
             self.mode == "synchronized"
             and self.reality.status != "running"
             and self.dream.status == "running"
         ):
             self.dream.status = "cutoff"
+        self.record_discrepancy()
         self.plan()
         return self.snapshot()
 
@@ -138,6 +194,8 @@ class Simulation:
             "seed": self.seed,
             "mode": self.mode,
             "limit": config.MAX_STEPS_PER_EPISODE,
+            "discrepancy": self.discrepancy,
+            "discrepancy_history": self.discrepancy_history.copy(),
             "reality": vars(self.reality).copy(),
             "dream": vars(self.dream).copy(),
         }
@@ -173,30 +231,12 @@ def load_models(args):
 def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
     files = {
         "/": UI / "index.html",
+        "/fold": UI / "index.html",
         **{
-            f"/{name}": UI / name
-            for name in (
-                "style.css",
-                "installations.css",
-                "installation-materials.js",
-                "living-veil.js",
-                "carnival-motion.js",
-                "reverie-motion.js",
-                "app.js",
-                "art.js",
-                "audio.js",
-                "sprites.js",
-                "sans.woff",
-                "sans-bold.woff",
-                "serif.woff",
-                "serif-italic.woff",
-                "mark.png",
-                "reverie-matte.webp",
-                "reverie-lights.webp",
-                "golden-hour-lights.webp",
-                "golden-hour-matte.webp",
-                "living-veil.webp",
-            )
+            f"/{path.name}": path
+            for path in UI.iterdir()
+            if path.is_file()
+            and path.suffix in {".js", ".css", ".woff", ".webp", ".svg"}
         },
         **(sprites or {}),
     }
@@ -272,19 +312,48 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
     return ThreadingHTTPServer((host, port), Handler)
 
 
-def run_desktop(server, url):
+def open_window(url):
+    # A unique profile keeps the process separate from any existing browser.
+    if sys.platform == "linux":
+        for name in ("chromium", "google-chrome", "chromium-browser"):
+            browser = shutil.which(name)
+            if not browser:
+                continue
+            with tempfile.TemporaryDirectory(prefix="midnight-fold-") as profile:
+                result = subprocess.run(
+                    [
+                        browser,
+                        f"--app={url}",
+                        f"--user-data-dir={profile}",
+                        "--window-size=1260,900",
+                        "--disable-background-networking",
+                        "--disable-component-update",
+                        "--disable-sync",
+                        "--no-first-run",
+                        "--no-default-browser-check",
+                    ],
+                    check=False,
+                )
+                if result.returncode == 0:
+                    return
+                break
+
     import webview
 
     gui = {"linux": "qt", "win32": "edgechromium"}.get(sys.platform)
     webview.create_window(
-        "The Midnight Premiere · Reality & Dream",
+        "The Midnight Fold · World Model Grid",
         url,
         width=1260,
-        height=1030,
-        min_size=(420, 560),
-        background_color="#0d1115",
+        height=900,
+        min_size=(360, 540),
+        background_color="#0b101b",
         text_select=True,
     )
+    webview.start(gui=gui, private_mode=True)
+
+
+def run_desktop(server, url):
     worker = Thread(
         target=server.serve_forever,
         kwargs={"poll_interval": 0.1},
@@ -293,7 +362,7 @@ def run_desktop(server, url):
     )
     worker.start()
     try:
-        webview.start(gui=gui, private_mode=True)
+        open_window(url)
     finally:
         server.shutdown()
         worker.join()
@@ -329,6 +398,8 @@ def main():
     )
     args = parser.parse_args()
 
+    if not args.serve and args.host != "127.0.0.1":
+        parser.error("Desktop mode uses the 127.0.0.1 loopback interface.")
     sprites = {}
     auto_cutouts = []
     extensions = (".png", ".jpg", ".jpeg", ".webp")
@@ -385,6 +456,8 @@ def main():
                 server.serve_forever()
             else:
                 run_desktop(server, url)
+        except FileNotFoundError as exc:
+            parser.error(str(exc))
         except KeyboardInterrupt:
             pass
 

@@ -102,8 +102,8 @@ export function cutout(source, kind) {
 function upscaleSprite(source) {
   const width = source.naturalWidth ?? source.width;
   const height = source.naturalHeight ?? source.height;
-  const scale = 256 / Math.max(width, height);
-  if (scale <= 1) return source;
+  const scale = Math.max(1, 256 / Math.max(width, height));
+  if (scale <= 1 && source instanceof HTMLCanvasElement) return source;
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);

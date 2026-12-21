@@ -271,7 +271,7 @@ Phần đánh giá này sẽ được triển khai trong `evaluate.py`.
 
 ## Reality & Dream
 
-*The Midnight Premiere*
+*The Midnight Fold · World Model Grid*
 
 Trong quá trình huấn luyện, tôi chủ yếu quan sát model thông qua loss, metric và các biểu đồ trên W&B. Tuy nhiên, khi sử dụng một world model, tôi cũng muốn trực tiếp nhìn thấy môi trường mà agent đang tưởng tượng.
 
@@ -301,7 +301,15 @@ Bằng cách bắt đầu từ cùng một trạng thái và sử dụng cùng m
 
 Đây là chế độ tôi muốn sử dụng khi quan sát sai số tích lũy qua các bước rollout. Phần so sánh kết thúc khi Reality không còn action để cung cấp.
 
+**Show Discrepancy** bật mặc định trong Synchronized. Trên bàn Dream, viền đỏ có dấu cộng đánh dấu Piggy thừa. Bóng xanh có dấu trừ chỉ vị trí Piggy bị thiếu. Viền vàng chỉ ô khác nhau giữa agent và ô trống. Mỗi ô khác nhãn được tính đúng một lần trong **State discrepancy**, kể cả khi agent và Piggy đổi chỗ. Mẫu số là 64 ô. Độ rộng phân nhánh của dòng sông tăng theo căn bậc hai của tỷ lệ này. Trong Independent, chuyển động của dòng sông chỉ mang tính trang trí.
+
+**Research View** hiển thị số ô lệch theo từng bước. Di chuột hoặc dùng phím mũi tên trên biểu đồ để xem từng mẫu. Bước 0 đo sai số tái dựng của Model V. Các bước tiếp theo bao gồm cả sai số rollout và giải mã. Nếu Dream kết thúc trước, biểu đồ dừng ở bước chung cuối cùng và lớp so sánh tắt khi Reality đi tiếp.
+
+**Predicted termination probability** là sigmoid của logit từ Model M cho action vừa thực hiện. Phía Reality dùng latent encode từ observation thật trước action, phía Dream dùng latent của rollout trước action. Bước 0 chưa có dự đoán cho action đã thực hiện. Cảnh báo trên đầu bàn cờ dành cho action kế tiếp. Reality vẫn kết thúc theo environment, còn Dream dùng điều kiện logit lớn hơn 0.
+
 ### Visual design
+
+Bản 2D **The Midnight Fold** đặt bàn đá của The Reverie cạnh mặt kính treo trên kênh Golden Hour. Dòng sông thời gian chạy qua cuốn sách ở giữa. Các nhánh sáng phía Dream tan thành chim giấy. Chọn **Perspective** để xem cả cảnh hoặc **Overhead** để đối chiếu từng ô theo hàng và cột. [Điều khiển và tài nguyên của demo](docs/graphic-demo.md)
 
 Phần giao diện lấy cảm hứng từ Penacony trong *Honkai: Star Rail*.
 
@@ -424,10 +432,12 @@ world-model-grid/
 │       ├── model_m.py
 │       ├── dream_train.py
 │       ├── evaluate.py
-│       └── graphic.py
-├── graphic_ui/
+│       ├── graphic.py
+│       └── graphic_ui/
 ├── graphic.py
 ├── tests/
+│   ├── graphic_ui.test.mjs
+│   ├── measure_graphic.py
 │   ├── test_env.py
 │   └── test_graphic.py
 ├── docs/
