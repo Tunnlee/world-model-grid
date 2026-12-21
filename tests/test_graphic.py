@@ -225,16 +225,16 @@ def test_local_assets_are_served_without_exposing_other_files():
         thread.start()
         try:
             for file in UI.iterdir():
-                if file.suffix in {".js", ".woff", ".css", ".svg", ".webp", ".html", ".png"}:
-                    route = {"index.html": "/", "fold.html": "/fold"}.get(
-                        file.name, "/" + file.name
-                    )
+                if file.suffix in {".js", ".woff", ".css", ".svg", ".webp", ".html"}:
+                    route = "/" if file.name == "index.html" else "/" + file.name
                     with urlopen(origin + route, timeout=2) as response:
                         assert response.read() == file.read_bytes()
                         assert (
                             "default-src 'self'"
                             in response.headers["Content-Security-Policy"]
                         )
+            with urlopen(origin + "/fold", timeout=2) as response:
+                assert response.read() == (UI / "index.html").read_bytes()
             with pytest.raises(HTTPError) as error:
                 urlopen(origin + "/../graphic.py", timeout=2)
             assert error.value.code == 404

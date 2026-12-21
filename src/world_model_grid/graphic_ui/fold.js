@@ -1,186 +1,125 @@
 import { fit, glow, gradient, hash, oval, polygon, spark } from "./geometry.js";
 
-const brass = "#ffdd94";
-const pearl = "#fff6d9";
-const ink = "#15232e";
+const brass = "#ffdd94", pearl = "#fff6d9", ink = "#112032";
 const tau = 2 * Math.PI;
-const root = (y) => 64 + 9 * Math.sin(y * 0.028) + 4 * Math.cos(y * 0.066);
+const spine = y => 60 + 7 * Math.sin(y * .019 - 1) + 4 * Math.sin(y * .036);
+const dialY = 284;
+const dialX = 62.5; // The seam is 5/16 of the way across the original fold.
 
-function page(c) {
-  const metal = gradient(
-    c,
-    26,
-    0,
-    44,
-    0,
-    "#291c25",
-    "#bd8141",
-    brass,
-    "#614127",
-    ink,
-    "#ffe6a0",
-    "#af6d41",
-  );
-  c.fillStyle = metal;
-  c.fillRect(26, 0, 43, 600);
-  for (let i = 0; i < 24; i++) {
-    const y = i * 26;
-    polygon(
-      c,
-      [
-        [29, y],
-        [39, y - 13],
-        [49, y],
-        [39, y + 13],
-      ],
-      ink,
-      "#ffd895",
-    );
-    spark(c, 39, y, 6, brass);
+function thread(c, lane, color, width) {
+  c.beginPath();
+  for (let y = -5; y <= 605; y += 5) c.lineTo(spine(y) + lane, y);
+  c.lineWidth = width;
+  c.strokeStyle = color;
+  c.stroke();
+}
+
+// The stable bank is inked once. The graduated marks share the curve of
+// the gold pulses so their spacing stays constant even on a narrow screen.
+function channel(c) {
+  c.fillStyle = gradient(c, 0, 0, 130, 0, "#06121c00", "#091924c7", "#11152cfc", "#19173c9a", "#1a103100");
+  c.fillRect(0, 0, 130, 600);
+  thread(c, 0, "#071a29cf", 56);
+  thread(c, -9, "#164145ab", 30);
+  thread(c, 13, "#322956bc", 26);
+  const gilt = gradient(c, 0, 0, 0, 600, "#9d6745", pearl, brass, "#c48e50", pearl, brass, "#bb7b4a");
+  for (const [lane, width] of [[-27, 1], [-24, 2], [-15, .85], [-7, 1], [0, 1.8]]) {
+    thread(c, lane, gilt, width);
   }
-  // The engraved edge of the book is continuous on the left. Each individual
-  // leaf loses its binding on the right, at the same contour the flock uses.
-  for (let y = -15; y < 625; y += 5) {
-    const end = root(y);
-    const turn = 9 * Math.sin(y * 0.046);
-    const sep = hash(y) % 9;
-    polygon(
-      c,
-      [
-        [49, y],
-        [end, y + turn],
-        [end + sep, y + turn - 1],
-        [end - 2, y + turn + 7],
-        [49, y + 6],
-      ],
-      gradient(c, 49, 0, end - 45, 0, "#854124", "#ffdc8c", "#fff5cf", "#fffabb"),
-      "#6334227d",
-      0.65,
-    );
-  }
-  // Strips of gilding peel away in staggered fans. Narrow inner folds
-  // remain attached to each page, the outer faces turn cool and translucent.
-  for (const [y, reach, sweep, count] of [
-    [65, 95, -62, 6],
-    [136, 58, -39, 4],
-    [223, 76, -97, 5],
-    [364, 60, -42, 3],
-    [480, 80, -115, 6],
-    [565, 55, -46, 4],
-    [616, 77, -42, 6],
-  ]) {
-    for (let n = 0; n < count; n++) {
-      const yy = y + n * 4,
-        x = root(yy) - 5,
-        end = x + reach - n * 6,
-        tip = yy + sweep + 3 * n;
-      c.beginPath();
-      c.moveTo(x, yy);
-      c.bezierCurveTo(x + 24, yy + 9, x + 14, tip + 7, end, tip);
-      c.bezierCurveTo(x + 24, tip + 9, x + 23, yy + 17, x, yy + 4);
-      c.fillStyle = gradient(
-        c,
-        x,
-        yy,
-        end - x,
-        tip - yy,
-        "#ffe699",
-        n % 2 ? pearl : "#ffb345",
-        "#fff8e9",
-        "#94efff00",
-      );
-      c.fill();
-      if (n % 2 === 0) {
-        const xx = end - 5;
-        polygon(
-          c,
-          [
-            [xx, tip],
-            [xx + 9, tip - 13],
-            [xx + 7, tip - 3],
-            [xx + 13, tip + 2],
-          ],
-          n % 4 ? "#affbffb3" : "#fff4c0dc",
-        );
-      }
+  thread(c, -10, "#ffba4344", 8);
+  thread(c, -10, pearl, 1.2);
+  for (let y = 0; y <= 600; y += 5) {
+    const major = y % 30 === 0;
+    const x = spine(y);
+    c.fillStyle = major ? brass : "#f7cf8ab5";
+    c.fillRect(x - 24, y, major ? 9 : 4, major ? 1.4 : .75);
+    if (major) {
+      polygon(c, [[x - 10,y - 6],[x - 6,y],[x - 10,y + 6],[x - 14,y]], ink, brass);
+      spark(c, x - 10, y, 3, pearl);
     }
   }
-  for (let y = 0; y < 600; y += 6) {
-    const x = root(y);
-    glow(c, x + 5, y, 20, "#ffe99444", 0.75);
-    const k = hash(y);
-    spark(c, x + (k % 44), y - (k % 7), 1 + (k % 4), k % 2 ? pearl : "#a6faff");
+  for (let i = 0; i < 9; i++) {
+    const lane = i * 2.7 + 2;
+    thread(c, lane, i % 2 ? "#7ffaff63" : "#fee3ff58", .8);
   }
-  // The folio clasp: nested diamond with an open book and a polar star.
-  c.save();
-  c.translate(53, 284);
-  for (const sign of [1, -1]) {
+  for (let i = 0; i < 90; i++) {
+    const y = hash(i) % 600;
+    spark(c, spine(y) + (hash(i + 7) % 72) - 34, y, i % 7 ? 1 : 2.7, "#fff3bcad");
+  }
+}
+
+// Reuse the folio's open book and Art Deco points as a clock escapement.
+function clasp(c) {
+  const metal = gradient(c, -40, -40, 74, 74, "#9b5b36", pearl, "#ba7734", brass, "#ffefb9");
+  glow(c, 0, 0, 61, "#ffbd4e61", 1.5);
+  for (const side of [-1, 1]) {
     c.save();
-    c.scale(1, sign);
-    for (let i = 0; i < 5; i++) {
-      const x = (i - 2) * 8;
-      polygon(
-        c,
-        [
-          [0, 0],
-          [x - 4, 40],
-          [x, 105 - Math.abs(x) * 3],
-          [x + 4, 40],
-        ],
-        ink,
-        brass,
-      );
+    c.scale(1, side);
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 8;
+      polygon(c, [[0, 0], [x - 4, 35], [x, 99 - Math.abs(i) * 19], [x + 4, 35]], ink, metal);
     }
+    polygon(c, [[0, 26], [-7, 51], [0, 81], [7, 51]], metal, brass);
+    spark(c, 0, 60, 7, ink);
     c.restore();
   }
-  for (const r of [46, 39, 35]) {
-    polygon(
-      c,
-      [
-        [-r, 0],
-        [0, -r * 1.47],
-        [r, 0],
-        [0, r * 1.47],
-      ],
-      ink,
-      brass,
-      r === 39 ? 3 : 1,
-    );
+  polygon(c, [[-51, 0], [0, -65], [51, 0], [0, 65]], ink, metal, 2);
+  for (const r of [45, 42, 34, 30]) {
+    oval(c, 0, 0, r, r, ink, metal, r === 42 ? 3 : 1);
   }
+  c.save();
   for (let i = 0; i < 60; i++) {
-    const a = (i * tau) / 60;
-    oval(c, Math.cos(a) * 28, Math.sin(a) * 28, i % 5 ? 0.65 : 1.8, i % 5 ? 0.65 : 1.8, brass);
+    c.fillStyle = i % 5 ? "#c7a776" : pearl;
+    c.fillRect(-.75, -39, 1.5, i % 5 ? 2 : 5);
+    c.rotate(tau / 60);
   }
-  glow(c, 0, 0, 28, "#ffe6ae85");
+  c.restore();
+  glow(c, 0, 0, 29, "#ffcf6d6e");
   for (const side of [-1, 1]) {
     c.save();
     c.scale(side, 1);
-    polygon(
-      c,
-      [
-        [0, 14],
-        [20, 6],
-        [22, -6],
-        [5, 1],
-      ],
-      "#bc7836",
-      brass,
-    );
-    polygon(
-      c,
-      [
-        [0, 14],
-        [14, 3],
-        [17, -13],
-        [3, -3],
-      ],
-      pearl,
-      brass,
-    );
+    polygon(c, [[0, 14], [20, 6], [22, -6], [5, 1]], "#bc7836", brass);
+    polygon(c, [[0, 14], [14, 3], [17, -13], [3, -3]], pearl, brass);
     c.restore();
   }
-  spark(c, 0, -7, 15, "#ffcd68");
-  c.restore();
+  spark(c, 0, -8, 15, brass);
+}
+
+// Bezier forks share a source, but each sweep separates into a curved
+// translucent ribbon, a filament, and small detached flecks downstream.
+function fork(c, y, reach, drift, phase, index) {
+  const x = spine(y) + 6, tip = spine(y + 149) + 12;
+  const width = reach * (.78 + .17 * Math.sin(phase));
+  const crest = x + width, turn = y + 68 + 12 * Math.sin(phase + 1);
+  const tint = index % 2 ? "#aafaff" : "#ffc1f6";
+  const wash = gradient(c, x, y, width, 0, "#81faff0a", "#93c5ff51", tint + "99", "#fff1ddbb");
+  c.beginPath();
+  c.moveTo(x, y);
+  c.bezierCurveTo(x + 3, y + 50, crest + drift, turn - 28, crest, turn);
+  c.bezierCurveTo(crest, turn + 34, tip, y + 95, tip, y + 149);
+  c.bezierCurveTo(tip - 9, y + 100, crest - 12, turn + 25, crest - 14, turn);
+  c.bezierCurveTo(crest - 18, turn - 28, x, y + 50, x, y);
+  c.fillStyle = wash;
+  c.fill();
+  for (let i = 0; i < 5; i++) {
+    const split = i * i * .044;
+    const edge = crest + (split - .25) * width * .58;
+    c.beginPath();
+    c.moveTo(x + i, y);
+    c.bezierCurveTo(x + i, y + 50, edge + drift, turn - 32, edge, turn);
+    c.bezierCurveTo(edge, turn + 31, tip + 6 * i, y + 94, tip + Math.sin(phase) * i, y + 149);
+    c.strokeStyle = i === 3 ? "#fff9e4" : tint + (i % 2 ? "c2" : "8a");
+    c.lineWidth = i === 3 ? 1.6 : .8;
+    c.stroke();
+  }
+  for (let i = 0; i < 12; i++) {
+    const f = (phase * .22 + i * .618) % 1;
+    const px = crest - 4 + f * (12 + (hash(i) % 28));
+    const py = turn + 58 * f - (hash(i + 6) % 38);
+    c.globalAlpha = Math.sin(Math.PI * f);
+    spark(c, px, py, (1 - f) * (i % 3 ? 3 : 6), i % 2 ? tint : pearl);
+  }
+  c.globalAlpha = 1;
 }
 
 export function crane(c, x, y, size, phase) {
@@ -252,12 +191,21 @@ export class Fold {
     this.box = document.querySelector("#fold");
     this.still = this.box.querySelector("#page");
     this.live = this.box.querySelector("#flight");
+    this.energy = this.target = 0;
   }
+
+  compare(sync, diff, reset) {
+    this.target = sync ? (diff ? Math.sqrt(diff.different / diff.cells) : 0) : .28;
+    if (reset || !diff) this.energy = this.target;
+  }
+
   resize() {
     const { clientWidth: w, clientHeight: h } = this.box;
     const narrow = w > h;
+    if (!w || !h) return;
     const base = fit(this.still, w, h);
     this.c = fit(this.live, w, h);
+    this.aspect = (narrow ? w / h : h / w) / 3;
     for (const c of [base, this.c]) {
       if (narrow) {
         c.translate(w, 0);
@@ -265,21 +213,55 @@ export class Fold {
       }
       c.scale((narrow ? h : w) / 200, (narrow ? w : h) / 600);
     }
-    page(base);
+    channel(base);
+    // On very wide displays preserve a circular dial within the gap.
+    this.dialScale = Math.min(1, this.aspect * 1.25);
+    base.translate(dialX, dialY);
+    base.scale(this.dialScale, this.dialScale / this.aspect);
+    clasp(base);
   }
-  draw(t) {
+
+  draw(t, quiet) {
     const c = this.c;
+    if (!c) return;
+    const dt = Math.max(0, t - (this.lastTime ?? t));
+    this.lastTime = t;
+    this.energy = quiet ? this.target : this.target + (this.energy - this.target) * Math.exp(-10 * dt);
     c.clearRect(0, 0, 200, 600);
-    for (let i = 0; i < 43; i++) {
-      const f = (t * (0.21 + (hash(i) % 14) * 0.01) + i * 0.618) % 1;
-      const y = hash(i + 50) % 630;
-      const x = root(y) + (y < 215 ? 120 : 82) * f;
-      const dy = y - 60 * f + 14 * Math.sin(6 * f + i) * f;
-      c.globalAlpha = Math.sin(Math.PI * f);
-      if (i % 6 === 0) crane(c, x, dy, 0.35 + f * 1.15, t * 5 + i);
-      else spark(c, x, dy, 2 + (hash(i) % 6), i % 3 ? pearl : "#8ffaff");
+    for (let i = 0; i < 10; i++) {
+      const y = (t * 30 + 60 * i) % 600;
+      if (Math.abs(y - dialY) < 62 / this.aspect * this.dialScale) continue;
+      const x = spine(y) - 10;
+      glow(c, x, y, 10, "#ffd072ae", 1.8);
+      spark(c, x, y, 7, pearl);
+    }
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, 200, 600);
+    c.ellipse(dialX, dialY, 45 * this.dialScale, 45 * this.dialScale / this.aspect, 0, 0, tau);
+    c.clip("evenodd");
+    for (let i = 0; i < 5; i++) {
+      const phase = t * 1.1 + i * 2.42;
+      const y = -48 + i * 139;
+      const reach = (i < 2 ? 32 : 23) + (i < 2 ? 68 : 37) * this.energy;
+      fork(c, y, reach, (4 + 21 * this.energy) * Math.sin(phase), phase, i);
+    }
+    c.restore();
+    c.save();
+    c.translate(dialX, dialY);
+    c.scale(this.dialScale, this.dialScale / this.aspect);
+    // The gold hand completes one turn per minute.
+    c.rotate(tau * (t % 60) / 60);
+    polygon(c, [[0,-46],[-3,-36],[0,-32],[3,-36]], pearl, brass);
+    spark(c, 0, -41, 7, "#ffffff");
+    c.restore();
+    // A sheet crosses the binding just before the flock reaches the moon.
+    for (let i = 0; i < 4; i++) {
+      const u = ((t + 2 - i * .22) % 14) / 4;
+      if (u < 0 || u > 1) continue;
+      c.globalAlpha = Math.min(1, 8 * u, 8 * (1 - u));
+      crane(c, 190 * u, 176 - 128 * u + i * 9 + 15 * Math.sin(u * tau), 1.22 - .13 * i, t * 8 + i);
     }
     c.globalAlpha = 1;
-    spark(c, 53, 269, 7 + Math.sin(t * 2) * 3, "#ffffff");
   }
 }

@@ -99,11 +99,11 @@ export function cutout(source, kind) {
   return crop(canvas, pixels);
 }
 
-function fitSprite(source) {
+function upscaleSprite(source) {
   const width = source.naturalWidth ?? source.width;
   const height = source.naturalHeight ?? source.height;
-  const scale = 128 / Math.max(width, height);
-  if (scale >= 1) return source;
+  const scale = Math.max(1, 256 / Math.max(width, height));
+  if (scale <= 1 && source instanceof HTMLCanvasElement) return source;
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
@@ -117,5 +117,5 @@ export async function loadSprite(url, kind, removeBackground) {
   const image = new Image();
   image.src = url;
   await image.decode();
-  return fitSprite(removeBackground ? cutout(image, kind) : image);
+  return upscaleSprite(removeBackground ? cutout(image, kind) : image);
 }

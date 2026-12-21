@@ -131,6 +131,13 @@ export function table(c, projection, dream, panorama) {
     return rect(-p, -p, 8 + p, 8 + p);
   }
 
+  if (!overhead) {
+    // A broad cast shadow, with a tighter contact band for the heavy stone.
+    glow(c, center + (dream ? 9 : -9) * unit, bottom + 41 * unit,
+      width * .70, dream ? "#100820c4" : "#03080df2", .155);
+    oval(c, center, bottom + (dream ? 45 : 33) * unit,
+      width * .51, (dream ? 16 : 10) * unit, dream ? "#25163877" : "#040914b8");
+  }
   glow(c, center, bottom + 24 * unit, width * 0.68, dream ? "#8b70ffaf" : "#000000fe", 0.132);
   if (dream) {
     // A cut crystal suspended above the canal, with a second image underneath.
@@ -178,6 +185,12 @@ export function table(c, projection, dream, panorama) {
     }
   }
   polygon(c, face, metal, rim, 1.5 * unit);
+  // Reflected light from the chandeliers and the moving sky above Golden Hour.
+  for (const sign of [-1, 1]) {
+    const x = center + sign * width * .32;
+    glow(c, x, face[2][1] + lip * .45, width * .17, dream ? "#c3ffffad" : "#ffdc9caa", .22);
+    glow(c, x, face[1][1], width * .15, dream ? "#ffe3f992" : "#ffebae90", .22);
+  }
   polygon(c, frame(0.173), dream ? "#332656" : "#142529", "#331e1b", 2 * unit);
   polygon(c, frame(0.1), metal, rim, unit);
   polygon(c, frame(0.065), dream ? "#73699d" : "#051b22", "#151429", 1.4 * unit);

@@ -231,12 +231,12 @@ def load_models(args):
 def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
     files = {
         "/": UI / "index.html",
-        "/fold": UI / "fold.html",
+        "/fold": UI / "index.html",
         **{
             f"/{path.name}": path
             for path in UI.iterdir()
             if path.is_file()
-            and path.suffix in {".js", ".css", ".woff", ".webp", ".svg", ".png"}
+            and path.suffix in {".js", ".css", ".woff", ".webp", ".svg"}
         },
         **(sprites or {}),
     }
@@ -342,7 +342,7 @@ def open_window(url):
 
     gui = {"linux": "qt", "win32": "edgechromium"}.get(sys.platform)
     webview.create_window(
-        "The Midnight Premiere · Reality & Dream",
+        "The Midnight Fold · World Model Grid",
         url,
         width=1260,
         height=900,

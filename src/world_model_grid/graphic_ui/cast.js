@@ -1,6 +1,7 @@
 import { fit, hash, gradient, glow, oval, polygon, project, spark, table } from "./geometry.js";
+import { Marks } from "./discrepancy.js";
 import { Theatre } from "./theatre.js";
-import { chime } from "./fold-audio.js";
+import { chime } from "./audio.js";
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const actions = ["↑ Up", "↓ Down", "← Left", "→ Right"];
@@ -101,6 +102,7 @@ export class Realm {
     const find = (q) => this.root.querySelector(q);
     this.stage = find(".stage");
     this.pieces = find(".pieces");
+    if (this.dream) this.marks = new Marks(this.pieces);
     this.shimmer = document.createElement("div");
     this.shimmer.className = "shimmer";
     this.stage.prepend(this.shimmer);
@@ -110,7 +112,7 @@ export class Realm {
     this.metrics = this.root.querySelectorAll("dd");
     this.back = find(".table");
     this.fx = find(".flourish");
-    this.show = new Theatre(this.root, this.dream);
+    this.show = new Theatre(this.root, this.dream, panorama);
     this.panorama = panorama;
     this.sprites = sprites;
     this.entities = new Map();
@@ -123,6 +125,7 @@ export class Realm {
     this.w = w;
     this.h = h;
     this.projection = project(w, h, this.dream, overhead);
+    this.marks?.resize(w, h, this.projection);
     this.show.resize(w, h);
     this.show.overhead = overhead;
     this.c = fit(this.fx, w, h);
@@ -132,6 +135,32 @@ export class Realm {
     this.pieces.replaceChildren();
     this.entities.clear();
     this.rebuild();
+    if (this.dream) this.mark(this.diff, false);
+  }
+
+  mark(diff, animate) {
+    const prev = this.diff;
+    this.diff = diff;
+    if (!animate || !diff) this.marks.cancel();
+    this.marks.paint(diff, key => this.sprites[variant(this.seed, key)]);
+    if (animate && diff && prev) {
+      for (const [key, node] of this.departed) this.marks.dissolve(node, key);
+      for (const [row, col] of diff.extra) {
+        if (prev.extra.some(([r, c]) => r === row && c === col)) continue;
+        const piece = this.entities.get(row * 8 + col);
+        if (piece) this.marks.animate(piece.node, [
+          { opacity: .25, transform: "translate(15%, -19%) skewX(-14deg)" },
+          { opacity: .9, transform: "translate(-9%, 3%) scaleY(.86)" },
+          { opacity: .56, transform: "translateX(6%) skewX(7deg)" },
+          { opacity: 1, transform: "none" },
+        ], 270);
+      }
+    }
+    this.departed = [];
+    if (diff) {
+      this.talk?.forEach(node => node.remove());
+      this.utterance = "";
+    }
   }
 
   rebuild() {
@@ -144,6 +173,8 @@ export class Realm {
     );
     for (const [key, entity] of this.entities) {
       if (slots[key] !== entity.slot) {
+        if (this.diff && this.departed && (!entity.red || this.from === null))
+          this.departed.push([key, entity.node]);
         entity.node.remove();
         entity.contact.remove();
         this.entities.delete(key);
@@ -204,22 +235,28 @@ export class Realm {
     this.state = s;
     this.seed = snapshot.seed;
     this.since = now;
-    this.duration = Math.min(410, interval * 0.86);
+    this.duration = this.dream ? Math.min(410, interval * 0.86) : Math.min(225, interval * .77);
     const redKeys = (grid) => grid.flat().flatMap((v, i) => (v === 2 ? [i] : []));
     const birds = redKeys(s.grid);
     const last = reset ? [] : redKeys(old.grid);
     this.from = last.length === 1 && birds.length === 1 ? last[0] : null;
+    if (this.dream) this.departed = [];
     this.arrival = reset;
     this.settled = false;
     this.show.ended = this.dream && s.status === "terminated";
     this.pieces.classList.toggle("still", this.show.ended);
     this.shimmer.hidden = this.show.ended;
     if (reset || s.grid.flat().some((v, i) => v !== old.grid[i >> 3][i % 8])) this.rebuild();
-    const [step, action, reward, total] = this.metrics;
+    const [step, action, reward, total, probability] = this.metrics;
     step.querySelector("b").textContent = s.step;
     step.querySelector("span").textContent = " / " + snapshot.limit;
     action.textContent = actions[s.action] || "—";
-    reward.textContent = signed(s.reward);
+    const p = s.termination_probability;
+    probability.textContent = p == null ? "—" : (100 * p).toFixed(1) + "%";
+    probability.title = p == null ? "No action yet" : String(p);
+    reward.textContent = s.step ? signed(s.reward) : "—";
+    for (const [el, n] of [[reward, s.reward], [total, s.total]])
+      el.dataset.sign = n < 0 ? "negative" : n > 0 ? "positive" : "zero";
     total.textContent = signed(s.total);
     reward.title = String(s.reward);
     total.title = String(s.total);
@@ -246,6 +283,7 @@ export class Realm {
   report(playing, finished) {
     const s = this.state;
     this.status.dataset.state = s.status === "running" && playing ? "playing" : s.status;
+    this.status.title = "Termination status · " + s.status;
     const message =
       ending(this.dream, s) +
       (s.status === "running"
@@ -308,7 +346,7 @@ export class Realm {
     const win = s.status === "survived";
     if (!quiet || this.lastPaint !== this.since) this.show.draw(t, age);
     this.lastPaint = this.since;
-    this.whisper(now, quiet);
+    if (!this.diff) this.whisper(now, quiet);
     for (const [key, { at, node, red }] of this.entities) {
       if (!red) {
         const hit = bonk && s.pig_hit && s.impact && key === s.impact[0] * 8 + s.impact[1];
@@ -332,7 +370,7 @@ export class Realm {
             arc = Math.sin(Math.PI * u);
           const glide = u * u * (3 - 2 * u);
           x = (old.x - at.x) * (1 - glide);
-          y = (old.foot - at.foot) * (1 - glide) - arc * at.size * 0.43;
+          y = (old.foot - at.foot) * (1 - glide) - arc * at.size * (this.dream ? .43 : .24);
           bend +=
             0.16 * Math.sin(Math.PI * clamp(progress / 0.16)) -
             0.09 * arc +

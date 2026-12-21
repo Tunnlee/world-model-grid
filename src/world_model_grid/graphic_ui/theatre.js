@@ -10,12 +10,36 @@ const tau = 2 * Math.PI;
 
 // The elevator opens briefly, then closes. Its rotating indicator and the
 // pendants have different masses and keep moving between arrivals.
-function lobby(c, t, aspect) {
+// The panorama maps each bank to a 600 × 600 design space. Repaint
+// only the small moving details from their existing locations in the artwork.
+function detail(c, image, x, y, w, h, dream) {
+  const k = image.naturalHeight / 600;
+  c.drawImage(image, (x + (dream ? 600 : 0)) * k, y * k, w * k, h * k, x, y, w, h);
+}
+
+function lobby(c, t, aspect, fade, image) {
   const phase = t % 16;
   const door = clamp((phase - 4) / 1.2) - clamp((phase - 8) / 1.5);
   const gap = 19 * (0.5 - 0.5 * Math.cos(Math.PI * door));
   for (const sign of [-1, 1]) {
     const x = 300 + sign * 143;
+    c.save();
+    c.translate(x, 15);
+    c.rotate(.018 * Math.sin(t * 1.12 + sign));
+    c.translate(-x, -15);
+    c.beginPath();
+    c.moveTo(x - 8, 17);
+    c.lineTo(x - 9, 53);
+    c.lineTo(x - 49, 80);
+    c.lineTo(x - 42, 124);
+    c.lineTo(x, 190);
+    c.lineTo(x + 42, 124);
+    c.lineTo(x + 49, 80);
+    c.lineTo(x + 9, 53);
+    c.lineTo(x + 8, 17);
+    c.clip();
+    detail(c, image, x - 51, 15, 102, 177, false);
+    c.restore();
     glow(c, x, 107, 62, "#ffe4a341", 1.18);
     for (let i = 0; i < 5; i++) {
       c.save();
@@ -35,7 +59,7 @@ function lobby(c, t, aspect) {
         pale,
         gold,
       );
-      spark(c, 0, length, 5 + 5 * Math.sin(t * 2.7 + i + sign), pale);
+      spark(c, 0, length, 5, pale);
       c.restore();
     }
   }
@@ -44,23 +68,17 @@ function lobby(c, t, aspect) {
   c.scale(0.89 * aspect, 1);
   oval(c, 0, 0, 34, 30, gradient(c, -34, 0, 68, 0, "#744225", pale, "#a95c35"), gold, 2);
   oval(c, 0, 0, 30, 26, "#19292b", night, 1);
-  for (let i = 0; i < 11; i++) {
-    const a = (i - 5) * 0.42;
+  for (let i = 0; i < 12; i++) {
+    const a = i * tau / 12;
     oval(c, Math.sin(a) * 24, -Math.cos(a) * 20, 1.3, 1.3, pale);
   }
-  c.save();
-  c.rotate(Math.sin(t * 0.4) * 1.74);
-  polygon(
-    c,
-    [
-      [-2, 7],
-      [0, -23],
-      [2, 7],
-    ],
-    gold,
-    pale,
-  );
-  c.restore();
+  for (const [angle, length, width] of [[-1 + t * tau / 43200, 13, 3], [1 + t * tau / 3600, 18, 2], [t * tau / 60, 21, 1]]) {
+    c.save();
+    c.rotate(angle);
+    c.fillStyle = width === 1 ? "#ff976d" : pale;
+    c.fillRect(-width / 2, -length, width, length + 4);
+    c.restore();
+  }
   oval(c, 0, 0, 4, 4, gold);
   c.restore();
   if (gap > 0) {
@@ -105,10 +123,39 @@ function bowler(c, y, a) {
   c.restore();
 }
 
-function skyline(c, t, aspect, fade) {
+// Pairs of hinges and tips follow the painted keyboard on the right balcony.
+const keys = [
+  [469,255,445,280], [480,251,460,280], [491,248,475,279],
+  [501,244,489,277], [511,241,503,274], [522,237,517,271],
+  [533,233,532,267], [544,230,547,262], [554,226,560,257],
+  [562,222,572,251], [569,218,584,245], [575,214,593,238],
+];
+
+function skyline(c, t, aspect, fade, image) {
   // A silent-film double take. A passing flock knocks off the moon's hat.
   // The hat hovers, drops, then coughs up a much smaller hat.
   const p = t % 14;
+  c.save();
+  c.scale(1, .74 / .85);
+  // Small, independent breaths anchored where the towers meet the roofs.
+  for (const [x, y, w] of [[150,151,54], [350,141,62]]) {
+    c.save();
+    c.translate(x, 241);
+    c.scale(1, 1 + .013 * Math.sin(t * .91 + x));
+    c.translate(-x, -241);
+    detail(c, image, x, y, w, 241 - y, true);
+    c.restore();
+  }
+  for (let i = 0; i < keys.length - 1; i++) {
+    const press = beat((p + i * .14) % 3.5 - 1.2, .46);
+    if (press <= 0) continue;
+    const [x, y, u, v] = keys[i], [x2, y2, u2, v2] = keys[i + 1];
+    const lift = press * 6;
+    polygon(c, [[u,v],[u2,v2],[u2,v2 - lift],[u,v - lift]], "#7d441c", gold, .6);
+    polygon(c, [[x,y],[x2,y2],[u2,v2 - lift],[u,v - lift]], pearl, "#d28840", .9);
+    if (i % 4 !== 2) polygon(c, [[x,y],[x+4,y-1],[u*.58+x*.42+5,y+12-lift*.5],[u*.58+x*.42,y+13-lift*.5]], night);
+  }
+  c.restore();
   const hop = beat(p - 3.5, 2.2),
     recoil = beat(p - 5.6, 0.45);
   const puff = beat(p - 6.4, 2.7);
@@ -199,7 +246,8 @@ function skyline(c, t, aspect, fade) {
 }
 
 export class Theatre {
-  constructor(root, dream) {
+  constructor(root, dream, panorama) {
+    this.panorama = panorama;
     this.canvas = root.querySelector(".show");
     this.paint = dream ? skyline : lobby;
     this.dream = dream;
@@ -227,7 +275,7 @@ export class Theatre {
     this.clear();
     if (this.dark) return;
     c.globalAlpha = 1 - fade;
-    this.paint(c, t, this.aspect, fade);
+    this.paint(c, t, this.aspect, fade, this.panorama);
     c.globalAlpha = 1;
   }
 }

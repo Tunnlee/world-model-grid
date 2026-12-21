@@ -1,93 +1,86 @@
 const byId = id => document.getElementById(id);
-const panel = byId("comparison");
-const overlay = byId("overlay");
-const research = byId("research");
-const historyPanel = byId("history");
-const inspect = byId("inspect");
 const percentage = (n, total) => (100 * n / total).toFixed(1) + "%";
+const label = (n, unit) => n + " " + unit + (n === 1 ? "" : "s");
 
-let samples, cellCount, ceiling;
-let open = false;
-let enabled = true;
-
-function inspectStep(step) {
-  const count = samples[step];
-  const x = 100 * step / Math.max(1, samples.length - 1);
-  const cursor = byId("cursor");
-  cursor.style.left = x + "%";
-  cursor.style.bottom = 100 * count / ceiling + "%";
-  inspect.value = step;
-  const label = `Step ${step} · ${count} / ${cellCount} cells · ${percentage(count, cellCount)}`;
-  byId("sample").textContent = label;
-  inspect.setAttribute("aria-valuetext", label);
-}
-
-inspect.oninput = () => inspectStep(Number(inspect.value));
-inspect.onpointermove = event => {
-  const {left, width} = inspect.getBoundingClientRect();
-  const ratio = Math.max(0, Math.min(1, (event.clientX - left) / width));
-  inspectStep(Math.round(ratio * (samples.length - 1)));
-};
-inspect.onpointerleave = () => inspectStep(samples.length - 1);
-
-function plot() {
-  research.setAttribute("aria-expanded", open);
-  historyPanel.hidden = !open;
-  if (!open) return;
-  const last = samples.length - 1;
-  ceiling = Math.min(cellCount, Math.max(4, Math.ceil(Math.max(...samples) / 4) * 4));
-  const points = samples.map((n, step) =>
-    `${step * 1000 / Math.max(1, last)},${100 - n * 100 / ceiling}`);
-  byId("trace").setAttribute("points", points.join(" "));
-  byId("area").setAttribute("d", last ? `M0,100 L${points.join(" ")} L1000,100 Z` : "");
-  byId("ceiling").textContent = ceiling + " cells";
-  byId("latest").textContent = last || "";
-  inspect.max = last;
-  inspectStep(last);
-}
-
-research.onclick = () => {
-  open = !open;
-  plot();
-  if (open) historyPanel.scrollIntoView({block: "nearest"});
-};
-
-export function setupComparison(scene) {
-  let current;
-  function applyOverlay() {
-    overlay.setAttribute("aria-pressed", enabled);
-    scene.setDiscrepancy(enabled ? current : null);
+export class Comparison {
+  constructor(dream, fold) {
+    this.dream = dream;
+    this.fold = fold;
+    this.enabled = true;
+    this.readout = document.querySelector("#reality .comparison-line");
+    this.legend = document.querySelector("#dream .comparison-line");
+    this.legend.innerHTML = `
+      <span class="extra"></span><span class="missing"></span><span class="agent"></span>`;
+    this.legend.title = "Pig and agent swaps count as pig differences. Agent-only cells compare Red with empty space.";
+    byId("overlay").onclick = () => {
+      this.enabled = !this.enabled;
+      byId("overlay").setAttribute("aria-pressed", this.enabled);
+      dream.mark(this.enabled ? this.current : null, false);
+    };
+    const inspect = byId("inspect");
+    inspect.oninput = () => this.inspectStep(Number(inspect.value));
+    inspect.onpointermove = event => {
+      const {left, width} = inspect.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (event.clientX - left) / width));
+      this.inspectStep(Math.round(ratio * (this.samples.length - 1)));
+    };
   }
-  overlay.onclick = () => {
-    enabled = !enabled;
-    applyOverlay();
-  };
 
-  return (state, reset) => {
-    // Once the two steps diverge the comparison and its history are frozen.
-    if (!reset && !state.discrepancy && !current) return;
-    current = state.discrepancy;
-    applyOverlay();
-    panel.hidden = state.mode !== "synchronized";
-    if (panel.hidden) {
-      open = false;
-      plot();
-      return;
+  accept(state, reset, quiet) {
+    const sync = state.mode === "synchronized";
+    const diff = state.discrepancy;
+    this.fold.compare(sync, diff, reset);
+    if (!reset && !this.current && !diff) return;
+    this.current = diff;
+    this.samples = state.discrepancy_history;
+    this.cells = state.reality.grid.length * state.reality.grid[0].length;
+    byId("comparison").hidden = !sync;
+    byId("overlay").disabled = !diff;
+    this.dream.mark(this.enabled ? diff : null, !reset && !quiet);
+    this.readout.hidden = !sync;
+    this.legend.hidden = !diff;
+    if (!sync) return;
+    this.readout.textContent = diff
+      ? `${state.reality.step ? "State discrepancy" : "Reconstruction"} · ${diff.different} / ${diff.cells} cells · ${percentage(diff.different, diff.cells)}`
+      : `Comparison ended at step ${this.samples.length - 1}`;
+    if (diff) {
+      const [extra, missing, agent] = this.legend.children;
+      extra.textContent = label(diff.extra.length, "extra pig");
+      missing.textContent = label(diff.missing.length, "missing pig");
+      agent.textContent = label(diff.agent_only.length, "agent-only cell");
     }
-    samples = state.discrepancy_history;
-    cellCount = state.reality.grid.length * state.reality.grid[0].length;
-    overlay.disabled = !current;
-    byId("legend").hidden = !current;
-    byId("percentage").textContent = current ? percentage(current.different, current.cells) : "—";
-    byId("count").textContent = current
-      ? `${current.different} / ${current.cells} cells${state.reality.step ? "" : " · reconstruction"}`
-      : `Last shared step · ${samples.length - 1}`;
-    if (current) {
-      const label = (n, unit) => n + " " + unit + (n === 1 ? "" : "s");
-      panel.querySelector(".extra").textContent = label(current.extra.length, "extra pig");
-      panel.querySelector(".missing").textContent = label(current.missing.length, "missing pig");
-      panel.querySelector(".agent").textContent = label(current.agent_only.length, "agent-only cell");
-    }
-    plot();
-  };
+    // A request already in flight can finish after opening Research View.
+    if (byId("history").open) this.plot();
+  }
+
+  inspectStep(step) {
+    const count = this.samples[step];
+    const cursor = byId("cursor");
+    cursor.style.left = 100 * step / Math.max(1, this.samples.length - 1) + "%";
+    cursor.style.bottom = 100 * count / this.ceiling + "%";
+    const inspect = byId("inspect");
+    inspect.value = step;
+    const text = `Step ${step} · ${count} / ${this.cells} cells · ${percentage(count, this.cells)}`;
+    byId("sample").textContent = text;
+    inspect.setAttribute("aria-valuetext", text);
+  }
+
+  inspect() {
+    this.plot();
+    byId("history").showModal();
+  }
+
+  plot() {
+    const last = this.samples.length - 1;
+    this.ceiling = Math.max(4, Math.ceil(Math.max(...this.samples) / 4) * 4);
+    const points = this.samples.map((n, step) =>
+      `${step * 1000 / Math.max(1, last)},${100 - n * 100 / this.ceiling}`);
+    byId("trace").setAttribute("points", points.join(" "));
+    byId("area").setAttribute("d", last ? `M0,100 L${points.join(" ")} L1000,100 Z` : "");
+    byId("ceiling").textContent = this.ceiling + " cells";
+    byId("latest").textContent = last || "";
+    byId("alignment").textContent = this.current ? "" : `Last shared step · ${last}. The worlds are now on different steps.`;
+    byId("inspect").max = last;
+    this.inspectStep(last);
+  }
 }

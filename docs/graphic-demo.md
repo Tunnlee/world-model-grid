@@ -1,8 +1,6 @@
 # The Midnight Fold
 
-Giao diện mặc định là [The Midnight Premiere](../README.md). Để dùng The Midnight Fold như hướng dẫn bên dưới, chạy `uv run graphic.py --serve --port 8765` và mở `http://127.0.0.1:8765/fold`. Hai giao diện dùng chung một cặp episode. Phép đo trong tài liệu này áp dụng cho The Midnight Fold.
-
-The Midnight Fold hiển thị một Controller trên hai grid 8×8. Trên mặt bàn đá trong The Reverie, Reality hiển thị observation của `GridEnv8x8`. Bên kia những trang sổ đang gấp thành chim giấy, Golden Hour phản chiếu kết quả Model V decode từ latent của Dream. Số chim và vật cản có thể khác nhau ngay từ bước 0.
+`uv run graphic.py` mở cửa sổ desktop 2D để quan sát một Controller trên hai grid 8×8. Trên mặt bàn đá trong The Reverie, Reality hiển thị observation của `GridEnv8x8`. Bên kia dòng sông thời gian, Golden Hour phản chiếu kết quả Model V decode từ latent của Dream. Số chim và vật cản có thể khác nhau ngay từ bước 0.
 
 ## Chuẩn bị checkpoint
 
@@ -31,13 +29,13 @@ uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-controller
 ## Chạy offline
 
 ```bash
-uv run graphic.py --serve --port 8765
+uv run graphic.py
 ```
 
 Mặc định dùng seed 42 và Model M single. Để so sánh với bản rollout, chọn tệp riêng.
 
 ```bash
-uv run graphic.py --serve --model-m weights/model_m_rollout_parameters.pth --seed 42 --device cpu
+uv run graphic.py --model-m weights/model_m_rollout_parameters.pth --seed 42 --device cpu
 uv run graphic.py --serve --port 8765
 ```
 
@@ -52,6 +50,16 @@ Cửa sổ dùng server ở `127.0.0.1`, ưu tiên cổng 8765 và tự chọn c
 - **Perspective / Overhead** đổi phép chiếu tại chỗ. Hàng và cột đánh số từ 0 đến 7 trong Overhead. Ở cửa sổ hẹp, kéo xuống để xem Dream. Khi hai bên đều dừng, thanh tổng kết lấy Dream trừ Reality.
 - Reality chọn action qua encoder và Controller rồi gọi `env.step`. Risk là dự báo một bước của Model M. Chỉ Reality có va chạm thật. Dream dùng latent khởi đầu từ cùng observation, sau đó lấy next latent của Model M cho bước kế tiếp. Decoder chỉ phục vụ hiển thị. Termination dùng `logit > 0` và được ưu tiên ở bước 100. Reward và total hiển thị làm tròn hai chữ số thập phân, rê chuột để đọc giá trị gốc.
 - Xem snapshot bằng `GET /api/state`. Client dùng `POST /api/step` với JSON `{}` và `POST /api/reset` với JSON `{"seed":42,"mode":"independent"}`. Mỗi grid dùng 0 cho ô trống, 1 cho heo và 2 cho Red. Mỗi server giữ một cặp episode.
+
+### Đọc sai lệch trong Synchronized
+
+**Show Discrepancy** bật mặc định. Trên bàn Dream, viền đỏ có dấu cộng chỉ Piggy thừa, bóng mờ viền xanh nét đứt có dấu trừ chỉ Piggy thiếu. Ô viền vàng chỉ khác biệt giữa Red và ô trống. Trường hợp agent thay thế Piggy hoặc ngược lại chỉ tính vào nhóm Piggy. Tắt lớp này để xem grid giải mã ban đầu. Independent không có lớp đánh dấu hay phép đo sai số.
+
+**State discrepancy** là số ô khác nhãn chia cho 64. Ở bước 0, sai số đến từ tái dựng của Model V. Các bước sau bao gồm sai số rollout và giải mã. Dòng vàng trôi đều ở bờ Reality. Độ mở các nhánh sáng phía Dream tăng theo căn bậc hai tỷ lệ ô lệch, có nội suy chuyển động. Trong Independent chuyển động chỉ mang tính trang trí. Nếu Dream dừng sớm, khi Reality đi tiếp lớp so sánh tắt và lịch sử dừng tại bước chung cuối cùng.
+
+**Research View** tạm dừng phát. Di chuột, chạm hoặc dùng phím mũi tên trên biểu đồ để xem số ô lệch và tỷ lệ tại từng bước. Esc đóng biểu đồ.
+
+**P(terminate)** là sigmoid của logit Model M cho action đã thực hiện, dùng latent từ observation trước action bên Reality hoặc latent trước action bên Dream. Bước 0 chưa có action. Cảnh báo trên bàn dành cho action tiếp theo. Nhãn trạng thái cho biết kết quả của environment hoặc dự đoán của Dream.
 
 ## Ảnh và âm thanh
 
