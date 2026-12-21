@@ -92,16 +92,16 @@ function paintContact(c, at, sprite, dream, red) {
 
 const breaths = [[0, -.027, 0], [.25, .03, 0], [.5, -.027, 0], [.75, .03, 0], [.82, .012, 1], [1, -.027, 0]];
 
-function breathe(c, { key, slot, born }, now) {
+function breathe(piece, now) {
+  const { key, slot, born } = piece;
   const cycle = 4500 - slot * 440 + (key % 5) * 100;
   const phase = ((Math.max(0, now - born) + (key % 13) * 410) % cycle) / cycle;
   let i = 1;
   while (phase > breaths[i][0]) i++;
   const a = breaths[i - 1], b = breaths[i];
   const mix = easeInOut((phase - a[0]) / (b[0] - a[0]));
-  const bend = a[1] + (b[1] - a[1]) * mix;
-  c.scale(1 + bend, 1 - bend);
-  c.rotate((a[2] + (b[2] - a[2]) * mix) * (slot === 2 ? -1 : 1) * Math.PI / 60);
+  piece.tilt = (a[2] + (b[2] - a[2]) * mix) * (slot === 2 ? -1 : 1) * Math.PI / 60;
+  return a[1] + (b[1] - a[1]) * mix;
 }
 
 const glitch = [[.25, .15, -.19, -14, 1], [.9, -.09, .03, 0, .86], [.56, .06, 0, 7, 1], [1, 0, 0, 0, 1]];
@@ -159,6 +159,7 @@ export class Realm {
     this.w = w;
     this.h = h;
     this.projection = project(w, h, this.dream, overhead);
+    this.cells = Array.from({length: 64}, (_, key) => this.projection.cell(key));
     this.marks?.resize(this.projection);
     // Request the browser's low-latency presentation path. Engines that
     // ignore the hint still receive all three surfaces on every live frame.
@@ -221,7 +222,7 @@ export class Realm {
     slots.forEach((slot, key) => {
       if (slot === null || this.entities.has(key)) return;
       const red = slot === 0;
-      const at = this.projection.cell(key);
+      const at = this.cells[key];
       const id = (key >> 3) * 4 + slot;
       if (!this.art.has(id)) {
         const sprite = this.sprites[slot];
@@ -233,7 +234,7 @@ export class Realm {
         );
         this.art.set(id, { node: puppet(sprite, at.size, this.dream, red), contact });
       }
-      this.entities.set(key, { ...this.art.get(id), red, at, slot, key, born: this.since });
+      this.entities.set(key, { ...this.art.get(id), red, at, slot, key, tilt: 0, glitch: null, born: this.since });
     });
     // Mirror the original stacking order: contacts, then sprites back to front.
     this.floorDirty = true;
@@ -407,6 +408,10 @@ export class Realm {
     c.resetTransform();
     c.drawImage(this.floor, 0, 0);
     c.restore();
+    const old = this.from !== null && progress < 1 && !bonk ? this.cells[this.from] : null;
+    const impact = bonk && age < 540 && s.impact;
+    const hitKey = impact && s.pig_hit ? impact[0] * 8 + impact[1] : -1;
+    const arrival = this.arrival && age < 540 ? .38 * Math.sin(Math.PI * clamp(age / 540)) : 0;
     for (const piece of this.order) {
       const { at, node, red, key } = piece;
       let x = 0,
@@ -415,9 +420,8 @@ export class Realm {
         angle = 0;
       if (!quiet) {
         if (red) bend = 0.021 * Math.sin(t * 2.1 + key * 3.7);
-        if (this.arrival) y -= at.size * 0.38 * Math.sin(Math.PI * clamp(age / 540));
-        if (red && this.from !== null && progress < 1 && !bonk) {
-          const old = this.projection.cell(this.from);
+        y -= at.size * arrival;
+        if (red && old) {
           const u = clamp((progress - 0.16) / 0.63),
             arc = Math.sin(Math.PI * u);
           const glide = u * u * (3 - 2 * u);
@@ -428,7 +432,7 @@ export class Realm {
             0.09 * arc +
             0.15 * Math.sin(Math.PI * clamp((progress - 0.79) / 0.21));
         }
-        if (bonk && age < 540 && s.impact) {
+        if (impact) {
           const [r, col] = s.impact;
           if (red) {
             const [tx, ty] = this.projection.point(col + 0.5, r + 0.5);
@@ -438,26 +442,33 @@ export class Realm {
             x = (tx - at.x) * kick;
             y = (ty - at.y) * kick;
             bend += Math.abs(kick) * 0.5;
-          } else if (s.pig_hit && key === r * 8 + col) {
+          } else if (key === hitKey) {
             angle += 0.29 * Math.sin(age / 24) * (1 - age / 540);
           }
         }
         if (red && win) y -= at.size * 0.43 * Math.sin(Math.PI * clamp(age / 2100));
       }
-      c.save();
-      c.translate(at.x + x, at.foot + y);
-      const hit = bonk && s.pig_hit && s.impact && key === s.impact[0] * 8 + s.impact[1];
-      if (!quiet && !red && !this.show.ended && !(age < 540 && (this.arrival || hit))) {
-        breathe(c, piece, now);
-      } else {
-        c.rotate(angle);
-        c.scale(1 + bend, 1 - bend);
-      }
+      const idle = !quiet && !red && !this.show.ended &&
+        !(age < 540 && (this.arrival || key === hitKey));
+      if (idle) bend = breathe(piece, now);
+      const tilt = idle ? piece.tilt : 0;
       const side = at.size * 1.16;
-      if (!quiet && piece.glitch != null) {
-        if (now - piece.glitch < 270) destabilize(c, side, now - piece.glitch);
-        else piece.glitch = null;
+      const glitch = !quiet && piece.glitch !== null && now - piece.glitch < 270;
+      x += at.x;
+      y += at.foot;
+      if (!angle && !tilt && !glitch) {
+        // Scale about the foot directly. Most pieces only breathe or jump,
+        // so they need no canvas state stack or transform matrix changes.
+        const w = side * (1 + bend), h = side * (1 - bend);
+        c.drawImage(node, x - w / 2, y - h, w, h);
+        continue;
       }
+      c.save();
+      c.translate(x, y);
+      if (angle) c.rotate(angle);
+      c.scale(1 + bend, 1 - bend);
+      if (tilt) c.rotate(tilt);
+      if (glitch) destabilize(c, side, now - piece.glitch);
       c.drawImage(node, -side / 2, -side, side, side);
       c.restore();
     }
