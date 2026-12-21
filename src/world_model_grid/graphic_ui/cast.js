@@ -1,6 +1,6 @@
 import { fit, hash, gradient, glow, oval, polygon, project, spark, table } from "./geometry.js";
 import { Theatre } from "./theatre.js";
-import { chime } from "./audio.js";
+import { chime } from "./fold-audio.js";
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const actions = ["↑ Up", "↓ Down", "← Left", "→ Right"];

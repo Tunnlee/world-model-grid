@@ -107,12 +107,18 @@ Luồng này nạp `model-m-single:v3` từ project `World-model-grid-model-m`, 
 
 ## Demo Reality & Dream
 
-`graphic.py` mở cửa sổ desktop **The Midnight Fold · World Model Grid** để quan sát cùng một Controller trong hai môi trường. **Reality** encode observation thật bằng Model V rồi thực hiện action trong `GridEnv8x8`. **Dream** bắt đầu từ cùng latent, sau đó dùng dự đoán của Model M cho bước kế tiếp và decode latent để hiển thị.
+`graphic.py` mở cửa sổ desktop **The Midnight Premiere · Reality & Dream** để quan sát cùng một Controller trong hai môi trường. **Reality** encode observation thật bằng Model V rồi thực hiện action trong `GridEnv8x8`. **Dream** bắt đầu từ cùng latent, sau đó dùng dự đoán của Model M cho bước kế tiếp và decode latent để hiển thị.
 
-Bản 2D **The Midnight Fold** đặt bàn đá của The Reverie cạnh mặt kính treo trên kênh Golden Hour. Các trang sổ ở giữa tách thành chim giấy. Chọn **Perspective** để xem cả cảnh hoặc **Overhead** để đối chiếu từng ô theo hàng và cột. [Điều khiển và tài nguyên của demo](docs/graphic-demo.md)
+Giao diện mặc định có **River of Time** và **Research View**. Khi chạy với `--serve`, thêm `/fold` vào địa chỉ của server để mở giao diện cũ. Bản 2D **The Midnight Fold** đặt bàn đá của The Reverie cạnh mặt kính treo trên kênh Golden Hour. Các trang sổ ở giữa tách thành chim giấy. Chọn **Perspective** để xem cả cảnh hoặc **Overhead** để đối chiếu từng ô theo hàng và cột. [Điều khiển và tài nguyên của demo](docs/graphic-demo.md)
 
 - **Independent (Độc lập)** chọn action riêng từ state của mỗi thế giới. Khi một bên kết thúc, bên còn lại tiếp tục.
 - **Synchronized (Đồng bộ)** dùng action của Reality cho cả hai bên để so sánh cùng một chuỗi hành động. Phần so sánh kết thúc khi Reality hết action.
+
+**Show Discrepancy** bật mặc định trong Synchronized. Trên bàn Dream, viền đỏ có dấu cộng đánh dấu Piggy thừa. Bóng xanh có dấu trừ chỉ vị trí Piggy bị thiếu. Góc vàng chỉ ô khác nhau giữa agent và ô trống. Mỗi ô khác nhãn được tính đúng một lần trong **State discrepancy**, kể cả khi agent và Piggy đổi chỗ. Mẫu số là 64 ô. Độ rộng phân nhánh của dòng sông tăng theo căn bậc hai của tỷ lệ này. Trong Independent, chuyển động của dòng sông chỉ mang tính trang trí.
+
+**Research View** hiển thị số ô lệch theo từng bước. Di chuột hoặc dùng phím mũi tên trên biểu đồ để xem từng mẫu. Bước 0 đo sai số tái dựng của Model V. Các bước tiếp theo bao gồm cả sai số rollout và giải mã. Nếu Dream kết thúc trước, biểu đồ dừng ở bước chung cuối cùng và lớp so sánh tắt khi Reality đi tiếp.
+
+**Predicted termination probability** là sigmoid của logit từ Model M cho action vừa thực hiện. Phía Reality dùng latent encode từ observation thật trước action, phía Dream dùng latent của rollout trước action. Bước 0 chưa có dự đoán cho action đã thực hiện. Cảnh báo trên đầu bàn cờ dành cho action kế tiếp. Reality vẫn kết thúc theo environment, còn Dream dùng điều kiện logit lớn hơn 0.
 
 Cài dependencies và tạo thư mục checkpoint trước khi chạy offline.
 

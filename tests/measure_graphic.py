@@ -58,7 +58,7 @@ def reset(page, url, seed):
     )
     if not response.ok:
         raise RuntimeError(f"Reset failed with HTTP {response.status}")
-    page.goto(url)
+    page.goto(url + "/fold")
     page.wait_for_selector("#step:enabled")
     page.locator('#motion[aria-pressed="false"]').wait_for()
     page.locator("#audio").click()
@@ -127,7 +127,7 @@ def main():
             no_viewport=True,
             reduced_motion="no-preference",
             args=[
-                f"--app={url}",
+                f"--app={url}/fold",
                 "--window-size=1260,900",
                 "--disable-background-networking",
                 "--disable-sync",

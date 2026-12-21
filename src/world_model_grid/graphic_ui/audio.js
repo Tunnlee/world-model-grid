@@ -1,51 +1,46 @@
-// Short envelopes only. No looping source or audio network requests.
-let ctx;
-let enabled = false;
-export function toggleAudio() {
-  if (!ctx) ctx = new AudioContext();
-  enabled = !enabled;
-  if (enabled) ctx.resume();
-  else ctx.suspend();
-  chime("play");
-  return enabled;
-}
+// Short original sound effects. User interaction starts the local audio clock.
+export class Sound {
+  enabled = false;
+  context;
 
-function note(hz, end, offset, length, type = "sine", volume = 0.085) {
-  const start = ctx.currentTime + offset;
-  const oscillator = ctx.createOscillator(),
-    gain = ctx.createGain();
-  oscillator.type = type;
-  oscillator.frequency.setValueAtTime(hz, start);
-  oscillator.frequency.exponentialRampToValueAtTime(end, start + length);
-  gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(volume, start + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
-  oscillator.connect(gain).connect(ctx.destination);
-  oscillator.start(start);
-  oscillator.stop(start + length);
-}
-
-export function chime(event, pigHit = false) {
-  if (!enabled) return;
-  if (event === "bonk") {
-    note(390, 49, 0, 0.34, "triangle", 0.24);
-    note(810, 217, 0.05, 0.17, "square", 0.04);
-    if (pigHit) {
-      note(165, 380, 0.16, 0.14, "sawtooth", 0.04);
-      note(230, 110, 0.26, 0.21, "triangle", 0.13);
+  async toggle() {
+    this.enabled = !this.enabled;
+    if (this.enabled) {
+      try {
+        this.context ??= new AudioContext();
+        await this.context.resume();
+      } catch {
+        this.enabled = false;
+      }
     }
-    return;
+    return this.enabled;
   }
-  const tunes = {
-    play: [523, 784],
-    pause: [587, 392],
-    replay: [659, 523, 659],
-    new: [392, 523, 659, 987],
-    enter: [784, 1175, 988],
-    fade: [784, 622, 466, 349, 233],
-    survived: [523, 659, 784, 1047, 1319, 1568, 2093],
-  };
-  tunes[event].forEach((hz, i) =>
-    note(hz, event === "fade" ? hz * 0.77 : hz, 0.106 * i, event === "survived" ? 0.74 : 0.4),
-  );
+
+  tone(time, from, to, length, volume, type = "sine") {
+    const osc = this.context.createOscillator();
+    const envelope = this.context.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, time);
+    osc.frequency.exponentialRampToValueAtTime(to, time + length);
+    envelope.gain.setValueAtTime(0.0001, time);
+    envelope.gain.exponentialRampToValueAtTime(volume, time + 0.018);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, time + length);
+    osc.connect(envelope).connect(this.context.destination);
+    osc.start(time);
+    osc.stop(time + length);
+  }
+
+  finish(world, predicted) {
+    if (!this.enabled || !this.context) return;
+    const now = this.context.currentTime;
+    if (world.status === "survived") {
+      [392, 494, 587, 784].forEach((note, i) => this.tone(now + i * 0.11, note, note, 0.4, 0.12, "triangle"));
+    } else if (world.status === "terminated") {
+      this.tone(now, predicted ? 160 : 225, 52, 0.23, 0.22, "triangle");
+      if (world.pig_hit) {
+        this.tone(now + 0.19, 125, 75, 0.16, 0.09, "sawtooth");
+        this.tone(now + 0.32, 143, 88, 0.16, 0.08, "sawtooth");
+      }
+    }
+  }
 }

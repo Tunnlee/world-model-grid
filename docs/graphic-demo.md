@@ -1,6 +1,8 @@
 # The Midnight Fold
 
-`uv run graphic.py` mở cửa sổ desktop 2D để quan sát một Controller trên hai grid 8×8. Trên mặt bàn đá trong The Reverie, Reality hiển thị observation của `GridEnv8x8`. Bên kia những trang sổ đang gấp thành chim giấy, Golden Hour phản chiếu kết quả Model V decode từ latent của Dream. Số chim và vật cản có thể khác nhau ngay từ bước 0.
+Giao diện mặc định là [The Midnight Premiere](../README.md). Để dùng The Midnight Fold như hướng dẫn bên dưới, chạy `uv run graphic.py --serve --port 8765` và mở `http://127.0.0.1:8765/fold`. Hai giao diện dùng chung một cặp episode. Phép đo trong tài liệu này áp dụng cho The Midnight Fold.
+
+The Midnight Fold hiển thị một Controller trên hai grid 8×8. Trên mặt bàn đá trong The Reverie, Reality hiển thị observation của `GridEnv8x8`. Bên kia những trang sổ đang gấp thành chim giấy, Golden Hour phản chiếu kết quả Model V decode từ latent của Dream. Số chim và vật cản có thể khác nhau ngay từ bước 0.
 
 ## Chuẩn bị checkpoint
 
@@ -29,13 +31,13 @@ uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-controller
 ## Chạy offline
 
 ```bash
-uv run graphic.py
+uv run graphic.py --serve --port 8765
 ```
 
 Mặc định dùng seed 42 và Model M single. Để so sánh với bản rollout, chọn tệp riêng.
 
 ```bash
-uv run graphic.py --model-m weights/model_m_rollout_parameters.pth --seed 42 --device cpu
+uv run graphic.py --serve --model-m weights/model_m_rollout_parameters.pth --seed 42 --device cpu
 uv run graphic.py --serve --port 8765
 ```
 
