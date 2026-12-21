@@ -152,7 +152,7 @@ function skyline(c, t, aspect, fade, image) {
     const [x, y, u, v] = keys[i], [x2, y2, u2, v2] = keys[i + 1];
     const lift = press * 6;
     polygon(c, [[u,v],[u2,v2],[u2,v2 - lift],[u,v - lift]], "#7d441c", gold, .6);
-    polygon(c, [[x,y],[x2,y2],[u2,v2 - lift],[u,v - lift]], pearl, "#d28840", .9);
+    polygon(c, [[x,y],[x2,y2],[u2,v2 - lift],[u,v - lift]], pale, "#d28840", .9);
     if (i % 4 !== 2) polygon(c, [[x,y],[x+4,y-1],[u*.58+x*.42+5,y+12-lift*.5],[u*.58+x*.42,y+13-lift*.5]], night);
   }
   c.restore();
