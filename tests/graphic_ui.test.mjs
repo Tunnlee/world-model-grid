@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pairs, variant } from "../src/world_model_grid/graphic_ui/cast.js";
+import { pairs, Realm, variant } from "../src/world_model_grid/graphic_ui/cast.js";
 import { project } from "../src/world_model_grid/graphic_ui/geometry.js";
+import { Marks } from "../src/world_model_grid/graphic_ui/discrepancy.js";
 
 test("every foot stays inside its cell across views, banks and viewport sizes", () => {
   for (const [width, height] of [[320, 288], [590, 530], [960, 798]]) {
@@ -39,4 +40,65 @@ test("the pig cast is independent of decode order, world and replay", () => {
     assert.deepEqual(cast(seed), initial);
   }
   assert.notDeepEqual(cast(0), cast(42));
+});
+
+test("a late frame still draws both stages and reuses the static floor", () => {
+  const scenes = [];
+  let rebuilds = 0, blits = 0;
+  const worlds = ["reality", "dream"].map(id => Object.assign(Object.create(Realm.prototype), {
+    state: { status: "running" }, dream: id === "dream", since: 0, duration: 225, from: null,
+    order: [], w: 590, h: 530, floorDirty: true, whisper() {},
+    prepareFloor() { this.floorDirty = false; rebuilds++; },
+    actors: {
+      clearRect() {}, save() {}, resetTransform() {}, restore() {},
+      drawImage() { blits++; },
+    },
+    show: { draw(c, t) { scenes.push([id, t]); } },
+  }));
+  for (const t of [1000, 1016, 1100, 1117]) {
+    for (const world of worlds) world.draw(t, false);
+    assert.deepEqual(scenes.splice(0), [["reality", t / 1000], ["dream", t / 1000]]);
+  }
+  assert.equal(rebuilds, 2);
+  assert.equal(blits, 8);
+  worlds[1].floorDirty = true;
+  for (const world of worlds) world.draw(1134, false);
+  assert.equal(rebuilds, 3);
+});
+
+test("a disappeared piece keeps all six sprite fragments until the dissolve ends", () => {
+  const marks = Object.assign(Object.create(Marks.prototype), {
+    projection: project(590, 530, true, false), shards: [],
+  });
+  const sprite = { width: 53, height: 53 };
+  const sources = [];
+  const c = {
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    drawImage(node, x, y, width, height) {
+      assert.equal(node, sprite);
+      sources.push([x, y, width, height]);
+    },
+  };
+  marks.dissolve(sprite, 15, 300);
+  for (const t of [300, 449, 609]) {
+    marks.draw(c, t);
+    assert.equal(sources.length, 6);
+    assert.equal(new Set(sources.map(rect => rect.join())).size, 6);
+    assert.ok(Math.abs(sources.reduce((a, [, , w, h]) => a + w * h, 0) - 53 ** 2) < 1e-8);
+    sources.length = 0;
+  }
+  marks.draw(c, 610);
+  assert.equal(sources.length, 0);
+  assert.equal(marks.shards.length, 0);
+});
+
+test("a new seed or a changed discrepancy invalidates the cached floor", () => {
+  const marks = Object.create(Marks.prototype);
+  const first = { extra: [[1, 2]], missing: [], agent_only: [] };
+  assert.equal(marks.changed(first, 42), true);
+  assert.equal(marks.changed(structuredClone(first), 42), false);
+  assert.equal(marks.changed(first, 10), true);
+  assert.equal(marks.changed({ ...first, extra: [[1, 3]] }, 10), true);
+  assert.equal(marks.changed(null, 10), true);
+  assert.equal(marks.changed(null, 10), false);
 });
