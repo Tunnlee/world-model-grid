@@ -238,7 +238,6 @@ section {
 .stage::after {
   background: linear-gradient(transparent 88%, var(--shade));
 }
-.show,
 .flourish,
 .table,
 .pieces,
@@ -254,11 +253,6 @@ section {
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.pieces canvas {
-  position: absolute;
-  transform-origin: 50% 100%;
-  will-change: transform;
 }
 .caption {
   position: absolute;
@@ -673,12 +667,8 @@ dialog label {
 }
 
 .table,
-.show,
 #flight {
   will-change: transform;
-}
-.pieces .contact {
-  will-change: auto;
 }
 .whisper {
   z-index: 12;
@@ -740,25 +730,6 @@ dialog label {
   }
 }
 
-/* Breathe on the compositor. Impact and arrival take over the transform only
-   during their own gesture. The final Dream frame can then stand still. */
-@keyframes breathe {
-  0%,
-  50%,
-  100% {
-    transform: scale(0.973, 1.027);
-  }
-  25%,
-  75% {
-    transform: scale(1.03, 0.97);
-  }
-  82% {
-    transform: scale(1.012, 0.988) rotate(var(--tilt));
-  }
-}
-body:not(.quiet) .pieces:not(.still) .idle {
-  animation: breathe var(--cycle) ease-in-out var(--delay) infinite;
-}
 .stage .shimmer {
   position: absolute;
   width: 6%;
@@ -926,15 +897,6 @@ dd[data-sign="positive"] { color: #b2ebd1; }
   background: #ffe6b5;
   box-shadow: 0 0 8px #ffb59e;
 }
-.marks {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.pieces .shard { z-index: 10; pointer-events: none; }
-
 .badges { position: absolute; inset: 0; pointer-events: none; }
 .badges i {
   position: absolute;

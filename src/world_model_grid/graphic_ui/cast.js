@@ -51,7 +51,6 @@ export function pairs(keys) {
 function puppet(sprite, size, dream, red) {
   const node = document.createElement("canvas");
   const side = size * 1.16;
-  node.style.width = node.style.height = side + "px";
   const c = fit(node, side, side),
     mid = side / 2;
   const scale = ((red ? 0.99 : 0.88) * size) / Math.max(sprite.width, sprite.height);
@@ -86,6 +85,49 @@ function paintContact(c, at, sprite, dream, red) {
   c.restore();
 }
 
+// CSS cubic-bezier timing sampled once, shared by every animated piece.
+// Invert the time axis, then interpolate between adjacent samples.
+function easing(x1, x2) {
+  const table = new Float32Array(1025);
+  for (let i = 0; i <= 1024; i++) {
+    let lo = 0, hi = 1;
+    for (let j = 0; j < 18; j++) {
+      const t = (lo + hi) / 2, u = 1 - t;
+      if (3 * u * t * (u * x1 + t * x2) + t ** 3 < i / 1024) lo = t;
+      else hi = t;
+    }
+    table[i] = hi * hi * (3 - 2 * hi);
+  }
+  return progress => {
+    const x = clamp(progress) * 1024, i = Math.min(1023, Math.floor(x));
+    return table[i] + (table[i + 1] - table[i]) * (x - i);
+  };
+}
+const easeInOut = easing(.42, .58), easeOut = easing(0, .58);
+const breaths = [[0, -.027, 0], [.25, .03, 0], [.5, -.027, 0], [.75, .03, 0], [.82, .012, 1], [1, -.027, 0]];
+
+function breathe(c, { key, slot, born }, now) {
+  const cycle = 4500 - slot * 440 + (key % 5) * 100;
+  const phase = ((Math.max(0, now - born) + (key % 13) * 410) % cycle) / cycle;
+  let i = 1;
+  while (phase > breaths[i][0]) i++;
+  const a = breaths[i - 1], b = breaths[i];
+  const mix = easeInOut((phase - a[0]) / (b[0] - a[0]));
+  const bend = a[1] + (b[1] - a[1]) * mix;
+  c.scale(1 + bend, 1 - bend);
+  c.rotate((a[2] + (b[2] - a[2]) * mix) * (slot === 2 ? -1 : 1) * Math.PI / 60);
+}
+
+const glitch = [[.25, .15, -.19, -14, 1], [.9, -.09, .03, 0, .86], [.56, .06, 0, 7, 1], [1, 0, 0, 0, 1]];
+function destabilize(c, side, age) {
+  if (age >= 270) return;
+  const phase = easeOut(age / 270) * 3;
+  const i = Math.min(2, Math.floor(phase)), a = glitch[i], b = glitch[i + 1];
+  const mix = k => a[k] + (b[k] - a[k]) * (phase - i);
+  c.globalAlpha = mix(0);
+  c.transform(1, 0, Math.tan(mix(3) * Math.PI / 180), mix(4), side * mix(1), side * mix(2));
+}
+
 function ending(dream, s) {
   if (s.status === "cutoff") return "Cutoff · No more Reality actions";
   if (s.status === "survived") return dream ? "Predicted survival" : "Actual survival";
@@ -115,7 +157,7 @@ export class Realm {
     this.shade = document.createElement("div");
     this.shade.className = "shade";
     this.fx.before(this.shade);
-    this.show = new Theatre(this.root, this.dream, panorama);
+    this.show = new Theatre(this.dream, panorama);
     this.panorama = panorama;
     this.sprites = sprites;
     this.entities = new Map();
@@ -129,15 +171,15 @@ export class Realm {
     this.h = h;
     this.projection = project(w, h, this.dream, overhead);
     this.marks?.resize(w, h, this.projection);
-    this.show.resize(w, h);
-    this.show.overhead = overhead;
     this.c = fit(this.fx, w, h);
-    this.painted = null;
+    this.actors = fit(this.back, w, h);
+    this.show.resize(this.actors, w, h, overhead);
     this.settled = false;
-    table(fit(this.back, w, h), this.projection, this.dream, this.panorama);
+    this.board = document.createElement("canvas");
+    table(fit(this.board, w, h), this.projection, this.dream, this.panorama);
     this.pieces.replaceChildren();
     this.entities.clear();
-    this.cache = new Map();
+    this.art = new Map();
     this.rebuild();
     if (this.dream) this.mark(this.diff, false);
   }
@@ -145,22 +187,21 @@ export class Realm {
   mark(diff, animate) {
     const prev = this.diff;
     this.diff = diff;
-    if (!animate || !diff) this.marks.cancel();
+    if (!animate || !diff) {
+      for (const piece of this.entities.values()) piece.glitch = null;
+      this.marks.cancel();
+    }
     this.marks.paint(diff, key => this.sprites[variant(this.seed, key)]);
     if (animate && diff && prev) {
-      for (const [key, node] of this.departed) this.marks.dissolve(node, key);
+      for (const [key, node] of this.departed) this.marks.dissolve(node, key, this.since);
       for (const [row, col] of diff.extra) {
         if (prev.extra.some(([r, c]) => r === row && c === col)) continue;
         const piece = this.entities.get(row * 8 + col);
-        if (piece) this.marks.animate(piece.node, [
-          { opacity: .25, transform: "translate(15%, -19%) skewX(-14deg)" },
-          { opacity: .9, transform: "translate(-9%, 3%) scaleY(.86)" },
-          { opacity: .56, transform: "translateX(6%) skewX(7deg)" },
-          { opacity: 1, transform: "none" },
-        ], 270);
+        if (piece) piece.glitch = this.since;
       }
     }
     this.departed = [];
+    if (this.actors && (this.quiet || this.settled)) this.paint(this.lastTime, this.quiet);
     if (diff) {
       this.talk?.forEach(node => node.remove());
       this.utterance = "";
@@ -169,8 +210,8 @@ export class Realm {
 
   rebuild() {
     if (!this.state || !this.projection) return;
-    // Keep the compositor's small, stationary textures alive across revisits.
-    // The cache is projection-local and bounded to one occupant per square.
+    // Cache once per sprite and projected row. All eight columns in a row
+    // have the same scale, including reflections and the baked shadow.
     const cells = this.state.grid.flat();
     const slots = cells.map((kind, key) =>
       kind === 2 ? 0 : kind === 1 ? variant(this.seed, key) : null,
@@ -179,8 +220,6 @@ export class Realm {
       if (slots[key] !== entity.slot) {
         if (this.diff && this.departed && (!entity.red || this.from === null))
           this.departed.push([key, entity.node]);
-        entity.node.remove();
-        entity.contact.remove();
         this.entities.delete(key);
       }
     }
@@ -188,49 +227,21 @@ export class Realm {
       if (slot === null || this.entities.has(key)) return;
       const red = slot === 0;
       const at = this.projection.cell(key);
-      if (this.cache.get(key)?.slot === slot) {
-        const entity = this.cache.get(key);
-        this.pieces.append(entity.contact, entity.node);
-        this.entities.set(key, entity);
-        return;
+      const id = (key >> 3) * 4 + slot;
+      if (!this.art.has(id)) {
+        const sprite = this.sprites[slot];
+        const contact = document.createElement("canvas");
+        paintContact(
+          fit(contact, at.size, at.size * .4),
+          { x: at.size * .5, foot: at.size * .2, size: at.size },
+          sprite, this.dream, red,
+        );
+        this.art.set(id, { node: puppet(sprite, at.size, this.dream, red), contact });
       }
-      const sprite = this.sprites[slot];
-      const node = puppet(sprite, at.size, this.dream, red);
-      node.dataset.key = key;
-      node.dataset.slot = slot;
-      if (!red) {
-        node.style.setProperty("--cycle", 4.5 - slot * 0.44 + (key % 5) * 0.1 + "s");
-        node.style.setProperty("--delay", -(key % 13) * 0.41 + "s");
-        node.style.setProperty("--tilt", slot === 2 ? "-3deg" : "3deg");
-      }
-      node.style.left = at.x - at.size * 0.58 + "px";
-      node.style.top = at.foot - at.size * 1.16 + "px";
-      node.style.zIndex = String(1 + (key >> 3));
-      const contact = document.createElement("canvas");
-      contact.className = "contact";
-      contact.style.cssText =
-        "left:" +
-        (at.x - at.size * 0.5) +
-        "px;top:" +
-        (at.foot - 0.2 * at.size) +
-        "px;width:" +
-        at.size +
-        "px;height:" +
-        at.size * 0.4 +
-        "px";
-      paintContact(
-        fit(contact, at.size, at.size * 0.4),
-        { x: at.size * 0.5, foot: at.size * 0.2, size: at.size },
-        sprite,
-        this.dream,
-        red,
-      );
-      this.pieces.append(contact, node);
-      const entity = { node, contact, red, at, slot };
-      this.entities.set(key, entity);
-      this.cache.set(key, entity);
+      this.entities.set(key, { ...this.art.get(id), red, at, slot, key, born: this.since });
     });
-    this.birds = [...this.entities].filter(([, e]) => e.red);
+    // Mirror the original stacking order: contacts, then sprites back to front.
+    this.order = [...this.entities.values()].sort((a, b) => (a.key >> 3) - (b.key >> 3));
     this.talk?.forEach((n) => n.remove());
     this.talk = [];
     const labels = Array.from(
@@ -356,31 +367,32 @@ export class Realm {
 
   draw(now, quiet) {
     if (!this.state || this.settled) return;
+    this.lastTime = now;
+    this.quiet = quiet;
+    this.paint(now, quiet);
+    if (!this.diff) this.whisper(now, quiet);
+    this.finale(quiet ? 5000 : now - this.since,
+      this.state.status === "survived", !this.dream && this.state.status === "terminated");
+  }
+
+  paint(now, quiet) {
     const age = quiet ? 5000 : now - this.since;
-    const t = quiet ? 0 : now / 1000,
-      s = this.state;
+    const t = quiet ? 0 : now / 1000, s = this.state;
     const progress = clamp(age / this.duration);
     const bonk = !this.dream && s.status === "terminated";
     const win = s.status === "survived";
-    this.show.draw(t, age);
-    if (!this.diff) this.whisper(now, quiet);
-    // Once the short entrance/impact finishes CSS owns the idle pieces.
-    // Revisit each pig only on a state change or the end of that gesture.
-    const gesture = !quiet && age < 540 && (this.arrival || bonk);
-    const updateAll = gesture || this.gesture || this.painted !== s || this.quiet !== quiet;
-    this.painted = s;
-    this.quiet = quiet;
-    this.gesture = gesture;
-    for (const [key, { at, node, red }] of updateAll ? this.entities : this.birds) {
-      if (!red) {
-        const hit = bonk && s.pig_hit && s.impact && key === s.impact[0] * 8 + s.impact[1];
-        const idle = !quiet && !(age < 540 && (this.arrival || hit));
-        if (node.classList.contains("idle") !== idle) node.classList.toggle("idle", idle);
-        if (idle) {
-          if (node.style.transform) node.style.transform = "";
-          continue;
-        }
-      }
+    const c = this.actors;
+    c.clearRect(0, 0, this.w, this.h);
+    this.show.draw(c, t, age);
+    c.save();
+    c.resetTransform();
+    c.drawImage(this.board, 0, 0);
+    if (this.diff) c.drawImage(this.marks.canvas, 0, 0);
+    c.restore();
+    for (const { at: { x, foot, size }, contact } of this.order)
+      c.drawImage(contact, x - size * .5, foot - size * .2, size, size * .4);
+    for (const piece of this.order) {
+      const { at, node, red, key } = piece;
       let x = 0,
         y = 0,
         bend = 0,
@@ -416,20 +428,21 @@ export class Realm {
         }
         if (red && win) y -= at.size * 0.43 * Math.sin(Math.PI * clamp(age / 2100));
       }
-      node.style.transform =
-        "translate(" +
-        x +
-        "px," +
-        y +
-        "px) rotate(" +
-        angle +
-        "rad) scale(" +
-        (1 + bend) +
-        "," +
-        (1 - bend) +
-        ")";
+      c.save();
+      c.translate(at.x + x, at.foot + y);
+      const hit = bonk && s.pig_hit && s.impact && key === s.impact[0] * 8 + s.impact[1];
+      if (!quiet && !red && !this.show.ended && !(age < 540 && (this.arrival || hit))) {
+        breathe(c, piece, now);
+      } else {
+        c.rotate(angle);
+        c.scale(1 + bend, 1 - bend);
+      }
+      const side = at.size * 1.16;
+      if (!quiet && piece.glitch != null) destabilize(c, side, now - piece.glitch);
+      c.drawImage(node, -side / 2, -side, side, side);
+      c.restore();
     }
-    this.finale(age, win, bonk);
+    this.marks?.draw(c, now);
   }
 
   coronation(c, f) {

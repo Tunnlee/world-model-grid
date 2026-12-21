@@ -28,13 +28,12 @@ export class Marks {
     this.canvas = document.createElement("canvas");
     this.canvas.className = "marks";
     this.canvas.setAttribute("aria-hidden", "true");
-    pieces.before(this.canvas);
+
     this.badges = document.createElement("div");
     this.badges.className = "badges";
     this.badges.setAttribute("aria-hidden", "true");
     pieces.after(this.badges);
-    this.pieces = pieces;
-    this.effects = new Set();
+    this.shards = [];
   }
 
   resize(w, h, projection) {
@@ -49,41 +48,36 @@ export class Marks {
   }
 
   cancel() {
-    for (const effect of this.effects) effect.cancel();
-    this.effects.clear();
+    this.shards.length = 0;
   }
 
-  animate(node, frames, duration) {
-    const effect = node.animate(frames, { duration, easing: "ease-out" });
-    this.effects.add(effect);
-    effect.onfinish = effect.oncancel = () => {
-      this.effects.delete(effect);
-      if (node.classList.contains("shard")) node.remove();
-    };
+  dissolve(node, key, since) {
+    this.shards.push({ node, at: this.projection.cell(key), since });
   }
 
-  dissolve(node, key) {
-    // Sample the last actual sprite, so a crown and helmet break up differently.
-    const { x, foot, size } = this.projection.cell(key);
-    const side = size * 1.16;
-    for (let i = 0; i < 6; i++) {
-      const shard = document.createElement("canvas");
-      shard.className = "shard";
-      shard.width = Math.ceil(node.width / 3);
-      shard.height = Math.ceil(node.height / 2);
-      const col = i % 3, row = Math.floor(i / 3);
-      shard.getContext("2d").drawImage(node, -col * shard.width, -row * shard.height);
-      Object.assign(shard.style, {
-        width: side / 3 + "px", height: side / 2 + "px",
-        left: x + side * (col / 3 - .5) + "px", top: foot + side * (row / 2 - 1) + "px",
-      });
-      this.pieces.append(shard);
-      const dx = side * ((col - 1) * .26 + .16 * row);
-      const dy = -side * (.38 + (i * 7 % 5) * .1);
-      this.animate(shard, [
-        { opacity: .82, transform: "none" },
-        { opacity: 0, transform: `translate(${dx}px,${dy}px) rotate(${i * 26 - 57}deg) scale(.1)` },
-      ], 310);
+  draw(c, now) {
+    for (let j = this.shards.length - 1; j >= 0; j--) {
+      const { node, at, since } = this.shards[j];
+      const t = Math.max(0, (now - since) / 310);
+      if (t >= 1) {
+        this.shards.splice(j, 1);
+        continue;
+      }
+      const f = 1 - (1 - t) ** 1.6;
+      const side = at.size * 1.16;
+      const w = node.width / 3, h = node.height / 2;
+      for (let i = 0; i < 6; i++) {
+        const col = i % 3, row = Math.floor(i / 3);
+        const dx = side * ((col - 1) * .26 + .16 * row);
+        const dy = -side * (.38 + (i * 7 % 5) * .1);
+        c.save();
+        c.globalAlpha = .82 * (1 - f);
+        c.translate(at.x + side * (col - 1) / 3 + dx * f, at.foot + side * (row - 1) / 2 + dy * f);
+        c.rotate((i * 26 - 57) * Math.PI / 180 * f);
+        c.scale(1 - f * .9, 1 - f * .9);
+        c.drawImage(node, w * col, h * row, w, h, -side / 6, -side / 2, side / 3, side / 2);
+        c.restore();
+      }
     }
   }
 
