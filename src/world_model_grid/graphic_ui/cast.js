@@ -172,7 +172,7 @@ export class Realm {
     this.projection = project(w, h, this.dream, overhead);
     this.marks?.resize(w, h, this.projection);
     this.c = fit(this.fx, w, h);
-    this.actors = fit(this.back, w, h);
+    this.actors = fit(this.back, w, h, { desynchronized: true });
     this.show.resize(this.actors, w, h, overhead);
     this.settled = false;
     this.board = document.createElement("canvas");
@@ -269,7 +269,6 @@ export class Realm {
     this.settled = false;
     this.show.ended = this.dream && s.status === "terminated";
     this.shade.hidden = !this.show.ended;
-    this.pieces.classList.toggle("still", this.show.ended);
     this.shimmer.hidden = this.show.ended;
     if (reset || s.grid.flat().some((v, i) => v !== old.grid[i >> 3][i % 8])) this.rebuild();
     const [step, action, reward, total, probability] = this.metrics;

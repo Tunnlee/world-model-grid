@@ -218,7 +218,7 @@ export class Fold {
     const narrow = w > h;
     if (!w || !h) return;
     const base = fit(this.still, w, h);
-    this.c = fit(this.live, w, h);
+    this.c = fit(this.live, w, h, { desynchronized: true });
     this.aspect = (narrow ? w / h : h / w) / 3;
     for (const c of [base, this.c]) {
       if (narrow) {

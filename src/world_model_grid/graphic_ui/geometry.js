@@ -1,9 +1,9 @@
 // All coordinates are CSS pixels. Only backing stores know about DPR.
-export function fit(canvas, w, h) {
+export function fit(canvas, w, h, options) {
   const scale = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", options);
   ctx.scale(scale, scale);
   return ctx;
 }
