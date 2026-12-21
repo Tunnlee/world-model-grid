@@ -4,6 +4,11 @@ import { Theatre } from "./theatre.js";
 import { chime } from "./audio.js";
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
+const impactStar = Array.from({ length: 24 }, (_, i) => {
+  const a = (i * Math.PI) / 12,
+    r = i % 2 ? 1 : 1.46;
+  return [Math.cos(a) * r * 45, Math.sin(a) * r * 22];
+});
 const actions = ["↑ Up", "↓ Down", "← Left", "→ Right"];
 const whispers = [
   [
@@ -101,7 +106,6 @@ function breathe(c, { key, slot, born }, now) {
 
 const glitch = [[.25, .15, -.19, -14, 1], [.9, -.09, .03, 0, .86], [.56, .06, 0, 7, 1], [1, 0, 0, 0, 1]];
 function destabilize(c, side, age) {
-  if (age >= 270) return;
   const phase = easeOut(age / 270) * 3;
   const i = Math.min(2, Math.floor(phase)), a = glitch[i], b = glitch[i + 1];
   const mix = k => a[k] + (b[k] - a[k]) * (phase - i);
@@ -134,10 +138,14 @@ export class Realm {
     this.track = find(".track div");
     this.metrics = this.root.querySelectorAll("dd");
     this.back = find(".table");
-    this.fx = find(".flourish");
-    this.shade = document.createElement("div");
-    this.shade.className = "shade";
-    this.fx.before(this.shade);
+    if (this.dream) {
+      this.fx = find(".flourish");
+      this.shade = document.createElement("div");
+      this.shade.className = "shade";
+      this.fx.before(this.shade);
+    } else {
+      find(".flourish").remove();
+    }
     this.show = new Theatre(this.dream, panorama);
     this.panorama = panorama;
     this.sprites = sprites;
@@ -152,8 +160,11 @@ export class Realm {
     this.h = h;
     this.projection = project(w, h, this.dream, overhead);
     this.marks?.resize(this.projection);
-    this.c = fit(this.fx, w, h);
+    // Request the browser's low-latency presentation path. Engines that
+    // ignore the hint still receive all three surfaces on every live frame.
     this.actors = fit(this.back, w, h, { desynchronized: true });
+    // Only Dream has foreground badges to cover during the fade.
+    this.c = this.dream ? fit(this.fx, w, h, { desynchronized: true }) : this.actors;
     this.show.resize(this.actors, w, h, overhead);
     this.settled = false;
     this.floor = document.createElement("canvas");
@@ -253,7 +264,7 @@ export class Realm {
     this.arrival = reset;
     this.settled = false;
     this.show.ended = this.dream && s.status === "terminated";
-    this.shade.hidden = !this.show.ended;
+    if (this.shade) this.shade.hidden = !this.show.ended;
     this.shimmer.hidden = this.show.ended;
     if (reset || s.grid.flat().some((v, i) => v !== old.grid[i >> 3][i % 8])) this.rebuild();
     const [step, action, reward, total, probability] = this.metrics;
@@ -261,13 +272,19 @@ export class Realm {
     if (reset) step.querySelector("span").textContent = " / " + snapshot.limit;
     if (reset || old.action !== s.action) action.textContent = actions[s.action] || "—";
     const p = s.termination_probability;
-    probability.textContent = p == null ? "—" : (100 * p).toFixed(1) + "%";
-    probability.title = p == null ? "No action yet" : String(p);
-    reward.textContent = s.step ? signed(s.reward) : "—";
-    for (const [el, n] of [[reward, s.reward], [total, s.total]])
-      el.dataset.sign = n < 0 ? "negative" : n > 0 ? "positive" : "zero";
+    if (reset || p !== old.termination_probability) {
+      probability.textContent = p == null ? "—" : (100 * p).toFixed(1) + "%";
+      probability.title = p == null ? "No action yet" : String(p);
+    }
+    if (reset || s.step === 1 || s.reward !== old.reward) {
+      reward.textContent = s.step ? signed(s.reward) : "—";
+      reward.title = String(s.reward);
+    }
+    for (const [el, n] of [[reward, s.reward], [total, s.total]]) {
+      const sign = n < 0 ? "negative" : n > 0 ? "positive" : "zero";
+      if (el.dataset.sign !== sign) el.dataset.sign = sign;
+    }
     total.textContent = signed(s.total);
-    reward.title = String(s.reward);
     total.title = String(s.total);
     this.track.style.transform = "scaleX(" + s.step / snapshot.limit + ")";
     let line = "";
@@ -355,8 +372,10 @@ export class Realm {
     this.quiet = quiet;
     this.paint(now, quiet);
     if (!this.diff) this.whisper(now, quiet);
-    this.finale(quiet ? 5000 : now - this.since,
-      this.state.status === "survived", !this.dream && this.state.status === "terminated");
+    if (this.dirty || this.state.status !== "running") {
+      this.finale(quiet ? 5000 : now - this.since,
+        this.state.status === "survived", !this.dream && this.state.status === "terminated");
+    }
   }
 
   // Perspective, markings and reflected light change at rollout cadence.
@@ -435,7 +454,10 @@ export class Realm {
         c.scale(1 + bend, 1 - bend);
       }
       const side = at.size * 1.16;
-      if (!quiet && piece.glitch != null) destabilize(c, side, now - piece.glitch);
+      if (!quiet && piece.glitch != null) {
+        if (now - piece.glitch < 270) destabilize(c, side, now - piece.glitch);
+        else piece.glitch = null;
+      }
       c.drawImage(node, -side / 2, -side, side, side);
       c.restore();
     }
@@ -485,7 +507,7 @@ export class Realm {
   finale(age, win, bonk) {
     if (this.settled) return;
     const c = this.c;
-    if (this.dirty) c.clearRect(...this.dirty);
+    if (this.dirty) c.clearRect(0, 0, this.w, this.h);
     this.dirty = false;
     if (this.show.ended) {
       this.settled = age >= 1300;
@@ -501,7 +523,7 @@ export class Realm {
             "#fbeab8",
           );
         }
-      if (age < 1300) this.dirty = [0, 0, this.w, this.h * .82];
+      this.dirty = age < 1300;
     }
     if (bonk && age < 1050 && this.state.impact) {
       const [row, col] = this.state.impact;
@@ -512,18 +534,12 @@ export class Realm {
       c.translate(x, y);
       c.rotate(-0.15);
       c.globalAlpha = clamp((1050 - age) / 350);
-      const star = Array.from({ length: 24 }, (_, i) => {
-        const a = (i * Math.PI) / 12,
-          r = i % 2 ? 1 : 1.46;
-        return [Math.cos(a) * r * 45, Math.sin(a) * r * 22];
-      });
-      polygon(c, star, "#ffce4c", "#8f302a", 3);
+      polygon(c, impactStar, "#ffce4c", "#8f302a", 3);
       c.font = "bold 21px Grid";
       c.fillStyle = "#531930";
       c.textAlign = "center";
       c.fillText("BONK!", 0, 8);
       c.restore();
-      this.dirty = [x - 72, y - 48, 144, 96];
     }
     if (win && age < 2900) {
       const f = age / 2900;
@@ -550,7 +566,7 @@ export class Realm {
       for (let i = 0; i < 37; i++)
         spark(c, (this.w * i) / 37, this.h * (1.1 - 1.3 * f + 0.21 * Math.sin(i * 54)), 8, "#ffdf84");
       c.restore();
-      this.dirty = [0, 0, this.w, this.h];
+      this.dirty = this.dream;
     }
   }
 }

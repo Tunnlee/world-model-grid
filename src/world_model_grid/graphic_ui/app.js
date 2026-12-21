@@ -57,11 +57,18 @@ let ready = false;
 const delay = () => 640 / speed;
 const ended = () => state && realms.every((r) => r.state.status !== "running");
 
+let lastControls;
 function renderControls() {
   const final = ended();
+  // Finishing a normal step only releases the Step button. Keep the other
+  // controls and their SVGs untouched until the actual control state changes.
+  $("step").disabled = !ready || final || busy;
+  if (state) realms.forEach((r) => r.report(playing, final));
+  const controls = [ready, final, playing, quiet].join();
+  if (controls === lastControls) return;
+  lastControls = controls;
   for (const id of ["replay", "new"]) $(id).disabled = !ready;
   $("play").disabled = !ready || final;
-  $("step").disabled = !ready || final || busy;
   const label = playing ? "Pause" : "Play";
   if ($("play").querySelector("b").textContent !== label) {
     $("play").querySelector("b").textContent = label;
@@ -71,7 +78,6 @@ function renderControls() {
   $("motion").title = quiet ? "Restore motion" : "Reduce motion";
   $("mode").disabled = !ready;
   $("sprites").disabled = !ready;
-  if (state) realms.forEach((r) => r.report(playing, final));
 }
 
 function apply(next, reset) {
@@ -87,7 +93,7 @@ function apply(next, reset) {
   comparison.accept(next, reset, quiet);
   if (quiet && ready) draw(now);
   const final = ended();
-  $("summary").hidden = !final;
+  if ($("summary").hidden === final) $("summary").hidden = !final;
   if (final) {
     playing = false;
     const { reality: a, dream: b } = next;
