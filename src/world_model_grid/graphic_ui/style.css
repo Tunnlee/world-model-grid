@@ -749,7 +749,7 @@ dialog label {
     transform: scale(1.012, 0.988) rotate(var(--tilt));
   }
 }
-body:not(.quiet) .pieces:not(.still) .idle {
+body:not(.quiet) .pieces:not(.still):not(.inspecting) .idle {
   animation: breathe var(--cycle) ease-in-out var(--delay) infinite;
 }
 .stage .shimmer {
@@ -800,14 +800,18 @@ body:not(.quiet) #dream .shimmer {
   #comparison button { width: 36px; padding: 0; }
   #comparison button span + span { display: none; }
 }
-@media (min-width: 741px) and (max-width: 900px) {
+@media (min-width: 781px) and (max-width: 900px) {
   .settings:has(#comparison:not([hidden])) #sprites { font-size: 0; gap: 0; padding: 0 8px; }
 }
-@media (max-width: 740px) {
-  #comparison { order: 1; }
-  #comparison button { width: auto; padding: 0 6px; font-size: 11px; }
-  #comparison button span + span { display: inline; }
-  #comparison [data-icon] { display: none; }
+@media (max-width: 780px) {
+  header { position: relative; }
+  #comparison {
+    position: absolute;
+    inset: 14px 8px auto;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  #comparison button { pointer-events: auto; width: 32px; }
 }
 .hud {
   height: var(--hud);
@@ -934,3 +938,7 @@ dd[data-sign="positive"] { color: #b2ebd1; }
   font: bold 12px/1 Grid;
   color: #18152e;
 }
+
+/* During comparison only newly decoded errors need to move. Keep the
+   remaining silhouettes registered against their cell outlines. */
+.pieces.inspecting canvas.idle { will-change: auto; }

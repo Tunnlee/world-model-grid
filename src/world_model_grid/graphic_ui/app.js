@@ -78,8 +78,10 @@ function apply(next, reset) {
   state = next;
   seed = next.seed;
   mode = next.mode;
-  $("mode").value = mode;
-  $("seed").textContent = seed;
+  if (reset) {
+    $("mode").value = mode;
+    $("seed").textContent = seed;
+  }
   const now = performance.now();
   for (const r of realms) r.accept(next, reset, delay(), now);
   comparison.accept(next, reset, quiet);

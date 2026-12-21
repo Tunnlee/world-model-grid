@@ -134,6 +134,7 @@ export class Realm {
     table(fit(this.back, w, h), this.projection, this.dream, this.panorama);
     this.pieces.replaceChildren();
     this.entities.clear();
+    this.birdCache = new Map();
     this.rebuild();
     if (this.dream) this.mark(this.diff, false);
   }
@@ -141,6 +142,7 @@ export class Realm {
   mark(diff, animate) {
     const prev = this.diff;
     this.diff = diff;
+    this.pieces.classList.toggle("inspecting", !!diff);
     if (!animate || !diff) this.marks.cancel();
     this.marks.paint(diff, key => this.sprites[variant(this.seed, key)]);
     if (animate && diff && prev) {
@@ -184,6 +186,14 @@ export class Realm {
       if (slot === null || this.entities.has(key)) return;
       const red = slot === 0;
       const at = this.projection.cell(key);
+      // Reuse the bird and its contact shadow on revisits. Their size is
+      // fixed by the projection, which also owns the cache lifetime.
+      if (red && this.birdCache.has(key)) {
+        const entity = this.birdCache.get(key);
+        this.pieces.append(entity.contact, entity.node);
+        this.entities.set(key, entity);
+        return;
+      }
       const sprite = this.sprites[slot];
       const node = puppet(sprite, at.size, this.dream, red);
       node.dataset.key = key;
@@ -216,7 +226,9 @@ export class Realm {
         red,
       );
       this.pieces.append(contact, node);
-      this.entities.set(key, { node, contact, red, at, slot });
+      const entity = { node, contact, red, at, slot };
+      this.entities.set(key, entity);
+      if (red) this.birdCache.set(key, entity);
     });
     this.talk?.forEach((n) => n.remove());
     this.talk = [];
