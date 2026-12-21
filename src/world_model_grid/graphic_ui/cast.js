@@ -1,4 +1,4 @@
-import { fit, hash, glow, oval, polygon, project, spark, table } from "./geometry.js";
+import { easeInOut, easeOut, fit, hash, glow, oval, polygon, project, spark, table } from "./geometry.js";
 import { Marks } from "./discrepancy.js";
 import { Theatre } from "./theatre.js";
 import { chime } from "./audio.js";
@@ -85,25 +85,6 @@ function paintContact(c, at, sprite, dream, red) {
   c.restore();
 }
 
-// CSS cubic-bezier timing sampled once, shared by every animated piece.
-// Invert the time axis, then interpolate between adjacent samples.
-function easing(x1, x2) {
-  const table = new Float32Array(1025);
-  for (let i = 0; i <= 1024; i++) {
-    let lo = 0, hi = 1;
-    for (let j = 0; j < 18; j++) {
-      const t = (lo + hi) / 2, u = 1 - t;
-      if (3 * u * t * (u * x1 + t * x2) + t ** 3 < i / 1024) lo = t;
-      else hi = t;
-    }
-    table[i] = hi * hi * (3 - 2 * hi);
-  }
-  return progress => {
-    const x = clamp(progress) * 1024, i = Math.min(1023, Math.floor(x));
-    return table[i] + (table[i + 1] - table[i]) * (x - i);
-  };
-}
-const easeInOut = easing(.42, .58), easeOut = easing(0, .58);
 const breaths = [[0, -.027, 0], [.25, .03, 0], [.5, -.027, 0], [.75, .03, 0], [.82, .012, 1], [1, -.027, 0]];
 
 function breathe(c, { key, slot, born }, now) {
@@ -170,11 +151,13 @@ export class Realm {
     this.w = w;
     this.h = h;
     this.projection = project(w, h, this.dream, overhead);
-    this.marks?.resize(w, h, this.projection);
+    this.marks?.resize(this.projection);
     this.c = fit(this.fx, w, h);
     this.actors = fit(this.back, w, h, { desynchronized: true });
     this.show.resize(this.actors, w, h, overhead);
     this.settled = false;
+    this.floor = document.createElement("canvas");
+    this.floorContext = fit(this.floor, w, h);
     this.board = document.createElement("canvas");
     table(fit(this.board, w, h), this.projection, this.dream, this.panorama);
     this.pieces.replaceChildren();
@@ -191,7 +174,7 @@ export class Realm {
       for (const piece of this.entities.values()) piece.glitch = null;
       this.marks.cancel();
     }
-    this.marks.paint(diff, key => this.sprites[variant(this.seed, key)]);
+    if (this.marks.changed(diff, this.seed)) this.floorDirty = true;
     if (animate && diff && prev) {
       for (const [key, node] of this.departed) this.marks.dissolve(node, key, this.since);
       for (const [row, col] of diff.extra) {
@@ -201,7 +184,8 @@ export class Realm {
       }
     }
     this.departed = [];
-    if (this.actors && (this.quiet || this.settled)) this.paint(this.lastTime, this.quiet);
+    if (this.actors && (this.settled || (!animate && this.quiet)))
+      this.paint(this.lastTime, this.quiet);
     if (diff) {
       this.talk?.forEach(node => node.remove());
       this.utterance = "";
@@ -241,6 +225,7 @@ export class Realm {
       this.entities.set(key, { ...this.art.get(id), red, at, slot, key, born: this.since });
     });
     // Mirror the original stacking order: contacts, then sprites back to front.
+    this.floorDirty = true;
     this.order = [...this.entities.values()].sort((a, b) => (a.key >> 3) - (b.key >> 3));
     this.talk?.forEach((n) => n.remove());
     this.talk = [];
@@ -374,22 +359,35 @@ export class Realm {
       this.state.status === "survived", !this.dream && this.state.status === "terminated");
   }
 
+  // Perspective, markings and reflected light change at rollout cadence.
+  // Keep a single native-resolution underlay beneath the moving pieces.
+  prepareFloor() {
+    const c = this.floorContext;
+    c.clearRect(0, 0, this.w, this.h);
+    c.save();
+    c.resetTransform();
+    c.drawImage(this.board, 0, 0);
+    c.restore();
+    this.marks?.paint(c, this.diff, key => this.sprites[variant(this.seed, key)]);
+    for (const { at: { x, foot, size }, contact } of this.order)
+      c.drawImage(contact, x - size * .5, foot - size * .2, size, size * .4);
+    this.floorDirty = false;
+  }
+
   paint(now, quiet) {
     const age = quiet ? 5000 : now - this.since;
     const t = quiet ? 0 : now / 1000, s = this.state;
     const progress = clamp(age / this.duration);
     const bonk = !this.dream && s.status === "terminated";
     const win = s.status === "survived";
+    if (this.floorDirty) this.prepareFloor();
     const c = this.actors;
     c.clearRect(0, 0, this.w, this.h);
     this.show.draw(c, t, age);
     c.save();
     c.resetTransform();
-    c.drawImage(this.board, 0, 0);
-    if (this.diff) c.drawImage(this.marks.canvas, 0, 0);
+    c.drawImage(this.floor, 0, 0);
     c.restore();
-    for (const { at: { x, foot, size }, contact } of this.order)
-      c.drawImage(contact, x - size * .5, foot - size * .2, size, size * .4);
     for (const piece of this.order) {
       const { at, node, red, key } = piece;
       let x = 0,
@@ -441,7 +439,7 @@ export class Realm {
       c.drawImage(node, -side / 2, -side, side, side);
       c.restore();
     }
-    this.marks?.draw(c, now);
+    if (!quiet) this.marks?.draw(c, now);
   }
 
   coronation(c, f) {

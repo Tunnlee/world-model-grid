@@ -1,4 +1,4 @@
-import { fit, polygon } from "./geometry.js";
+import { easeOut, polygon } from "./geometry.js";
 
 const coral = "#ff9b93", ice = "#b6f6ff", amber = "#ffe19b";
 
@@ -25,10 +25,6 @@ function ghost(sprite) {
 // Draw on step changes only, using the board's own perspective transform.
 export class Marks {
   constructor(pieces) {
-    this.canvas = document.createElement("canvas");
-    this.canvas.className = "marks";
-    this.canvas.setAttribute("aria-hidden", "true");
-
     this.badges = document.createElement("div");
     this.badges.className = "badges";
     this.badges.setAttribute("aria-hidden", "true");
@@ -36,10 +32,15 @@ export class Marks {
     this.shards = [];
   }
 
-  resize(w, h, projection) {
-    this.ctx = fit(this.canvas, w, h);
-    this.width = w;
-    this.height = h;
+  changed(diff, seed) {
+    const signature = JSON.stringify(diff);
+    const changed = this.signature !== signature || seed !== this.seed;
+    this.signature = signature;
+    this.seed = seed;
+    return changed;
+  }
+
+  resize(projection) {
     this.projection = projection;
     this.signature = null;
     this.badges.replaceChildren();
@@ -63,7 +64,7 @@ export class Marks {
         this.shards.splice(j, 1);
         continue;
       }
-      const f = 1 - (1 - t) ** 1.6;
+      const f = easeOut(t);
       const side = at.size * 1.16;
       const w = node.width / 3, h = node.height / 2;
       for (let i = 0; i < 6; i++) {
@@ -81,15 +82,9 @@ export class Marks {
     }
   }
 
-  paint(diff, spriteAt) {
-    if (!this.ctx) return;
-    const signature = JSON.stringify(diff);
-    if (this.signature === signature) return;
-    this.signature = signature;
-    const c = this.ctx;
-    c.clearRect(0, 0, this.width, this.height);
+  paint(c, diff, spriteAt) {
     if (!diff) {
-      this.badges.replaceChildren();
+      if (this.labels.size) this.badges.replaceChildren();
       this.labels.clear();
       return;
     }

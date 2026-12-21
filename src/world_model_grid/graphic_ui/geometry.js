@@ -8,6 +8,26 @@ export function fit(canvas, w, h, options) {
   return ctx;
 }
 
+// CSS cubic-bezier timing sampled once, shared by every animated piece.
+// Invert the time axis, then interpolate between adjacent samples.
+function easing(x1, x2) {
+  const table = new Float32Array(1025);
+  for (let i = 0; i <= 1024; i++) {
+    let lo = 0, hi = 1;
+    for (let j = 0; j < 18; j++) {
+      const t = (lo + hi) / 2, u = 1 - t;
+      if (3 * u * t * (u * x1 + t * x2) + t ** 3 < i / 1024) lo = t;
+      else hi = t;
+    }
+    table[i] = hi * hi * (3 - 2 * hi);
+  }
+  return progress => {
+    const x = Math.max(0, Math.min(1, progress)) * 1024, i = Math.min(1023, Math.floor(x));
+    return table[i] + (table[i + 1] - table[i]) * (x - i);
+  };
+}
+export const easeInOut = easing(.42, .58), easeOut = easing(0, .58);
+
 // Bake a tightly bounded motif in design coordinates, supersampled for
 // subpixel translation and rotation. Rebuild it when the projection changes.
 export function stamp(c, x, y, w, h, paint) {
