@@ -43,6 +43,8 @@ export class Marks {
     this.height = h;
     this.projection = projection;
     this.signature = null;
+    this.badges.replaceChildren();
+    this.labels = new Map();
     this.cancel();
   }
 
@@ -92,8 +94,12 @@ export class Marks {
     this.signature = signature;
     const c = this.ctx;
     c.clearRect(0, 0, this.width, this.height);
-    this.badges.replaceChildren();
-    if (!diff) return;
+    if (!diff) {
+      this.badges.replaceChildren();
+      this.labels.clear();
+      return;
+    }
+    const next = new Map();
     const { point, cell } = this.projection;
     c.save();
     c.lineJoin = "round";
@@ -122,13 +128,21 @@ export class Marks {
           c.globalAlpha = 1;
         }
         if (kind === "agent_only") continue;
+        const id = kind + key;
+        if (this.labels.has(id)) {
+          next.set(id, this.labels.get(id));
+          continue;
+        }
         const [bx, by] = point(col + .1, r + .81);
         const badge = document.createElement("i");
         badge.textContent = kind === "extra" ? "+" : "−";
         badge.style.cssText = `left:${bx}px;top:${by}px;background:${color};font-size:${Math.max(9, Math.min(15, size * .32))}px`;
         this.badges.append(badge);
+        next.set(id, badge);
       }
     }
+    for (const [id, badge] of this.labels) if (!next.has(id)) badge.remove();
+    this.labels = next;
     c.restore();
   }
 }

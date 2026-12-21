@@ -8,6 +8,21 @@ export function fit(canvas, w, h) {
   return ctx;
 }
 
+// Bake a tightly bounded motif in design coordinates, supersampled for
+// subpixel translation and rotation. Rebuild it when the projection changes.
+export function stamp(c, x, y, w, h, paint) {
+  const { a, b, c: skew, d } = c.getTransform();
+  const scale = Math.max(2, Math.hypot(a, b), Math.hypot(skew, d));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(w * scale);
+  canvas.height = Math.ceil(h * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.scale(canvas.width / w, canvas.height / h);
+  ctx.translate(-x, -y);
+  paint(ctx);
+  return (target, dx = 0, dy = 0) => target.drawImage(canvas, x + dx, y + dy, w, h);
+}
+
 export function polygon(c, points, fill, line, width = 1) {
   c.beginPath();
   points.forEach(([x, y]) => c.lineTo(x, y));
@@ -57,20 +72,20 @@ export function glow(c, x, y, r, color, aspect = 1) {
 }
 
 export function spark(c, x, y, r, color) {
-  polygon(
-    c,
-    [
-      [x, y - r],
-      [x + r * 0.13, y - r * 0.18],
-      [x + r * 0.7, y],
-      [x + r * 0.13, y + r * 0.18],
-      [x, y + r],
-      [x - r * 0.13, y + r * 0.18],
-      [x - r * 0.7, y],
-      [x - r * 0.13, y - r * 0.18],
-    ],
-    color,
-  );
+  // These paths account for hundreds of short-lived arrays per frame.
+  const a = r * .13, b = r * .18, d = r * .7;
+  c.beginPath();
+  c.moveTo(x, y - r);
+  c.lineTo(x + a, y - b);
+  c.lineTo(x + d, y);
+  c.lineTo(x + a, y + b);
+  c.lineTo(x, y + r);
+  c.lineTo(x - a, y + b);
+  c.lineTo(x - d, y);
+  c.lineTo(x - a, y - b);
+  c.closePath();
+  c.fillStyle = color;
+  c.fill();
 }
 
 export function hash(n) {

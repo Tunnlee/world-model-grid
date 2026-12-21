@@ -59,7 +59,7 @@ const ended = () => state && realms.every((r) => r.state.status !== "running");
 
 function renderControls() {
   const final = ended();
-  for (const id of ["play", "step", "replay", "new"]) $(id).disabled = !ready;
+  for (const id of ["replay", "new"]) $(id).disabled = !ready;
   $("play").disabled = !ready || final;
   $("step").disabled = !ready || final || busy;
   const label = playing ? "Pause" : "Play";
@@ -169,23 +169,15 @@ function resize() {
   for (const r of realms) r.resize($("view").value === "overhead");
   draw(performance.now());
 }
-// Keep both agents and the river on every frame. Under load, alternate
-// the two slow scenic canvases. Resizes, reduced motion and endings draw both.
-let previousFrame = 0, sceneFrame = 0, staggerUntil = 0;
-function draw(now, continuous = false) {
-  if (continuous && now - previousFrame > 22 && now - previousFrame < 150)
-    staggerUntil = now + 5000;
-  previousFrame = now;
-  const stagger = continuous && now < staggerUntil;
+// One timestamp for the entire composition, including after a late frame.
+function draw(now) {
   fold.draw(quiet ? 0 : now / 1000, quiet);
-  realms[0].draw(now, quiet, !stagger || sceneFrame % 2 === 0);
-  realms[1].draw(now, quiet, !stagger || sceneFrame % 2 === 1);
-  sceneFrame++;
+  for (const realm of realms) realm.draw(now, quiet);
 }
 function animate(now) {
   if (ready && !quiet && !$("history").open) {
     try {
-      draw(now, true);
+      draw(now);
     } catch (err) {
       fail(err);
     }

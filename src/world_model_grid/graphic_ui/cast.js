@@ -1,4 +1,4 @@
-import { fit, hash, gradient, glow, oval, polygon, project, spark, table } from "./geometry.js";
+import { fit, hash, glow, oval, polygon, project, spark, table } from "./geometry.js";
 import { Marks } from "./discrepancy.js";
 import { Theatre } from "./theatre.js";
 import { chime } from "./audio.js";
@@ -112,6 +112,9 @@ export class Realm {
     this.metrics = this.root.querySelectorAll("dd");
     this.back = find(".table");
     this.fx = find(".flourish");
+    this.shade = document.createElement("div");
+    this.shade.className = "shade";
+    this.fx.before(this.shade);
     this.show = new Theatre(this.root, this.dream, panorama);
     this.panorama = panorama;
     this.sprites = sprites;
@@ -129,12 +132,12 @@ export class Realm {
     this.show.resize(w, h);
     this.show.overhead = overhead;
     this.c = fit(this.fx, w, h);
-    this.lastPaint = null;
+    this.painted = null;
     this.settled = false;
     table(fit(this.back, w, h), this.projection, this.dream, this.panorama);
     this.pieces.replaceChildren();
     this.entities.clear();
-    this.birdCache = new Map();
+    this.cache = new Map();
     this.rebuild();
     if (this.dream) this.mark(this.diff, false);
   }
@@ -142,7 +145,6 @@ export class Realm {
   mark(diff, animate) {
     const prev = this.diff;
     this.diff = diff;
-    this.pieces.classList.toggle("inspecting", !!diff);
     if (!animate || !diff) this.marks.cancel();
     this.marks.paint(diff, key => this.sprites[variant(this.seed, key)]);
     if (animate && diff && prev) {
@@ -167,8 +169,8 @@ export class Realm {
 
   rebuild() {
     if (!this.state || !this.projection) return;
-    // Keep every stationary sprite and contact sheet in its own small layer.
-    // Even at 4x, the marble, reflections and crystal rim never need repainting.
+    // Keep the compositor's small, stationary textures alive across revisits.
+    // The cache is projection-local and bounded to one occupant per square.
     const cells = this.state.grid.flat();
     const slots = cells.map((kind, key) =>
       kind === 2 ? 0 : kind === 1 ? variant(this.seed, key) : null,
@@ -186,10 +188,8 @@ export class Realm {
       if (slot === null || this.entities.has(key)) return;
       const red = slot === 0;
       const at = this.projection.cell(key);
-      // Reuse the bird and its contact shadow on revisits. Their size is
-      // fixed by the projection, which also owns the cache lifetime.
-      if (red && this.birdCache.has(key)) {
-        const entity = this.birdCache.get(key);
+      if (this.cache.get(key)?.slot === slot) {
+        const entity = this.cache.get(key);
         this.pieces.append(entity.contact, entity.node);
         this.entities.set(key, entity);
         return;
@@ -228,8 +228,9 @@ export class Realm {
       this.pieces.append(contact, node);
       const entity = { node, contact, red, at, slot };
       this.entities.set(key, entity);
-      if (red) this.birdCache.set(key, entity);
+      this.cache.set(key, entity);
     });
+    this.birds = [...this.entities].filter(([, e]) => e.red);
     this.talk?.forEach((n) => n.remove());
     this.talk = [];
     const labels = Array.from(
@@ -256,13 +257,14 @@ export class Realm {
     this.arrival = reset;
     this.settled = false;
     this.show.ended = this.dream && s.status === "terminated";
+    this.shade.hidden = !this.show.ended;
     this.pieces.classList.toggle("still", this.show.ended);
     this.shimmer.hidden = this.show.ended;
     if (reset || s.grid.flat().some((v, i) => v !== old.grid[i >> 3][i % 8])) this.rebuild();
     const [step, action, reward, total, probability] = this.metrics;
     step.querySelector("b").textContent = s.step;
-    step.querySelector("span").textContent = " / " + snapshot.limit;
-    action.textContent = actions[s.action] || "—";
+    if (reset) step.querySelector("span").textContent = " / " + snapshot.limit;
+    if (reset || old.action !== s.action) action.textContent = actions[s.action] || "—";
     const p = s.termination_probability;
     probability.textContent = p == null ? "—" : (100 * p).toFixed(1) + "%";
     probability.title = p == null ? "No action yet" : String(p);
@@ -287,14 +289,18 @@ export class Realm {
     }
     if (this.dream && birds.length !== 1)
       line = "Decoded Red × " + birds.length + (line ? "  ·  " + line : "");
-    this.caption.textContent = line;
-    this.caption.dataset.mood = s.status === "running" && s.risk ? "risk" : s.status;
+    if (this.caption.textContent !== line) this.caption.textContent = line;
+    const mood = s.status === "running" && s.risk ? "risk" : s.status;
+    if (this.caption.dataset.mood !== mood) this.caption.dataset.mood = mood;
     if (reset) this.start = now;
   }
 
   report(playing, finished) {
     const s = this.state;
-    this.status.dataset.state = s.status === "running" && playing ? "playing" : s.status;
+    const status = s.status === "running" && playing ? "playing" : s.status;
+    if (this.status.dataset.state === status && this.finished === finished) return;
+    this.finished = finished;
+    this.status.dataset.state = status;
     this.status.title = "Termination status · " + s.status;
     const message =
       ending(this.dream, s) +
@@ -348,7 +354,7 @@ export class Realm {
     }
   }
 
-  draw(now, quiet, paintScene) {
+  draw(now, quiet) {
     if (!this.state || this.settled) return;
     const age = quiet ? 5000 : now - this.since;
     const t = quiet ? 0 : now / 1000,
@@ -356,10 +362,16 @@ export class Realm {
     const progress = clamp(age / this.duration);
     const bonk = !this.dream && s.status === "terminated";
     const win = s.status === "survived";
-    if (this.lastPaint !== this.since || (!quiet && (paintScene || this.show.ended))) this.show.draw(t, age);
-    this.lastPaint = this.since;
+    this.show.draw(t, age);
     if (!this.diff) this.whisper(now, quiet);
-    for (const [key, { at, node, red }] of this.entities) {
+    // Once the short entrance/impact finishes CSS owns the idle pieces.
+    // Revisit each pig only on a state change or the end of that gesture.
+    const gesture = !quiet && age < 540 && (this.arrival || bonk);
+    const updateAll = gesture || this.gesture || this.painted !== s || this.quiet !== quiet;
+    this.painted = s;
+    this.quiet = quiet;
+    this.gesture = gesture;
+    for (const [key, { at, node, red }] of updateAll ? this.entities : this.birds) {
       if (!red) {
         const hit = bonk && s.pig_hit && s.impact && key === s.impact[0] * 8 + s.impact[1];
         const idle = !quiet && !(age < 540 && (this.arrival || hit));
@@ -463,16 +475,12 @@ export class Realm {
   finale(age, win, bonk) {
     if (this.settled) return;
     const c = this.c;
-    if (this.dirty) c.clearRect(0, 0, this.w, this.h);
+    if (this.dirty) c.clearRect(...this.dirty);
     this.dirty = false;
     if (this.show.ended) {
       this.settled = age >= 1300;
       const fade = clamp(age / 1300);
-      const shade = gradient(c, 0, 0, 0, this.h * 0.72, "#17152fd9", "#1c134300");
-      c.globalAlpha = fade;
-      c.fillStyle = shade;
-      c.fillRect(0, 0, this.w, this.h);
-      c.globalAlpha = 1;
+      this.shade.style.opacity = fade;
       if (age < 1300)
         for (let i = 0; i < 28; i++) {
           spark(
@@ -483,7 +491,7 @@ export class Realm {
             "#fbeab8",
           );
         }
-      this.dirty = true;
+      if (age < 1300) this.dirty = [0, 0, this.w, this.h * .82];
     }
     if (bonk && age < 1050 && this.state.impact) {
       const [row, col] = this.state.impact;
@@ -505,7 +513,7 @@ export class Realm {
       c.textAlign = "center";
       c.fillText("BONK!", 0, 8);
       c.restore();
-      this.dirty = true;
+      this.dirty = [x - 72, y - 48, 144, 96];
     }
     if (win && age < 2900) {
       const f = age / 2900;
@@ -532,7 +540,7 @@ export class Realm {
       for (let i = 0; i < 37; i++)
         spark(c, (this.w * i) / 37, this.h * (1.1 - 1.3 * f + 0.21 * Math.sin(i * 54)), 8, "#ffdf84");
       c.restore();
-      this.dirty = true;
+      this.dirty = [0, 0, this.w, this.h];
     }
   }
 }

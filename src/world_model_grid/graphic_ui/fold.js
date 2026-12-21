@@ -1,4 +1,4 @@
-import { fit, glow, gradient, hash, oval, polygon, spark } from "./geometry.js";
+import { fit, glow, gradient, hash, oval, polygon, spark, stamp } from "./geometry.js";
 
 const brass = "#ffdd94", pearl = "#fff6d9", ink = "#112032";
 const tau = 2 * Math.PI;
@@ -233,6 +233,24 @@ export class Fold {
     base.translate(dialX, dialY);
     base.scale(this.dialScale, this.dialScale / this.aspect);
     clasp(base);
+
+    // Copy the opaque dial once, in device pixels. Stamping it over the
+    // river avoids running every curved filament through an inverse clip.
+    const { e, f, a, b } = base.getTransform();
+    const radius = 45 * Math.hypot(a, b);
+    const x = Math.floor(e - radius), y = Math.floor(f - radius);
+    const dial = document.createElement("canvas");
+    dial.width = dial.height = Math.ceil(2 * radius) + 2;
+    const ctx = dial.getContext("2d");
+    ctx.beginPath();
+    ctx.arc(e - x, f - y, radius, 0, tau);
+    ctx.clip();
+    ctx.drawImage(this.still, -x, -y);
+    this.dial = { dial, x, y };
+    this.beacon = stamp(this.c, -10, -18, 20, 36, c => {
+      glow(c, 0, 0, 10, "#ffd072ae", 1.8);
+      spark(c, 0, 0, 7, pearl);
+    });
   }
 
   draw(t, quiet) {
@@ -246,14 +264,8 @@ export class Fold {
       const y = (t * 30 + 60 * i) % 600;
       if (Math.abs(y - dialY) < 62 / this.aspect * this.dialScale) continue;
       const x = spine(y) - 10;
-      glow(c, x, y, 10, "#ffd072ae", 1.8);
-      spark(c, x, y, 7, pearl);
+      this.beacon(c, x, y);
     }
-    c.save();
-    c.beginPath();
-    c.rect(0, 0, 200, 600);
-    c.ellipse(dialX, dialY, 45 * this.dialScale, 45 * this.dialScale / this.aspect, 0, 0, tau);
-    c.clip("evenodd");
     for (let i = 0; i < 5; i++) {
       const phase = t * 1.1 + i * 2.42;
       const y = [-43, 82, 218, 346, 477][i];
@@ -270,6 +282,10 @@ export class Fold {
         spark(c, x + 14 + 20 * this.energy, y - 8, 9, "#bafaff");
       }
     }
+    const { dial, x, y } = this.dial;
+    c.save();
+    c.resetTransform();
+    c.drawImage(dial, x, y);
     c.restore();
     c.save();
     c.translate(dialX, dialY);

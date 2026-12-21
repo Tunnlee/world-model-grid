@@ -1,4 +1,4 @@
-import { fit, gradient, glow, oval, polygon, spark } from "./geometry.js";
+import { fit, gradient, glow, oval, polygon, spark, stamp } from "./geometry.js";
 import { crane } from "./fold.js";
 
 const gold = "#ffcf78",
@@ -17,7 +17,38 @@ function detail(c, image, x, y, w, h, dream) {
   c.drawImage(image, (x + (dream ? 600 : 0)) * k, y * k, w * k, h * k, x, y, w, h);
 }
 
-function lobby(c, t, aspect, fade, image) {
+function lobbyArt(ctx, image) {
+  const lamps = {};
+  for (const sign of [-1, 1]) {
+    const x = 300 + sign * 143;
+    lamps[sign] = stamp(ctx, x - 51, 15, 102, 177, c => {
+      c.beginPath();
+      c.moveTo(x - 8, 17);
+      c.lineTo(x - 9, 53);
+      c.lineTo(x - 49, 80);
+      c.lineTo(x - 42, 124);
+      c.lineTo(x, 190);
+      c.lineTo(x + 42, 124);
+      c.lineTo(x + 49, 80);
+      c.lineTo(x + 9, 53);
+      c.lineTo(x + 8, 17);
+      c.clip();
+      detail(c, image, x - 51, 15, 102, 177, false);
+    });
+  }
+  const halo = stamp(ctx, -62, -74, 124, 148, c => glow(c, 0, 0, 62, "#ffe4a341", 1.18));
+  const clock = stamp(ctx, -36, -32, 72, 64, c => {
+    oval(c, 0, 0, 34, 30, gradient(c, -34, 0, 68, 0, "#744225", pale, "#a95c35"), gold, 2);
+    oval(c, 0, 0, 30, 26, "#19292b", night, 1);
+    for (let i = 0; i < 12; i++) {
+      const a = i * tau / 12;
+      oval(c, Math.sin(a) * 24, -Math.cos(a) * 20, 1.3, 1.3, pale);
+    }
+  });
+  return { lamps, halo, clock };
+}
+
+function lobby(c, t, aspect, fade, art) {
   const phase = t % 16;
   const door = clamp((phase - 4) / 1.2) - clamp((phase - 8) / 1.5);
   const gap = 19 * (0.5 - 0.5 * Math.cos(Math.PI * door));
@@ -27,20 +58,9 @@ function lobby(c, t, aspect, fade, image) {
     c.translate(x, 15);
     c.rotate(.018 * Math.sin(t * 1.12 + sign));
     c.translate(-x, -15);
-    c.beginPath();
-    c.moveTo(x - 8, 17);
-    c.lineTo(x - 9, 53);
-    c.lineTo(x - 49, 80);
-    c.lineTo(x - 42, 124);
-    c.lineTo(x, 190);
-    c.lineTo(x + 42, 124);
-    c.lineTo(x + 49, 80);
-    c.lineTo(x + 9, 53);
-    c.lineTo(x + 8, 17);
-    c.clip();
-    detail(c, image, x - 51, 15, 102, 177, false);
+    art.lamps[sign](c);
     c.restore();
-    glow(c, x, 107, 62, "#ffe4a341", 1.18);
+    art.halo(c, x, 107);
     for (let i = 0; i < 5; i++) {
       c.save();
       c.translate(x + (i - 2) * 13, 112);
@@ -66,12 +86,7 @@ function lobby(c, t, aspect, fade, image) {
   c.save();
   c.translate(300, 168);
   c.scale(0.89 * aspect, 1);
-  oval(c, 0, 0, 34, 30, gradient(c, -34, 0, 68, 0, "#744225", pale, "#a95c35"), gold, 2);
-  oval(c, 0, 0, 30, 26, "#19292b", night, 1);
-  for (let i = 0; i < 12; i++) {
-    const a = i * tau / 12;
-    oval(c, Math.sin(a) * 24, -Math.cos(a) * 20, 1.3, 1.3, pale);
-  }
+  art.clock(c);
   for (const [angle, length, width] of [[-1 + t * tau / 43200, 13, 3], [1 + t * tau / 3600, 18, 2], [t * tau / 60, 21, 1]]) {
     c.save();
     c.rotate(angle);
@@ -131,7 +146,49 @@ const keys = [
   [562,222,572,251], [569,218,584,245], [575,214,593,238],
 ];
 
-function skyline(c, t, aspect, fade, image) {
+function skylineArt(ctx, image) {
+  const face = stamp(ctx, -124, -124, 248, 248, c => {
+    glow(c, 0, 0, 123, "#ffa85872");
+    c.beginPath();
+    c.arc(0, 0, 55, -1.39, 1.21, true);
+    c.bezierCurveTo(-28, 37, -27, -31, 10, -54);
+    c.fillStyle = gradient(c, -52, 0, 63, 0, "#fba045", "#ffde86", "#fffbd9");
+    c.fill();
+    c.strokeStyle = pale;
+    c.lineWidth = 2;
+    c.stroke();
+    polygon(
+      c,
+      [
+        [-20, -6],
+        [-4, 6],
+        [-24, 11],
+      ],
+      gold,
+      pale,
+    );
+  });
+  const note = stamp(ctx, -18, -19, 36, 37, c => {
+    glow(c, 0, 0, 17, "#ffbd5477");
+    oval(c, 0, 0, 6, 4, pale);
+    c.fillStyle = gold;
+    c.fillRect(4, -18, 2, 18);
+    polygon(
+      c,
+      [
+        [4, -18],
+        [14, -15],
+        [14, -9],
+        [4, -13],
+      ],
+      gold,
+    );
+  });
+  const hat = stamp(ctx, -32, -35, 64, 42, c => bowler(c, 0, 0));
+  return { face, hat, note, image };
+}
+
+function skyline(c, t, aspect, fade, art) {
   // A silent-film double take. A passing flock knocks off the moon's hat.
   // The hat hovers, drops, then coughs up a much smaller hat.
   const p = t % 14;
@@ -143,7 +200,7 @@ function skyline(c, t, aspect, fade, image) {
     c.translate(x, 241);
     c.scale(1, 1 + .013 * Math.sin(t * .91 + x));
     c.translate(-x, -241);
-    detail(c, image, x, y, w, 241 - y, true);
+    detail(c, art.image, x, y, w, 241 - y, true);
     c.restore();
   }
   for (let i = 0; i < keys.length - 1; i++) {
@@ -166,25 +223,7 @@ function skyline(c, t, aspect, fade, image) {
   c.rotate(fade * 2);
   c.rotate(-0.15 + Math.sin(t * 0.8) * 0.05 + recoil * 0.1);
   c.scale(1 + 0.08 * recoil, 1 - 0.12 * recoil);
-  glow(c, 0, 0, 123, "#ffa85872");
-  c.beginPath();
-  c.arc(0, 0, 55, -1.39, 1.21, true);
-  c.bezierCurveTo(-28, 37, -27, -31, 10, -54);
-  c.fillStyle = gradient(c, -52, 0, 63, 0, "#fba045", "#ffde86", "#fffbd9");
-  c.fill();
-  c.strokeStyle = pale;
-  c.lineWidth = 2;
-  c.stroke();
-  polygon(
-    c,
-    [
-      [-20, -6],
-      [-4, 6],
-      [-24, 11],
-    ],
-    gold,
-    pale,
-  );
+  art.face(c);
   const blink = beat((p % 4) - 2.2, 0.23);
   oval(c, -31, -8, 4, (1 - blink) * 9 + 1, night);
   oval(c, -30, -11, 1.4, (1 - blink) * 2, pale);
@@ -195,12 +234,17 @@ function skyline(c, t, aspect, fade, image) {
   c.strokeStyle = night;
   c.lineWidth = 2.5;
   c.stroke();
-  bowler(c, -43 - hop * 43, -0.23 + hop * 0.75);
+  c.save();
+  c.translate(0, -43 - hop * 43);
+  c.rotate(-0.23 + hop * 0.75);
+  art.hat(c);
+  c.restore();
   if (puff > 0) {
     c.save();
     c.translate(8 + puff * 64, -60 - puff * 23);
     c.scale(puff * 0.53, puff * 0.53);
-    bowler(c, 0, puff);
+    c.rotate(puff);
+    art.hat(c);
     c.restore();
   }
   c.restore();
@@ -222,20 +266,7 @@ function skyline(c, t, aspect, fade, image) {
     c.save();
     c.translate(x, y);
     c.rotate(0.28 + tau * f);
-    glow(c, 0, 0, 17, "#ffbd5477");
-    oval(c, 0, 0, 6, 4, pale);
-    c.fillStyle = gold;
-    c.fillRect(4, -18, 2, 18);
-    polygon(
-      c,
-      [
-        [4, -18],
-        [14, -15],
-        [14, -9],
-        [4, -13],
-      ],
-      gold,
-    );
+    art.note(c);
     c.restore();
   }
   for (let i = 0; i < 11; i++) {
@@ -262,6 +293,7 @@ export class Theatre {
     this.c = fit(this.canvas, w, height);
     this.c.scale(w / (this.dream ? 600 : 456), (h * (this.dream ? 0.85 : 0.74)) / 600);
     if (!this.dream) this.c.translate(-72, 0);
+    this.art = (this.dream ? skylineArt : lobbyArt)(this.c, this.panorama);
   }
   clear() {
     this.c.clearRect(0, 0, 600, 330);
@@ -275,7 +307,7 @@ export class Theatre {
     this.clear();
     if (this.dark) return;
     c.globalAlpha = 1 - fade;
-    this.paint(c, t, this.aspect, fade, this.panorama);
+    this.paint(c, t, this.aspect, fade, this.art);
     c.globalAlpha = 1;
   }
 }
