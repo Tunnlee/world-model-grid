@@ -1,4 +1,4 @@
-import { easeInOut, easeOut, fit, hash, glow, oval, polygon, project, spark, table } from "./geometry.js";
+import { easeInOut, easeOut, fit, hash, glow, gradient, oval, polygon, project, spark, table } from "./geometry.js";
 import { Marks } from "./discrepancy.js";
 import { Theatre } from "./theatre.js";
 import { chime } from "./audio.js";
@@ -138,14 +138,8 @@ export class Realm {
     this.track = find(".track div");
     this.metrics = this.root.querySelectorAll("dd");
     this.back = find(".table");
-    if (this.dream) {
-      this.fx = find(".flourish");
-      this.shade = document.createElement("div");
-      this.shade.className = "shade";
-      this.fx.before(this.shade);
-    } else {
-      find(".flourish").remove();
-    }
+    this.front = find(".flourish");
+    this.front.hidden = true;
     this.show = new Theatre(this.dream, panorama);
     this.panorama = panorama;
     this.sprites = sprites;
@@ -164,8 +158,8 @@ export class Realm {
     // Request the browser's low-latency presentation path. Engines that
     // ignore the hint still receive all three surfaces on every live frame.
     this.actors = fit(this.back, w, h, { desynchronized: true });
-    // Only Dream has foreground badges to cover during the fade.
-    this.c = this.dream ? fit(this.fx, w, h, { desynchronized: true }) : this.actors;
+    this.frontContext = null;
+    this.shade = gradient(this.actors, 0, 0, 0, h * .72, "#17152fd9", "#1c134300");
     this.show.resize(this.actors, w, h, overhead);
     this.settled = false;
     this.floor = document.createElement("canvas");
@@ -265,7 +259,6 @@ export class Realm {
     this.arrival = reset;
     this.settled = false;
     this.show.ended = this.dream && s.status === "terminated";
-    if (this.shade) this.shade.hidden = !this.show.ended;
     this.shimmer.hidden = this.show.ended;
     if (reset || s.grid.flat().some((v, i) => v !== old.grid[i >> 3][i % 8])) this.rebuild();
     const [step, action, reward, total, probability] = this.metrics;
@@ -373,10 +366,6 @@ export class Realm {
     this.quiet = quiet;
     this.paint(now, quiet);
     if (!this.diff) this.whisper(now, quiet);
-    if (this.dirty || this.state.status !== "running") {
-      this.finale(quiet ? 5000 : now - this.since,
-        this.state.status === "survived", !this.dream && this.state.status === "terminated");
-    }
   }
 
   // Perspective, markings and reflected light change at rollout cadence.
@@ -473,6 +462,17 @@ export class Realm {
       c.restore();
     }
     if (!quiet) this.marks?.draw(c, now);
+    // Keep drawing in the scene unless live discrepancy badges must sit
+    // between the sprites and the finale. Allocate that surface on demand.
+    const inFront = (this.show.ended || win) && this.marks?.labels.size > 0;
+    if (this.front.hidden !== !inFront) this.front.hidden = !inFront;
+    if (this.show.ended || win || bonk) {
+      if (inFront) {
+        this.frontContext ??= fit(this.front, this.w, this.h, { desynchronized: true });
+        this.frontContext.clearRect(0, 0, this.w, this.h);
+      }
+      this.finale(inFront ? this.frontContext : c, age, win, bonk);
+    }
   }
 
   coronation(c, f) {
@@ -515,15 +515,14 @@ export class Realm {
     c.restore();
   }
 
-  finale(age, win, bonk) {
-    if (this.settled) return;
-    const c = this.c;
-    if (this.dirty) c.clearRect(0, 0, this.w, this.h);
-    this.dirty = false;
+  finale(c, age, win, bonk) {
     if (this.show.ended) {
       this.settled = age >= 1300;
       const fade = clamp(age / 1300);
-      this.shade.style.opacity = fade;
+      c.globalAlpha = fade;
+      c.fillStyle = this.shade;
+      c.fillRect(0, 0, this.w, this.h * .72);
+      c.globalAlpha = 1;
       if (age < 1300)
         for (let i = 0; i < 28; i++) {
           spark(
@@ -534,7 +533,6 @@ export class Realm {
             "#fbeab8",
           );
         }
-      this.dirty = age < 1300;
     }
     if (bonk && age < 1050 && this.state.impact) {
       const [row, col] = this.state.impact;
@@ -577,7 +575,6 @@ export class Realm {
       for (let i = 0; i < 37; i++)
         spark(c, (this.w * i) / 37, this.h * (1.1 - 1.3 * f + 0.21 * Math.sin(i * 54)), 8, "#ffdf84");
       c.restore();
-      this.dirty = this.dream;
     }
   }
 }

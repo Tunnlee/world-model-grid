@@ -690,15 +690,8 @@ dialog label {
 .pieces {
   isolation: isolate;
 }
-.flourish, .shade {
+.flourish {
   z-index: 1;
-}
-.shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(#17152fd9, #1c134300 72%);
-  pointer-events: none;
-  will-change: opacity;
 }
 .caption {
   z-index: 2;

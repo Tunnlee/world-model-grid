@@ -47,7 +47,7 @@ test("a late frame still draws both stages and reuses the static floor", () => {
   let rebuilds = 0, blits = 0;
   const worlds = ["reality", "dream"].map(id => Object.assign(Object.create(Realm.prototype), {
     state: { status: "running" }, dream: id === "dream", since: 0, duration: 225, from: null,
-    order: [], w: 590, h: 530, floorDirty: true, whisper() {},
+    order: [], front: { hidden: true }, w: 590, h: 530, floorDirty: true, whisper() {},
     prepareFloor() { this.floorDirty = false; rebuilds++; },
     actors: {
       clearRect() {}, save() {}, resetTransform() {}, restore() {},
