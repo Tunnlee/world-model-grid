@@ -100,7 +100,7 @@ uv run graphic.py --serve --port 8765
 uv run --with playwright python tests/measure_graphic.py --port 8765 --output /tmp/grid-frames
 ```
 
-Mỗi lần đo dùng thư mục output mới. Script reset server về seed 42, chạy Independent với âm thanh và chuyển động bật, sau đó dùng seed 0 để kiểm tra va chạm. Giữ cửa sổ hiển thị suốt lượt đo. Có thể truyền `--software` cho script để so sánh khi buộc Chromium dựng bằng CPU. `report.json` chứa số đo tổng hợp. Mỗi dòng dữ liệu trong các mảng JSON còn lại ghi thời gian từ đầu mẫu, khoảng cách giữa hai callback tính bằng ms, bước Reality và bước Dream.
+Thêm `--mode synchronized` để đo với lớp sai lệch bật. Mỗi lần đo dùng thư mục output mới. Script reset server về seed 42, mặc định chạy Independent với âm thanh và chuyển động bật, sau đó dùng seed 0 để kiểm tra va chạm. Giữ cửa sổ hiển thị suốt lượt đo. Có thể truyền `--software` cho script để so sánh khi buộc Chromium dựng bằng CPU. `report.json` chứa số đo tổng hợp. Mỗi dòng dữ liệu trong các mảng JSON còn lại ghi thời gian từ đầu mẫu, khoảng cách giữa hai callback tính bằng ms, bước Reality và bước Dream.
 
 ### Kết quả trên máy Cloud Linux
 

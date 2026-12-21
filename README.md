@@ -114,7 +114,7 @@ Bản 2D **The Midnight Fold** đặt bàn đá của The Reverie cạnh mặt k
 - **Independent (Độc lập)** chọn action riêng từ state của mỗi thế giới. Khi một bên kết thúc, bên còn lại tiếp tục.
 - **Synchronized (Đồng bộ)** dùng action của Reality cho cả hai bên để so sánh cùng một chuỗi hành động. Phần so sánh kết thúc khi Reality hết action.
 
-**Show Discrepancy** bật mặc định trong Synchronized. Trên bàn Dream, viền đỏ có dấu cộng đánh dấu Piggy thừa. Bóng xanh có dấu trừ chỉ vị trí Piggy bị thiếu. Góc vàng chỉ ô khác nhau giữa agent và ô trống. Mỗi ô khác nhãn được tính đúng một lần trong **State discrepancy**, kể cả khi agent và Piggy đổi chỗ. Mẫu số là 64 ô. Độ rộng phân nhánh của dòng sông tăng theo căn bậc hai của tỷ lệ này. Trong Independent, chuyển động của dòng sông chỉ mang tính trang trí.
+**Show Discrepancy** bật mặc định trong Synchronized. Trên bàn Dream, viền đỏ có dấu cộng đánh dấu Piggy thừa. Bóng xanh có dấu trừ chỉ vị trí Piggy bị thiếu. Viền vàng chỉ ô khác nhau giữa agent và ô trống. Mỗi ô khác nhãn được tính đúng một lần trong **State discrepancy**, kể cả khi agent và Piggy đổi chỗ. Mẫu số là 64 ô. Độ rộng phân nhánh của dòng sông tăng theo căn bậc hai của tỷ lệ này. Trong Independent, chuyển động của dòng sông chỉ mang tính trang trí.
 
 **Research View** hiển thị số ô lệch theo từng bước. Di chuột hoặc dùng phím mũi tên trên biểu đồ để xem từng mẫu. Bước 0 đo sai số tái dựng của Model V. Các bước tiếp theo bao gồm cả sai số rollout và giải mã. Nếu Dream kết thúc trước, biểu đồ dừng ở bước chung cuối cùng và lớp so sánh tắt khi Reality đi tiếp.
 

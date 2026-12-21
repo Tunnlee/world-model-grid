@@ -52,9 +52,9 @@ def summarize(samples):
     }
 
 
-def reset(page, url, seed):
+def reset(page, url, seed, mode):
     response = page.request.post(
-        f"{url}/api/reset", data={"mode": "independent", "seed": seed}
+        f"{url}/api/reset", data={"mode": mode, "seed": seed}
     )
     if not response.ok:
         raise RuntimeError(f"Reset failed with HTTP {response.status}")
@@ -65,13 +65,15 @@ def reset(page, url, seed):
     page.wait_for_timeout(1200)
 
 
-def measure(page, url, out):
+def measure(page, url, out, mode):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    reset(page, url, 42)
+    reset(page, url, 42, mode)
     report = page.evaluate(
         "()=>({viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,agent:navigator.userAgent})"
     )
+
+    report["mode"] = mode
 
     def sample(name, duration, play=True):
         frames = page.evaluate(SAMPLE, [duration, play])
@@ -96,7 +98,7 @@ def measure(page, url, out):
         index = next(i for i, f in enumerate(frames) if f[column] == frames[-1][column])
         start = frames[index][0]
         report[name] = summarize([f for f in frames[index:] if f[0] < start + window])
-    reset(page, url, 0)
+    reset(page, url, 0, mode)
     sample("collision", 4000)
     if "Collision" not in page.locator("#reality .status").inner_text():
         raise RuntimeError(
@@ -109,6 +111,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--mode", choices=("independent", "synchronized"), default="independent"
+    )
     parser.add_argument(
         "--software", action="store_true", help="Pass --disable-gpu to Chromium."
     )
@@ -140,7 +145,7 @@ def main():
             page = context.pages[0]
             page.bring_to_front()
             page.wait_for_selector("#replay:enabled")
-            measure(page, url, args.output)
+            measure(page, url, args.output, args.mode)
         finally:
             context.close()
 

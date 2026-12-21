@@ -183,7 +183,7 @@ function draw(now, continuous = false) {
   sceneFrame++;
 }
 function animate(now) {
-  if (ready && !quiet) {
+  if (ready && !quiet && !$("history").open) {
     try {
       draw(now, true);
     } catch (err) {
