@@ -54,10 +54,12 @@ class Models:
 
     def predict(self, latent, action):
         next_latent, reward, logit = self.dynamics(latent, self.actions[action])
+        # Enqueue the probability before synchronizing with an accelerator.
         # Preserve the viewer’s strict threshold. Training uses >= 0.
+        probability = logit.sigmoid()
         return Prediction(
             next_latent, float(reward.item()), logit.item() > 0,
-            float(logit.sigmoid().item()),
+            float(probability.item()),
         )
 
 
@@ -125,7 +127,7 @@ class Simulation:
         self.dream = World(self.models.decode(self.dream_latent))
         self.discrepancy_history = []
         self.record_discrepancy()
-        self.plan()
+        self.plan(shared_start=True)
         return self.snapshot()
 
     def record_discrepancy(self):
@@ -135,11 +137,12 @@ class Simulation:
         self.discrepancy = compare_grids(self.reality.grid, self.dream.grid)
         self.discrepancy_history.append(self.discrepancy["different"])
 
-    def plan(self):
+    def plan(self, *, shared_start=False):
         self.reality_plan = None
         self.dream_plan = None
         if self.reality.status == "running":
-            latent = self.models.encode(self.reality_state)
+            # On reset only, the initial observation has already been encoded.
+            latent = self.dream_latent if shared_start else self.models.encode(self.reality_state)
             self.reality_plan = self.models.action(latent)
             self.reality_prediction = self.models.predict(latent, self.reality_plan)
             self.reality.risk = self.reality_prediction.terminated
@@ -150,7 +153,10 @@ class Simulation:
                 else self.models.action(self.dream_latent)
             )
             self.dream_plan = action
-            self.dream_prediction = self.models.predict(self.dream_latent, action)
+            if shared_start and self.mode == "synchronized":
+                self.dream_prediction = self.reality_prediction
+            else:
+                self.dream_prediction = self.models.predict(self.dream_latent, action)
             self.dream.risk = self.dream_prediction.terminated
 
     @torch.inference_mode()
@@ -432,6 +438,10 @@ def main():
         sprites[route] = path
 
     try:
+        # Batch-one CPU inference uses tiny matrix-vector products. Avoid
+        # starting a parallel BLAS team for each HTTP handler in the viewer.
+        if torch.device(args.device).type == "cpu":
+            torch.set_num_threads(1)
         simulation = Simulation(load_models(args), args.seed)
     except (FileNotFoundError, KeyError, RuntimeError, ValueError) as exc:
         parser.error(str(exc))

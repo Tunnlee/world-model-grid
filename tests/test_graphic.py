@@ -295,3 +295,15 @@ def test_probability_from_logit_preserves_strict_stop_threshold(logit):
     prediction = Models(None, dynamics, None, "cpu").predict(torch.tensor(0), 0)
     assert prediction.probability == pytest.approx(1 / (1 + np.exp(-logit)))
     assert prediction.terminated is (logit > 0)
+
+
+def test_only_synchronized_reset_reuses_the_initial_prediction():
+    sim, models = make_sim(mode="synchronized")
+    assert len(models.calls) == 1
+    assert sim.dream_prediction is sim.reality_prediction
+    sim.step()
+    assert len(models.calls) == 3
+    assert sim.dream_prediction is not sim.reality_prediction
+    sim.reset(42, "independent")
+    assert len(models.calls) == 5
+    assert sim.dream_prediction is not sim.reality_prediction
