@@ -1,7 +1,25 @@
-import { fit, oval, polygon } from "./geometry.js";
+import { fit, polygon } from "./geometry.js";
 
-const keyOf = ([row, col]) => row * 8 + col;
 const coral = "#ff9b93", ice = "#b6f6ff", amber = "#ffe19b";
+
+// Keep the facial features visible but remove the saturated green of a live pig.
+const ghosts = new WeakMap();
+function ghost(sprite) {
+  if (!ghosts.has(sprite)) {
+    const canvas = document.createElement("canvas");
+    const k = 144 / Math.max(sprite.width, sprite.height);
+    canvas.width = Math.round(sprite.width * k);
+    canvas.height = Math.round(sprite.height * k);
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(sprite, 0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.fillStyle = "#aeedffa8";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ghosts.set(sprite, canvas);
+  }
+  return ghosts.get(sprite);
+}
 
 // The overlay never modifies the decoded pieces or their contact shadows.
 // Draw on step changes only, using the board's own perspective transform.
@@ -11,6 +29,10 @@ export class Marks {
     this.canvas.className = "marks";
     this.canvas.setAttribute("aria-hidden", "true");
     pieces.before(this.canvas);
+    this.badges = document.createElement("div");
+    this.badges.className = "badges";
+    this.badges.setAttribute("aria-hidden", "true");
+    pieces.after(this.badges);
     this.pieces = pieces;
     this.effects = new Set();
   }
@@ -70,6 +92,7 @@ export class Marks {
     this.signature = signature;
     const c = this.ctx;
     c.clearRect(0, 0, this.width, this.height);
+    this.badges.replaceChildren();
     if (!diff) return;
     const { point, cell } = this.projection;
     c.save();
@@ -77,34 +100,33 @@ export class Marks {
     c.lineCap = "round";
     for (const [kind, color] of [["extra", coral], ["missing", ice], ["agent_only", amber]]) {
       for (const pos of diff[kind]) {
-        const key = keyOf(pos);
-        const { x, foot, size } = cell(key);
         const [r, col] = pos;
-        const width = Math.max(1.6, size * .047);
+        const key = r * 8 + col;
+        const { x, foot, size } = cell(key);
+        const width = Math.max(1.9, size * .058);
         if (kind === "agent_only") {
           const [cx, cy] = point(col + .5, r + .5);
           polygon(c, [[cx, cy - 8], [cx + 8, cy], [cx, cy + 8], [cx - 8, cy]], "#29254ca8", color, 2);
         }
         const corners = [[.1,.04],[.9,.04],[.96,.13],[.96,.87],[.9,.96],[.1,.96],[.04,.87],[.04,.13]]
           .map(([u, v]) => point(col + u, r + v));
-        polygon(c, corners, color + "24", "#21182e98", width + 2);
+        polygon(c, corners, color + "38", "#21182e98", width + 2);
         if (kind === "missing") c.setLineDash([size * .1, size * .09]);
         polygon(c, corners, null, color, width);
         c.setLineDash([]);
         if (kind === "missing") {
-          const sprite = spriteAt(key);
+          const sprite = ghost(spriteAt(key));
           const k = size * .8 / Math.max(sprite.width, sprite.height);
-          c.globalAlpha = .55;
+          c.globalAlpha = .53;
           c.drawImage(sprite, x - sprite.width * k / 2, foot - sprite.height * k, sprite.width * k, sprite.height * k);
           c.globalAlpha = 1;
         }
         if (kind === "agent_only") continue;
-        const [bx, by] = point(col + .14, r + .8);
-        const radius = Math.max(4.3, Math.min(8, size * .15));
-        oval(c, bx, by, radius, radius, "#20192f", color, 1.4);
-        c.fillStyle = color;
-        c.fillRect(bx - radius * .56, by - .9, radius * 1.12, 1.8);
-        if (kind === "extra") c.fillRect(bx - .9, by - radius * .56, 1.8, radius * 1.12);
+        const [bx, by] = point(col + .1, r + .81);
+        const badge = document.createElement("i");
+        badge.textContent = kind === "extra" ? "+" : "−";
+        badge.style.cssText = `left:${bx}px;top:${by}px;background:${color};font-size:${Math.max(9, Math.min(15, size * .32))}px`;
+        this.badges.append(badge);
       }
     }
     c.restore();

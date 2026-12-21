@@ -89,7 +89,7 @@ function clasp(c) {
 // translucent ribbon, a filament, and small detached flecks downstream.
 function fork(c, y, reach, drift, phase, index) {
   const x = spine(y) + 6, tip = spine(y + 149) + 12;
-  const width = reach * (.78 + .17 * Math.sin(phase));
+  const width = reach * (.82 + .17 * Math.sin(phase));
   const crest = x + width, turn = y + 68 + 12 * Math.sin(phase + 1);
   const tint = index % 2 ? "#aafaff" : "#ffc1f6";
   const wash = gradient(c, x, y, width, 0, "#81faff0a", "#93c5ff51", tint + "99", "#fff1ddbb");
@@ -102,22 +102,34 @@ function fork(c, y, reach, drift, phase, index) {
   c.fillStyle = wash;
   c.fill();
   for (let i = 0; i < 5; i++) {
-    const split = i * i * .044;
-    const edge = crest + (split - .25) * width * .58;
+    const split = i * i * .055;
+    const edge = crest + (split - .25) * width * .76;
     c.beginPath();
     c.moveTo(x + i, y);
     c.bezierCurveTo(x + i, y + 50, edge + drift, turn - 32, edge, turn);
-    c.bezierCurveTo(edge, turn + 31, tip + 6 * i, y + 94, tip + Math.sin(phase) * i, y + 149);
+    if (i === 4) {
+      // The outside filament breaks away and folds into a paper bird.
+      const end = edge + width * .34;
+      c.quadraticCurveTo(edge - 2, turn + 22, end, turn + 28);
+    } else {
+      c.bezierCurveTo(edge, turn + 31, tip + 6 * i, y + 94, tip + Math.sin(phase) * i, y + 149);
+    }
     c.strokeStyle = i === 3 ? "#fff9e4" : tint + (i % 2 ? "c2" : "8a");
     c.lineWidth = i === 3 ? 1.6 : .8;
     c.stroke();
   }
+  if (index === 1 || index === 3) {
+    const age = (phase / tau) % 1;
+    c.globalAlpha = Math.sin(age * Math.PI);
+    crane(c, crest + width * .72 + age * 26, turn + 30 - age * 59,
+      .46 + age * .53, phase * 6);
+  }
   for (let i = 0; i < 12; i++) {
     const f = (phase * .22 + i * .618) % 1;
-    const px = crest - 4 + f * (12 + (hash(i) % 28));
+    const px = crest - 4 + f * (19 + (hash(i) % 31));
     const py = turn + 58 * f - (hash(i + 6) % 38);
     c.globalAlpha = Math.sin(Math.PI * f);
-    spark(c, px, py, (1 - f) * (i % 3 ? 3 : 6), i % 2 ? tint : pearl);
+    spark(c, px, py, (1 - f) * (i % 3 ? 4 : 8), i % 2 ? tint : pearl);
   }
   c.globalAlpha = 1;
 }
@@ -195,6 +207,8 @@ export class Fold {
   }
 
   compare(sync, diff, reset) {
+    // A pulse is launched by a new aligned snapshot, never by the animation clock.
+    this.pulse = diff && !reset ? performance.now() / 1000 : null;
     this.target = sync ? (diff ? Math.sqrt(diff.different / diff.cells) : 0) : .28;
     if (reset || !diff) this.energy = this.target;
   }
@@ -242,9 +256,19 @@ export class Fold {
     c.clip("evenodd");
     for (let i = 0; i < 5; i++) {
       const phase = t * 1.1 + i * 2.42;
-      const y = -48 + i * 139;
-      const reach = (i < 2 ? 32 : 23) + (i < 2 ? 68 : 37) * this.energy;
+      const y = [-43, 82, 218, 346, 477][i];
+      const reach = (i < 2 ? 30 : 20) + (i < 2 ? 76 : 32) * this.energy;
       fork(c, y, reach, (4 + 21 * this.energy) * Math.sin(phase), phase, i);
+    }
+    if (!quiet && this.pulse !== null) {
+      const age = (t - this.pulse) / .62;
+      if (age >= 0 && age < 1) {
+        const y = 600 * age;
+        const x = spine(y);
+        glow(c, x, y, 23, "#fff1afc4", 1.8);
+        spark(c, x, y, 11, pearl);
+        spark(c, x + 14 + 20 * this.energy, y - 8, 9, "#bafaff");
+      }
     }
     c.restore();
     c.save();

@@ -336,7 +336,7 @@ export class Realm {
     }
   }
 
-  draw(now, quiet) {
+  draw(now, quiet, paintScene) {
     if (!this.state || this.settled) return;
     const age = quiet ? 5000 : now - this.since;
     const t = quiet ? 0 : now / 1000,
@@ -344,7 +344,7 @@ export class Realm {
     const progress = clamp(age / this.duration);
     const bonk = !this.dream && s.status === "terminated";
     const win = s.status === "survived";
-    if (!quiet || this.lastPaint !== this.since) this.show.draw(t, age);
+    if (this.lastPaint !== this.since || (!quiet && (paintScene || this.show.ended))) this.show.draw(t, age);
     this.lastPaint = this.since;
     if (!this.diff) this.whisper(now, quiet);
     for (const [key, { at, node, red }] of this.entities) {

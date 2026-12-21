@@ -792,17 +792,22 @@ body:not(.quiet) #dream .shimmer {
 #research [data-icon] { color: #e2bbff; }
 #overlay[aria-pressed="true"] [data-icon] { color: #ffaaa1; }
 #overlay[aria-pressed="false"] [data-icon] { opacity: .5; }
-@media (max-width: 1199px) {
+@media (min-width: 1150px) and (max-width: 1258px) {
+  #comparison button { padding: 0 9px; font-size: 12px; }
+  #comparison [data-icon] { display: none; }
+}
+@media (max-width: 1149px) {
   #comparison button { width: 36px; padding: 0; }
   #comparison button span + span { display: none; }
 }
-@media (max-width: 960px) {
+@media (min-width: 741px) and (max-width: 900px) {
   .settings:has(#comparison:not([hidden])) #sprites { font-size: 0; gap: 0; padding: 0 8px; }
 }
 @media (max-width: 740px) {
   #comparison { order: 1; }
-  #comparison button { width: auto; padding: 0 8px; font-size: 11px; }
+  #comparison button { width: auto; padding: 0 6px; font-size: 11px; }
   #comparison button span + span { display: inline; }
+  #comparison [data-icon] { display: none; }
 }
 .hud {
   height: var(--hud);
@@ -915,3 +920,17 @@ dd[data-sign="positive"] { color: #b2ebd1; }
   pointer-events: none;
 }
 .pieces .shard { z-index: 10; pointer-events: none; }
+
+.badges { position: absolute; inset: 0; pointer-events: none; }
+.badges i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #371c3e, 0 2px 3px #140a34b3;
+  font: bold 12px/1 Grid;
+  color: #18152e;
+}

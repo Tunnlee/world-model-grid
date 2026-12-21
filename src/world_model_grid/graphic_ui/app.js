@@ -167,14 +167,23 @@ function resize() {
   for (const r of realms) r.resize($("view").value === "overhead");
   draw(performance.now());
 }
-function draw(now) {
+// Keep both agents and the river on every frame. Under load, alternate
+// the two slow scenic canvases. Resizes, reduced motion and endings draw both.
+let previousFrame = 0, sceneFrame = 0, staggerUntil = 0;
+function draw(now, continuous = false) {
+  if (continuous && now - previousFrame > 22 && now - previousFrame < 150)
+    staggerUntil = now + 5000;
+  previousFrame = now;
+  const stagger = continuous && now < staggerUntil;
   fold.draw(quiet ? 0 : now / 1000, quiet);
-  for (const r of realms) r.draw(now, quiet);
+  realms[0].draw(now, quiet, !stagger || sceneFrame % 2 === 0);
+  realms[1].draw(now, quiet, !stagger || sceneFrame % 2 === 1);
+  sceneFrame++;
 }
 function animate(now) {
   if (ready && !quiet) {
     try {
-      draw(now);
+      draw(now, true);
     } catch (err) {
       fail(err);
     }
