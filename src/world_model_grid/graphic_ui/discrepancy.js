@@ -1,6 +1,25 @@
-import { easeOut, polygon } from "./geometry.js";
+import { easeOut } from "./geometry.js";
 
 const coral = "#ff9b93", ice = "#b6f6ff", amber = "#ffe19b";
+
+const bevel = [[.1,.04],[.9,.04],[.96,.13],[.96,.87],[.9,.96],[.1,.96],[.04,.87],[.04,.13]];
+
+// All three annotation types use the same projected octagon. Cache the
+// vectors, not a bitmap, so strokes and dashes retain native resolution.
+function outline({ point, cell }, key) {
+  const row = key >> 3, col = key % 8;
+  const at = cell(key);
+  const path = new Path2D();
+  for (const [u, v] of bevel) path.lineTo(...point(col + u, row + v));
+  path.closePath();
+  const diamond = new Path2D();
+  diamond.moveTo(at.x, at.y - 8);
+  diamond.lineTo(at.x + 8, at.y);
+  diamond.lineTo(at.x, at.y + 8);
+  diamond.lineTo(at.x - 8, at.y);
+  diamond.closePath();
+  return { ...at, path, diamond, anchor: point(col + .1, row + .81) };
+}
 
 // Keep the facial features visible but remove the saturated green of a live pig.
 const ghosts = new WeakMap();
@@ -42,6 +61,7 @@ export class Marks {
 
   resize(projection) {
     this.projection = projection;
+    this.outlines = [];
     this.signature = null;
     this.badges.replaceChildren();
     this.labels = new Map();
@@ -89,27 +109,33 @@ export class Marks {
       return;
     }
     const next = new Map();
-    const { point, cell } = this.projection;
     c.save();
     c.lineJoin = "round";
     c.lineCap = "round";
     for (const [kind, color] of [["extra", coral], ["missing", ice], ["agent_only", amber]]) {
-      for (const pos of diff[kind]) {
-        const [r, col] = pos;
-        const key = r * 8 + col;
-        const { x, foot, size } = cell(key);
+      for (const [row, col] of diff[kind]) {
+        const key = row * 8 + col;
+        const { x, foot, size, path, diamond, anchor } =
+          this.outlines[key] ??= outline(this.projection, key);
         const width = Math.max(1.9, size * .058);
         if (kind === "agent_only") {
-          const [cx, cy] = point(col + .5, r + .5);
-          polygon(c, [[cx, cy - 8], [cx + 8, cy], [cx, cy + 8], [cx - 8, cy]], "#29254ca8", color, 2);
+          c.fillStyle = "#29254ca8";
+          c.strokeStyle = color;
+          c.lineWidth = 2;
+          c.fill(diamond);
+          c.stroke(diamond);
         }
-        const corners = [[.1,.04],[.9,.04],[.96,.13],[.96,.87],[.9,.96],[.1,.96],[.04,.87],[.04,.13]]
-          .map(([u, v]) => point(col + u, r + v));
-        polygon(c, corners, color + "38", "#21182e98", width + 2);
+        c.fillStyle = color + "38";
+        c.strokeStyle = "#21182e98";
+        c.lineWidth = width + 2;
+        c.fill(path);
+        c.stroke(path);
+        c.strokeStyle = color;
+        c.lineWidth = width;
         if (kind === "missing") c.setLineDash([size * .1, size * .09]);
-        polygon(c, corners, null, color, width);
-        c.setLineDash([]);
+        c.stroke(path);
         if (kind === "missing") {
+          c.setLineDash([]);
           const sprite = ghost(spriteAt(key));
           const k = size * .8 / Math.max(sprite.width, sprite.height);
           c.globalAlpha = .53;
@@ -122,7 +148,7 @@ export class Marks {
           next.set(id, this.labels.get(id));
           continue;
         }
-        const [bx, by] = point(col + .1, r + .81);
+        const [bx, by] = anchor;
         const badge = document.createElement("i");
         badge.textContent = kind === "extra" ? "+" : "−";
         badge.style.cssText = `left:${bx}px;top:${by}px;background:${color};font-size:${Math.max(9, Math.min(15, size * .32))}px`;
