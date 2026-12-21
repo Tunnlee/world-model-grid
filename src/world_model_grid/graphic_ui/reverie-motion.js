@@ -124,7 +124,7 @@ function fixture(canvas, width, height, painter) {
     ctx.setTransform(w / width, 0, 0, h / height, 0, 0);
     ctx.clearRect(0, 0, width, height);
     painter(ctx, time);
-    canvas.dataset.ready = "true";
+    if (canvas.dataset.ready !== "true") canvas.dataset.ready = "true";
   };
 }
 

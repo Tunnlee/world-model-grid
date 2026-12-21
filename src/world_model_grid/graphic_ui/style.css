@@ -21,11 +21,12 @@ h1, h2, p { margin: 0; }
 [hidden] { display: none !important; }
 
 .stage {
-  --board-size: clamp(276px, min(31.75vw, calc(100svh - 494px)), 484px);
+  --board-size: clamp(276px, min(31.75vw, calc(100svh - 548px)), 484px);
   position: relative;
   isolation: isolate;
+  overflow-x: clip;
   min-block-size: 100svh;
-  padding: clamp(32px, 5.7svh, 75px) clamp(24px, 5.8vw, 130px) clamp(18px, 2.5svh, 32px);
+  padding: clamp(18px, 3svh, 42px) clamp(24px, 5.8vw, 130px) clamp(18px, 2.5svh, 32px);
 }
 
 .reality-scenery, .dream-scenery {
@@ -52,8 +53,6 @@ h1, h2, p { margin: 0; }
 .skyline {
   position: absolute;
   inset: 0;
-  transform-origin: 50% 66%;
-  animation: breathe 10s ease-in-out infinite alternate;
   background:
     linear-gradient(90deg, #140e19 0%, #20102248 9%, transparent 24%),
     linear-gradient(0deg, #151023 0%, transparent 22%),
@@ -81,6 +80,19 @@ h1, h2, p { margin: 0; }
   opacity: .29;
 }
 
+/* Constrain the animated skyline to the architecture above the horizon. */
+.dream-scenery { container-type: size; }
+.skyline::before {
+  inset: 0 0 auto;
+  height: 42%;
+  transform-origin: 50% 100%;
+  content: "";
+  position: absolute;
+  background: inherit;
+  animation: breathe 10s ease-in-out infinite alternate;
+  background-size: 100cqw 100cqh, 100cqw 100cqh, max(100cqw, 74.90234cqh) auto;
+  background-position: center top, center top, center min(0px, calc(50cqh - 66.7536cqw));
+}
 .dream-marquees::before {
   content: "";
   position: absolute;
@@ -169,7 +181,7 @@ h1, h2, p { margin: 0; }
 .eyebrow span + span { border-left: 1px solid #deb87999; padding-left: .83em; }
 h1 {
   color: #f9e9c7;
-  font: 400 clamp(2.75rem, 5.35vw, 6.6rem)/1.06 var(--serif);
+  font: 400 clamp(2.75rem, min(5.35vw, 6.6svh), 6.6rem)/1.06 var(--serif);
   letter-spacing: -.078em;
   white-space: nowrap;
   text-shadow: 0 2px #361b15, 0 4px 21px #02070f;
@@ -199,8 +211,8 @@ h1 {
 }
 
 #reverie-clock {
-  left: 12%;
-  top: 18%;
+  left: 6%;
+  top: 14%;
   width: clamp(38px, 10%, 68px);
   height: auto;
   aspect-ratio: 124 / 158;
@@ -496,10 +508,13 @@ dialog input[type=file]::file-selector-button { color: var(--ivory); font: inher
   .world-note { display: none; }
   .world header { top: 3px; }
   .act-title, .brand { display: none; }
+  #reverie-chandelier { width: 20%; left: 26%; top: 0; }
+  .skyline .moon { left: 44%; top: 0; width: 8%; }
+  .skyline .piano { width: 26%; right: 5%; top: 18%; }
 }
 
 @media (max-width: 1080px) and (min-width: 701px) {
-  .stage { --board-size: clamp(254px, min(36vw, calc(100svh - 500px)), 400px); }
+  .stage { --board-size: clamp(254px, min(36vw, calc(100svh - 530px)), 400px); }
   .worlds { width: min(100%, calc(var(--board-size) * 2 + 16vw)); }
 }
 
@@ -661,12 +676,22 @@ dialog input[type=file]::file-selector-button { color: var(--ivory); font: inher
   .toolbar { justify-content: center; }
 }
 @media (max-width: 700px) {
-  .moon { left: 18%; top: 4%; }
-  .piano { top: 21%; }
+  .moon { left: 11%; top: 3%; }
+  .piano { top: 8%; left: 5%; }
   #history { padding: 12px; }
   #legend { gap: 5px 9px; font-size: .71rem; }
   .readout { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skyline, .eye, .piano i { animation: none; }
+  .skyline::before, .eye, .piano i { animation: none; }
 }
+
+.economy .dream-air, .economy .skyline::before { display: none; }
+.economy .piano i, .economy .eye { animation: none; }
+.economy .piano .pressed { transform: translateY(28%); background: #ffc880; }
+.economy .moon.closed .eye { transform: scaleY(.1); }
+@media (max-width: 700px) {
+  .skyline::before { display: none; }
+}
+.economy .dust { display: none; }
+.installation, .threshold-fold canvas { will-change: transform; }

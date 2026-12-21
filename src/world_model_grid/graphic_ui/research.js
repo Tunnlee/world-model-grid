@@ -63,7 +63,9 @@ export function setupComparison(scene) {
     applyOverlay();
   };
 
-  return state => {
+  return (state, reset) => {
+    // Once the two steps diverge the comparison and its history are frozen.
+    if (!reset && !state.discrepancy && !current) return;
     current = state.discrepancy;
     applyOverlay();
     panel.hidden = state.mode !== "synchronized";
@@ -81,9 +83,10 @@ export function setupComparison(scene) {
       ? `${current.different} / ${current.cells} cells${state.reality.step ? "" : " · reconstruction"}`
       : `Last shared step · ${samples.length - 1}`;
     if (current) {
-      panel.querySelector(".extra").textContent = `${current.extra.length} extra pigs`;
-      panel.querySelector(".missing").textContent = `${current.missing.length} missing pigs`;
-      panel.querySelector(".agent").textContent = `${current.agent_only.length} agent-only cells`;
+      const label = (n, unit) => n + " " + unit + (n === 1 ? "" : "s");
+      panel.querySelector(".extra").textContent = label(current.extra.length, "extra pig");
+      panel.querySelector(".missing").textContent = label(current.missing.length, "missing pig");
+      panel.querySelector(".agent").textContent = label(current.agent_only.length, "agent-only cell");
     }
     plot();
   };

@@ -100,13 +100,6 @@
   .installation::before { inset-inline: -2.5%; }
 }
 
-/* A static stone or glass surface sits underneath the moving sprites. */
-.world .installation canvas.surface {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-}
-.world .installation canvas:not(.surface) { background: transparent; }
 .board-dock::before {
   inset: 58% -19% -11%;
   clip-path: none;

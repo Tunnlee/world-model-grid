@@ -61,6 +61,18 @@ for (let i = 0; i < 17; i++) {
   key.style.animationDelay = -i * .17 + "s";
   piano.append(key);
 }
+const moon = document.querySelector(".moon");
+function tickMarquee(time) {
+  // Update just the active key and eyelid instead of compositing 18 layers.
+  const key = Math.floor(time * 6) % 24;
+  if (key !== activeKey) {
+    piano.children[activeKey]?.classList.remove("pressed");
+    piano.children[key]?.classList.add("pressed");
+    activeKey = key;
+  }
+  moon.classList.toggle("closed", time % 7.3 < .18);
+}
+let activeKey;
 const dreamScenery = byId("dream-scenery");
 const veil = new LivingVeil(byId("living-veil"));
 const carnival = new CarnivalMotion(byId("carnival-performance"), byId("carnival-reflection"));
@@ -98,12 +110,16 @@ async function request(path, data) {
   return result;
 }
 
+function setText(node, value) {
+  if (node.textContent !== value) node.textContent = value;
+}
+
 function refreshLabels() {
-  ui.play.textContent = playing ? "Ⅱ Pause" : "▶ Play";
+  setText(ui.play, playing ? "Ⅱ Pause" : "▶ Play");
   const missing = missingSprites();
   const notice = byId("missing-sprites");
   notice.hidden = !state || !missing.length;
-  notice.textContent = "Missing sprites: " + missing.map(key => spriteLabels[spriteSlots.indexOf(key)]).join(", ") + ". Select Sprites to load them.";
+  if (!notice.hidden) notice.textContent = "Missing sprites: " + missing.map(key => spriteLabels[spriteSlots.indexOf(key)]).join(", ") + ". Select Sprites to load them.";
   ui.play.disabled = !state || missing.length > 0 || finished();
   ui.step.disabled = !state || missing.length > 0 || playing || busy || finished();
   ui.replay.disabled = !state || busy;
@@ -121,7 +137,7 @@ function refreshLabels() {
     if (world.status === "terminated" && key === "dream") label = predictedTermination;
     if (world.status === "running" && world.risk) label += " · Next step at risk";
     if (world.status !== "running" && other.status === "running") label += key === "reality" ? " · Waiting for Dream" : " · Waiting for Reality";
-    badge.textContent = label;
+    setText(badge, label);
     renderNote(key, world, other);
   }
 }
@@ -145,19 +161,31 @@ function renderHud(key, world) {
   const probability = p == null ? "—" : (100 * p).toFixed(1) + "%";
   const status = world.status === "terminated" && key === "dream"
     ? predictedTermination : statusLabels[world.status];
-  const source = key === "dream" ? "Dream latent" : "encoded environment observation";
-  const positions = world.grid.flat();
-  const birds = positions.filter(cell => cell === 2).length;
-  const pigs = positions.filter(cell => cell === 1).length;
-  byId(`${key}-hud`).innerHTML = `
-    <div><small>Rollout<br>step</small><strong>${world.step}<em> / ${state.limit}</em></strong></div>
-    <div><small>Action</small><strong>${arrows[world.action] ?? "—"}</strong></div>
-    <div><small>Immediate<br>reward</small><strong data-sign="${sign(world.reward)}">${world.step ? number.format(world.reward) : "—"}</strong></div>
-    <div><small>Cumulative<br>reward</small><strong data-sign="${sign(world.total)}">${number.format(world.total)}</strong></div>
-    <progress value="${world.step}" max="${state.limit}" aria-label="Episode progress"></progress>
-    <div class="outcome"><small>Termination status</small><b>${status}</b></div>
-    <div class="forecast" title="Model M for the displayed action, from the preceding ${source}"><small>Predicted termination probability</small><b>${probability}</b></div>
-    <small>${key === "dream" ? "Decoded" : "Observed"} · ${birds} ${birds === 1 ? "bird" : "birds"} · ${pigs} ${pigs === 1 ? "pig" : "pigs"}</small>`;
+  const hud = byId(`${key}-hud`);
+  if (!hud.firstElementChild) {
+    const source = key === "dream" ? "Dream latent" : "encoded environment observation";
+    hud.innerHTML = `
+      <div><small>Rollout<br>step</small><strong><span></span><em> / ${state.limit}</em></strong></div>
+      <div><small>Action</small><strong></strong></div>
+      <div><small>Immediate<br>reward</small><strong></strong></div>
+      <div><small>Cumulative<br>reward</small><strong></strong></div>
+      <progress max="${state.limit}" aria-label="Episode progress"></progress>
+      <div class="outcome"><small>Termination status</small><b></b></div>
+      <div class="forecast" title="Model M for the displayed action, from the preceding ${source}"><small>Predicted termination probability</small><b></b></div>
+      <small></small>`;
+  }
+  const [, action, reward, total] = hud.querySelectorAll("strong");
+  setText(hud.querySelector("span"), String(world.step));
+  setText(action, arrows[world.action] ?? "—");
+  setText(reward, world.step ? number.format(world.reward) : "—");
+  setText(total, number.format(world.total));
+  reward.dataset.sign = sign(world.reward);
+  total.dataset.sign = sign(world.total);
+  hud.querySelector("progress").value = world.step;
+  setText(hud.querySelector(".outcome b"), status);
+  setText(hud.querySelector(".forecast b"), probability);
+  const {birds, pigs} = scenes[key];
+  setText(hud.lastElementChild, `${key === "dream" ? "Decoded" : "Observed"} · ${birds.length} ${birds.length === 1 ? "bird" : "birds"} · ${pigs.length} ${pigs.length === 1 ? "pig" : "pigs"}`);
 }
 
 function display(next, opening) {
@@ -166,11 +194,11 @@ function display(next, opening) {
   const reset = opening !== undefined;
   state = next;
   arrival = opening;
-  if (reset) veilEnergy = 0;
+  if (reset || (state.mode === "synchronized" && !state.discrepancy)) veilEnergy = 0;
   dreamScenery.dataset.state = next.dream.status;
   if (reset) {
     entry?.cancel();
-    if (!reducedMotion.matches) {
+    if (!reducedMotion.matches && !economy) {
       entry = dreamScenery.animate([
         {opacity: .08},
         {opacity: .27, offset: .22},
@@ -178,12 +206,12 @@ function display(next, opening) {
         {opacity: 1},
       ], {duration: 1450, easing: "ease-in-out"});
     }
+    ui.seed.textContent = `Seed ${state.seed}`;
+    ui.mode.value = state.mode;
+    ui["mode-note"].textContent = state.mode === "independent"
+      ? "Independent. The Controller selects actions from each world’s state."
+      : "Synchronized · Both worlds follow Reality’s actions. The river bends with the share of mismatched cells.";
   }
-  ui.seed.textContent = `Seed ${state.seed}`;
-  ui.mode.value = state.mode;
-  ui["mode-note"].textContent = state.mode === "independent"
-    ? "Independent. The Controller selects actions from each world’s state."
-    : "Synchronized · Both worlds follow Reality’s actions. The river bends with the share of mismatched cells.";
   for (const key of Object.keys(scenes)) {
     const world = state[key];
     scenes[key].update(world, state.seed, now, reset);
@@ -193,7 +221,7 @@ function display(next, opening) {
     }
     renderHud(key, world);
   }
-  compare(state);
+  compare(state, reset);
   ui.summary.hidden = !finished();
   if (finished()) {
     playing = false;
@@ -222,13 +250,13 @@ async function advance() {
   busy = true;
   refreshLabels();
   try {
-    display(await request("/api/step", {}));
-  } catch (error) {
-    stopWithError(error);
-  } finally {
+    const next = await request("/api/step", {});
     busy = false;
+    display(next);
     schedule();
-    refreshLabels();
+  } catch (error) {
+    busy = false;
+    stopWithError(error);
   }
 }
 
@@ -297,20 +325,40 @@ async function init() {
   }
 }
 
+// Measure actual presentation intervals, including compositor cost. Prioritize
+// agent movement and the river over slow background and idle sprite changes.
+let lastFrame, missed = 0, frame = 0, economy = false;
+function frameBudget(stamp) {
+  const delta = stamp - lastFrame;
+  lastFrame = stamp;
+  frame++;
+  if (economy || !state || document.hidden) return;
+  if (delta > 22 && delta < 150) missed++;
+  if (frame % 60 === 0) {
+    if (missed >= 3) {
+      economy = true;
+      document.querySelector(".stage").classList.add("economy");
+    }
+    missed = 0;
+  }
+}
+
 function animate(stamp) {
+  frameBudget(stamp);
   const now = advanceVisualClock(stamp);
   const duration = Math.min(.32, interval() * .0007);
-  scenes.reality.draw(now, duration);
-  scenes.dream.draw(now, duration);
+  scenes.reality.draw(now, duration, economy && frame % 3 !== 0);
+  scenes.dream.draw(now, duration, economy && frame % 3 !== 1);
   const resting = state?.dream.status === "terminated" || state?.dream.status === "cutoff";
   const diff = state?.discrepancy;
   const energy = diff ? Math.sqrt(diff.different / diff.cells)
     : state?.mode === "independent" && !resting ? .32 : 0;
   veilEnergy += (energy - veilEnergy) * Math.min(1, (now - lastDraw) * 2.1);
   const reduced = reducedMotion.matches;
+  if (economy && frame % 3 === 0) tickMarquee(reduced ? 3 : now);
   veil.draw(now, {reduced, energy: reduced ? energy : veilEnergy});
-  carnival.draw(now, {reduced, resting});
-  reverie.draw(stamp / 1000, reduced);
+  if (!economy || frame % 2 === 0) carnival.draw(now, {reduced, resting});
+  if (!economy || frame % 2 === 1) reverie.draw(stamp / 1000, reduced);
   lastDraw = now;
   requestAnimationFrame(animate);
 }

@@ -144,7 +144,7 @@ function markCell(ctx, p, kind) {
   ctx.save();
   ctx.translate(x, y);
   if (kind === "agent") {
-    for (const side of [-1, 1]) {
+    for (let i = 0; i < 2; i++) {
       ctx.scale(-1, -1);
       stroke(ctx, [[-29, -14], [-29, -29], [-14, -29]], "#ffdf89", 3);
     }
@@ -599,9 +599,11 @@ function bubbleLines(ctx, word) {
 export class Scene {
   constructor(canvas, dream, images) {
     this.canvas = canvas;
-    this.scale = Math.min(devicePixelRatio, 1.4);
+    // Size for the projected footprint, with a small allowance for the nearer edge.
+    const wide = canvas.clientWidth * 1.15;
+    this.scale = Math.round(clamp(wide * devicePixelRatio, 384, 784)) / SIZE;
     canvas.width = canvas.height = Math.round(SIZE * this.scale);
-    this.ctx = canvas.getContext("2d");
+    this.ctx = canvas.getContext("2d", {alpha: false});
     this.ctx.scale(this.scale, this.scale);
     this.dream = dream;
     this.images = images;
@@ -620,6 +622,7 @@ export class Scene {
   }
 
   update(world, seed, now, reset) {
+    this.updated = true;
     const birds = cells(world.grid, 2);
     const pigs = cells(world.grid, 1);
     if (reset || !this.world) {
@@ -630,11 +633,7 @@ export class Scene {
       this.breathing = tiles.map(() => ({period: 2.7 + 3.1 * chooseBreath(), phase: TAU * chooseBreath()}));
       if (seed !== this.seed) {
         this.seed = seed;
-        this.surface?.remove();
         this.surface = boardSurface(tiles, this.dream, this.scale, seed);
-        this.surface.className = "surface";
-        this.surface.setAttribute("aria-hidden", "true");
-        this.canvas.before(this.surface);
       }
       this.rng = random(seed ^ (this.dream ? 0x1bb : 0x6af));
       this.conversation = null;
@@ -668,6 +667,7 @@ export class Scene {
   }
 
   setDiscrepancy(diff) {
+    this.updated = true;
     this.discrepancy = diff;
     this.extra = diff ? new Set(diff.extra.map(cellKey)) : null;
   }
@@ -747,8 +747,12 @@ export class Scene {
     return null;
   }
 
-  draw(now, moveDuration) {
+  draw(now, moveDuration, deferIdle) {
     if (!this.world) return;
+    if (deferIdle && !this.updated && !this.hop &&
+        (this.ended === null || now - this.ended > 2) &&
+        (!this.dream || (!this.appearances.size && !this.remainders.length) || now - this.changedAt > .36)) return;
+    this.updated = false;
     const ctx = this.ctx;
     const reduced = reducedMotion.matches;
     const died = this.world.status === "terminated";
@@ -756,7 +760,7 @@ export class Scene {
     const quiet = this.ended !== null;
     const age = quiet ? Math.max(0, now - this.ended) : 0;
     const colors = palette(this.dream);
-    ctx.clearRect(0, 0, SIZE, SIZE);
+    ctx.drawImage(this.surface, 0, 0, SIZE, SIZE);
     if (this.dream && quiet) {
       const dusk = .30 * (reduced ? 1 : smooth(age / .8));
       ctx.fillStyle = `rgba(15, 15, 40, ${dusk})`;
