@@ -2,7 +2,7 @@
 
 **Bản bàn giao trên graphic-demo** — [23cb816](https://github.com/Tunnlee/world-model-grid/commit/23cb8168306d92abe75b9e46afe7826f31afbb3d) bổ sung công cụ kiểm tra dữ liệu benchmark. Mã chạy, tài nguyên, độ phân giải, hiệu ứng, logic mô phỏng và phép đo giữ nguyên từ d7397b6. Giữ main ở 721b2e7.
 
-**Kiểm tra bàn giao** — 33/33 test Python, 9/9 test JavaScript. Chromium đã chạy qua cả Independent và Synchronized, reset, kết thúc Dream ở bước 11 và 12 với trọng số khởi tạo, chuyển phép chiếu, lớp sai lệch, Research View, giảm chuyển động và tải lại trang. Kịch bản kiểm tra giao diện bước 25 dùng dữ liệu kiểm thử riêng. Chưa đạt 60 FPS ổn định ở mọi pha. Bảng bên dưới là lần nghiệm thu trước. Lượt kiểm tra cuối hai tần số đang chạy khi chốt mốc này.
+**Kiểm tra bàn giao** — 33/33 test Python, 9/9 test JavaScript. Chromium đã chạy qua cả Independent và Synchronized, reset, kết thúc Dream ở bước 11 và 12 với trọng số khởi tạo, chuyển phép chiếu, lớp sai lệch, Research View, giảm chuyển động và tải lại trang. Kịch bản kiểm tra giao diện bước 25 dùng dữ liệu kiểm thử riêng. Chưa đạt 60 FPS ổn định ở mọi pha. Đã hoàn tất cả hai bộ nghiệm thu. Kết quả từng pha ở dưới.
 
 **Đối chứng 60 Hz** — Synchronized chạy 00981da và d7397b6 theo thứ tự A B B A. Trên bốn cửa sổ độc lập, bản cũ đạt 59,405 FPS với 36/5.472 khoảng trên 25 ms, bản hiện tại 59,438 với 27/5.475. Independent 1× chạy B A A B A B B A đạt 58,286 và 57,828 FPS tương ứng. Chênh lệch đổi chiều theo lượt, chưa xác nhận regression. Trang trống chỉ đo rAF cũng gặp khoảng 116,6 ms khi tiến trình quan sát bị ngắt 112 ms. Có cả trễ xử lý, chờ CPU và gián đoạn môi trường.
 
@@ -15,7 +15,44 @@
 - Lần này lưu lớp gradient kết Dream ở độ phân giải gốc, giữ đủ 28 sao, dùng lại Path2D của chim giấy và các độ lệch cố định trên sông. Giữ kết nối HTTP/1.1 qua nhiều bước rollout. Với cùng seed, 101 phản hồi giống hệt, số kết nối giảm từ 101 xuống 1, trung vị yêu cầu cục bộ giảm từ 1,444 xuống 0,849 ms.
 - Đã qua 27 test Python, 9 test JS và kiểm tra trình duyệt. So ảnh riêng lớp kết Dream ở 24 trạng thái, chênh tối đa 2/255 sau nhân alpha. 39 ảnh dòng sông trên nhánh đã đẩy khớp từng pixel với bản trước. Không đổi panorama, bố cục, logic mô hình hay script đo trong repo.
 
-## Nghiệm thu mã d7397b6
+## Nghiệm thu bàn giao · 23cb816
+
+**60 Hz đạt 1/12** pha từ 60 FPS trung bình. 3.231/5.367 khoảng rAF trên 16,67 ms, 62 khoảng trên 25 ms. **120 Hz đạt 12/12** trên ngưỡng 60 FPS, 201/10.613 khoảng trên 16,67 ms, 23 khoảng trên 25 ms. Không dùng 120 Hz để xét thay kết quả 60 Hz. Hai pha kết thúc đã nằm trong 4× nên chỉ cộng một lần. Giữ mọi mẫu, kể cả gián đoạn khi bàn giao.
+
+Chromium 156 trên Xorg ảo, viewport 1260×844 DPR 1, CPU dùng chung, không có GPU. Dùng cùng trọng số khởi tạo nêu bên dưới. Thu thêm schedstat bằng tiến trình riêng khoảng 2 ms/lần. P95, P99 và cực đại là khoảng rAF (ms). Nhịp đều 60 Hz vẫn có thể xen kẽ 16,6 và 16,7 ms. Các cột đếm dùng dấu lớn hơn nghiêm ngặt.
+
+| Hz | Mode | Pha | FPS | P95 | P99 | Max | >16,67 | >25 |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| 60 | synchronized | idle | 59.015 | 16.8 | 33.4 | 50.1 | 351 | 8 |
+| 60 | synchronized | 1x | 57.599 | 16.8 | 33.4 | 133.4 | 414 | 11 |
+| 60 | synchronized | 4x | 55.634 | 16.8 | 66.7 | 233.3 | 680 | 27 |
+| 60 | synchronized | dream_end | 39.597 | 33.4 | 233.3 | 233.3 | 43 | 8 |
+| 60 | synchronized | reality_end | 60.011 | 16.7 | 16.8 | 16.8 | 108 | 0 |
+| 60 | synchronized | collision | 58.768 | 16.8 | 16.8 | 83.3 | 143 | 2 |
+| 60 | independent | idle | 59.913 | 16.7 | 16.8 | 33.3 | 357 | 1 |
+| 60 | independent | 1x | 59.847 | 16.7 | 16.8 | 33.4 | 433 | 2 |
+| 60 | independent | 4x | 59.463 | 16.7 | 16.8 | 116.7 | 718 | 5 |
+| 60 | independent | dream_end | 58.776 | 16.8 | 49.9 | 49.9 | 56 | 1 |
+| 60 | independent | reality_end | 58.022 | 16.7 | 16.8 | 116.7 | 107 | 1 |
+| 60 | independent | collision | 55.033 | 16.8 | 83.2 | 100 | 135 | 6 |
+| 120 | synchronized | idle | 113.61 | 8.4 | 16.7 | 133.3 | 23 | 5 |
+| 120 | synchronized | 1x | 116.174 | 8.4 | 16.7 | 33.4 | 24 | 3 |
+| 120 | synchronized | 4x | 115.106 | 8.4 | 16.7 | 66.7 | 54 | 3 |
+| 120 | synchronized | dream_end | 115.657 | 8.4 | 16.7 | 25 | 4 | 0 |
+| 120 | synchronized | reality_end | 115.351 | 8.4 | 16.7 | 25.1 | 9 | 1 |
+| 120 | synchronized | collision | 116.012 | 8.4 | 16.7 | 41.6 | 7 | 1 |
+| 120 | independent | idle | 116.507 | 8.4 | 16.7 | 58.3 | 16 | 1 |
+| 120 | independent | 1x | 118.506 | 8.4 | 16.6 | 33.3 | 10 | 1 |
+| 120 | independent | 4x | 116.206 | 8.4 | 16.7 | 125 | 32 | 4 |
+| 120 | independent | dream_end | 119.375 | 8.4 | 8.4 | 16.7 | 1 | 0 |
+| 120 | independent | reality_end | 116.012 | 8.4 | 16.7 | 49.9 | 5 | 1 |
+| 120 | independent | collision | 99.338 | 16.7 | 33.3 | 125 | 35 | 5 |
+
+**Dấu hiệu ở các khoảng trên 25 ms** — phân nhóm ưu tiên lần lượt theo quota CPU, tiến trình quan sát ngắt trên 16,67 ms, luồng chờ CPU trên 8 ms, hoặc luồng ghi nhận trên 16,67 ms CPU trong cửa sổ. Ở 60 Hz có 9, 21, 9, 18 khoảng tương ứng, 4 chưa rõ và 1 thiếu đầu mẫu. Ở 120 Hz có 5, 5, 6, 7. Đây là dấu hiệu trùng thời gian. Mỗi khoảng có thể chứa nhiều khung đang xử lý song song.
+
+**Trace riêng Synchronized 1×** — mỗi lượt DrawAndSwap trung bình 3,39 ms trôi qua và 2,94 ms CPU, đỉnh 24,63/24,33 ms. Trong trace chi tiết có lượt khác mất 24,31 ms nhưng CPU chỉ chạy 4,85 ms khi cgroup bị giới hạn. Canvas FinalizeFrame cộng dồn 7,71 ms mỗi khung ở trace chi tiết. Trace nhẹ ghi nhận trung vị từ đầu animation tới phản hồi trình chiếu 16,49 ms, P95 30,01 ms. Đây là phản hồi Chromium trên Xorg ảo. Trace có chi phí riêng, không tính vào FPS nghiệm thu.
+
+## Mốc trước · d7397b6
 
 **60 Hz đạt 5/12 pha từ 60 FPS trung bình**. Có 21/5.484 khoảng trên 25 ms, dài nhất 99,9 ms. 120 Hz đạt 12/12 trên ngưỡng 60 FPS, vẫn có 33/10.671 khoảng trên 25 ms. Đếm khoảng trễ trên bốn cửa sổ đo riêng mỗi chế độ để tránh đếm lại hai pha kết thúc.
 
