@@ -1,8 +1,36 @@
+<a name="page-top"></a>
+
+[![World Model Grid](images/fold/masthead.svg)](../README.md)
+
+<p align="center">
+  <a href="../README.md">README</a>&ensp;
+  <a href="../README.md#reality--dream">Reality &amp; Dream</a>&ensp;
+  <a href="https://github.com/Tunnlee/world-model-grid/blob/main/docs/graphic-demo.md">Tiếng Việt</a>&nbsp;/&nbsp;<strong>English</strong>
+</p>
+
 # The Midnight Fold
+
+<details>
+<summary><strong>Contents</strong></summary>
+
+- **[Checkpoints](#checkpoints)**
+- **[Running offline](#running-offline)**
+- **[Watching the two episodes](#watching-the-two-episodes)**
+  - [What happens at each step?](#what-happens-at-each-step)
+  - [Inspecting the state through the API](#inspecting-the-state-through-the-api)
+  - [Reading the discrepancy in Synchronized mode](#reading-the-discrepancy-in-synchronized-mode)
+- **[Images and audio](#images-and-audio)**
+- **[Testing the demo](#testing-the-demo)**
+  - [Comparing the demo with the earlier 2D version](#comparing-the-demo-with-the-earlier-2d-version)
+  - [Benchmarking in Chromium](#benchmarking-in-chromium)
+  - [Using a virtual Xorg display](#using-a-virtual-xorg-display)
+  - [Results on the Linux cloud machine](#results-on-the-linux-cloud-machine)
+
+</details>
 
 Run `uv run graphic.py` to watch the same Controller on two 8×8 grids in your default browser. On the stone board in The Reverie, Reality shows the observation from `GridEnv8x8`. Across the river of time, Golden Hour reflects what Model V decodes from Dream's latent state. You might notice a different number of birds or Piggies even at step 0.
 
-## Checkpoints
+## <img src="images/fold/icon-files.svg" width="31" alt="">Checkpoints
 
 Install the dependencies once while you have an internet connection. The demo uses the default browser set in your operating system. On Windows, this is the app associated with HTTP links.
 
@@ -26,9 +54,9 @@ uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-model-m/mo
 uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-controller/controller:v0
 ```
 
-Check the filenames after downloading. The commands above fetch Model M and the Controller. You still need to supply the matching Model V checkpoint. I described how I chose it in the [Model V v2 experiment log](experiments/model_v%20v2/README.md#moving-on-to-model-m).
+> Check the filenames after downloading. The commands above fetch Model M and the Controller. You still need to supply the matching Model V checkpoint. I described how I chose it in the [Model V v2 experiment log](experiments/model_v%20v2/README.md#moving-on-to-model-m).
 
-## Running offline
+## <img src="images/fold/icon-install.svg" width="31" alt="">Running offline
 
 ```bash
 uv run graphic.py
@@ -50,15 +78,15 @@ You can change the three paths with `--model-v`, `--model-m`, and `--controller`
 
 The server listens on `127.0.0.1`. It tries port 8765 first and picks a free port if the default is busy.
 
-## Watching the two episodes
+## <img src="images/fold/icon-worlds.svg" width="31" alt="">Watching the two episodes
 
 | Control | Shortcut | What it does |
 | --- | --- | --- |
-| **Play / Pause** | Space | Starts or pauses inference. The background keeps moving. |
-| **Step** | → | Advances one step. |
-| **Replay** | R | Restarts with the same seed. |
-| **New Map** | N | Starts with a new seed. |
-| **Audio** | M | Toggles sound. Audio is off by default. |
+| **Play / Pause** | <kbd>Space</kbd> | Starts or pauses inference. The background keeps moving. |
+| **Step** | <kbd>→</kbd> | Advances one step. |
+| **Replay** | <kbd>R</kbd> | Restarts with the same seed. |
+| **New Map** | <kbd>N</kbd> | Starts with a new seed. |
+| **Audio** | <kbd>M</kbd> | Toggles sound. Audio is off by default. |
 
 At 1×, the interval between steps is about 640 ms. Choose 0.5×, 1×, 2×, or 4× to change the pace. The wind icon reduces motion.
 
@@ -92,7 +120,7 @@ On each grid, 0 represents an empty cell, 1 a Piggy, and 2 Red.
 
 **Show Discrepancy** is on by default. A red outline with a plus sign marks an extra Piggy in Dream. A blue ghost with a dashed outline and a minus sign marks a missing Piggy. A yellow outline indicates a difference between Red and an empty cell. If Red takes the place of a Piggy or vice versa, that cell is counted only in the Piggy category. Turn the overlay off to see the original decoded grid. Independent mode has no discrepancy overlay or error measurement.
 
-**State discrepancy** is the number of cells with different labels divided by 64. At step 0, the difference comes from Model V reconstructing the initial observation. Later steps include both rollout and decoding errors.
+> **State discrepancy** is the number of cells with different labels divided by 64. At step 0, the difference comes from Model V reconstructing the initial observation. Later steps include both rollout and decoding errors.
 
 The golden light flows steadily along the Reality side of the river. The branches on the Dream side spread out in proportion to the square root of the discrepancy, with smoothing between steps. In Independent mode, the river's motion is purely decorative. If Dream ends early and Reality moves on, the overlay disappears and the history stops at the last shared step.
 
@@ -100,7 +128,7 @@ The golden light flows steadily along the Reality side of the river. The branche
 
 **P(terminate)** is the sigmoid of the logit Model M predicted for the action just taken. Reality uses the encoding of its observation before the action. Dream uses its rollout latent before the action. At step 0, neither side has taken an action yet. The warning above each board refers to the next action. The status label shows the outcome in the environment or the prediction in Dream.
 
-## Images and audio
+## <img src="images/fold/icon-grid.svg" width="31" alt="">Images and audio
 
 `assets/sprites/` supports PNG, JPEG, and WebP. The demo looks for each pair of names in order, preferring `bird` over `red`, `pig` over `pig3`, `pig-crown` over `pig1`, and `pig-helmet` over `pig2`. You can also pass `--bird-image`, `--obstacle-image`, and `--cutout-sprites`.
 
@@ -108,7 +136,7 @@ Select **Sprites** to replace individual images in the current window. The image
 
 The four existing local images belong to their respective owners. The repository has no record of permission to redistribute them. The demo uses their original paths. The background, `panorama.webp`, is an original illustration generated for this demo with OpenAI ImageGen. Canvas, CSS, and SVG draw the boards, animations, icons, and effects. Web Audio synthesizes the sound locally. See the [DejaVu font license](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt).
 
-## Testing the demo
+## <img src="images/fold/icon-results.svg" width="31" alt="">Testing the demo
 
 ```bash
 uv run pytest -q
@@ -195,7 +223,7 @@ These measurements are from `7a0b90a`. See [CHECKPOINT.md](../CHECKPOINT.md) for
 - Python 3.14, PyTorch 2.15.0 CPU, Model V epoch 216, single-step Model M epoch 98, and the trained Controller.
 - Independent mode, Perspective view, all effects on. Screen recording and benchmarking ran separately.
 
-The table shows callback intervals with Chromium's default settings. Compositor presentation times were not measured. Both ending phases are excerpts from the 4× sample. The last two columns count intervals above each threshold.
+> The table shows callback intervals with Chromium's default settings. Compositor presentation times were not measured. Both ending phases are excerpts from the 4× sample. The last two columns count intervals above each threshold.
 
 | Phase | Seconds | Last step in Reality / Dream | FPS | p95 ms | p99 ms | >25 ms | >50 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -211,3 +239,11 @@ In the first 15 seconds at 4×, Reality reached step 93 at 56.02 FPS. The result
 The visual checks covered 844 renders across both projections, 108,032 cells, and 19,790 sprite positions. Reduced motion was enabled to read the sprite anchors. There were no JavaScript errors or requests outside localhost during this check. Other checks covered switching modes, changing maps repeatedly, Replay, replacing sprites, and layouts from 320 to 1920 px wide. With port 8765 already in use, closing the app window released the alternate port.
 
 [Back to the README](../README.md#reality--dream)
+
+---
+
+<p align="center">
+  <a href="experiments/controller/README.md">← Controller</a>&ensp;
+  <a href="#page-top">↑ Back to top</a>&ensp;
+  <a href="../CHECKPOINT.md">Benchmarks →</a>
+</p>

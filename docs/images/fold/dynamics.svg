@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 316" width="960" height="316" role="img">
+<title>Model M</title>
+<desc>Latent (16) + Action (4) → 20 → 128 → 256 → 128 → Delta z (16), Reward (1), Termination (1).</desc>
+<defs>
+<linearGradient id="night" ><stop offset="0%" stop-color="#063034"/><stop offset="27%" stop-color="#0a1b26"/><stop offset="49%" stop-color="#0b1323"/><stop offset="70%" stop-color="#11132f"/><stop offset="100%" stop-color="#2c1b45"/></linearGradient>
+<linearGradient id="gold" ><stop offset="0%" stop-color="#ae6e3b"/><stop offset="26%" stop-color="#f9c271"/><stop offset="50%" stop-color="#ffefb4"/><stop offset="74%" stop-color="#f6c880"/><stop offset="100%" stop-color="#a46a44"/></linearGradient>
+<g id="bird" transform="translate(0 0)"><g transform="translate(-24 -23)"><path fill="#ffdf95" d="M1 14 21 22 32 43 18 29ZM23 21 42 3 32 38Z"/>
+ <path fill="#c18448" d="M20 19 5 4 31 12ZM35 26 41 18 48 23 41 22 33 34Z"/>
+ <path fill="#fff4ce" d="m15 39 3-7 5 4Z"/></g></g>
+<path id="star" fill="#ffe6a6" d="M0-9Q1-1 6 0Q1 1 0 9Q-1 1-6 0Q-1-1 0-9Z"/>
+<path id="gem" d="M0-6 4 0 0 6-4 0Z" fill="#ffdf91"/>
+<radialGradient id="aqua"><stop stop-color="#177568" stop-opacity="0.34"/><stop offset="1" stop-color="#177568" stop-opacity="0"/></radialGradient>
+<radialGradient id="azure"><stop stop-color="#734ca8" stop-opacity="0.25"/><stop offset="1" stop-color="#734ca8" stop-opacity="0"/></radialGradient>
+<marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+<path d="M0 0 9 4 0 8 2 4Z" fill="#ffda94"/></marker></defs>
+<rect width="960" height="316" rx="13" fill="url(#night)"/>
+<ellipse cx="165" cy="158" rx="164" ry="124" fill="url(#aqua)"/>
+<ellipse cx="790" cy="158" rx="168" ry="124" fill="url(#azure)"/>
+<path fill="none" stroke="url(#gold)" opacity=".6" d="M7 29L29 7H931L953 29V287L931 309H29L7 287Z"/>
+<use xlink:href="#star" transform="translate(26 25) rotate(0) scale(0.75)" opacity="1"/>
+<use xlink:href="#star" transform="translate(26 291) rotate(0) scale(0.75)" opacity="1"/>
+<use xlink:href="#star" transform="translate(934 25) rotate(0) scale(0.75)" opacity="1"/>
+<use xlink:href="#star" transform="translate(934 291) rotate(0) scale(0.75)" opacity="1"/>
+<g transform="translate(480 62)"><path d="M-166 -26H166l8 8v36l-8 8H-166l-8-8v-36Z" stroke="#81e4cf" fill="#103436" stroke-width="1.5"/>
+<text x="0" y="8.16" text-anchor="middle" font-size="24" fill="#81e4cf" font-family="DejaVu Sans, Arial, sans-serif">Latent (16) + Action (4)</text></g>
+<path d="M480 88V120" stroke="#ffda94" stroke-width="2" stroke-linejoin="round" fill="none" marker-end="url(#arrow)"/>
+<g transform="translate(480 149)"><path d="M-183 -26H183l8 8v36l-8 8H-183l-8-8v-36Z" stroke="#e0b3ff" fill="#28213e" stroke-width="1.5"/>
+<text x="0" y="8.16" text-anchor="middle" font-size="24" fill="#e0b3ff" font-family="DejaVu Sans, Arial, sans-serif">20  →  128  →  256  →  128</text></g>
+<path d="M480 175V224" stroke="#ffda94" stroke-width="2" stroke-linejoin="round" fill="none" marker-end="url(#arrow)"/>
+<path d="M480 193H171Q158 193 158 206V224" stroke="#ffda94" stroke-width="2" stroke-linejoin="round" fill="none" marker-end="url(#arrow)"/>
+<path d="M480 193H789Q802 193 802 206V224" stroke="#ffda94" stroke-width="2" stroke-linejoin="round" fill="none" marker-end="url(#arrow)"/>
+<g transform="translate(158 254)"><path d="M-107 -26H107l8 8v36l-8 8H-107l-8-8v-36Z" stroke="#81e4cf" fill="#103436" stroke-width="1.5"/>
+<text x="0" y="7.82" text-anchor="middle" font-size="23" fill="#81e4cf" font-family="DejaVu Sans, Arial, sans-serif">Delta z  (16)</text></g>
+<g transform="translate(480 254)"><path d="M-107 -26H107l8 8v36l-8 8H-107l-8-8v-36Z" stroke="#ffd586" fill="#252431" stroke-width="1.5"/>
+<text x="0" y="7.82" text-anchor="middle" font-size="23" fill="#ffd586" font-family="DejaVu Sans, Arial, sans-serif">Reward  (1)</text></g>
+<g transform="translate(802 254)"><path d="M-107 -26H107l8 8v36l-8 8H-107l-8-8v-36Z" stroke="#e0b3ff" fill="#28213e" stroke-width="1.5"/>
+<text x="0" y="7.82" text-anchor="middle" font-size="23" fill="#e0b3ff" font-family="DejaVu Sans, Arial, sans-serif">Termination  (1)</text></g>
+<use xlink:href="#star" transform="translate(81 91) rotate(0) scale(0.6)" opacity="1"/>
+<use xlink:href="#star" transform="translate(183 144) rotate(0) scale(0.62)" opacity="1"/>
+<use xlink:href="#star" transform="translate(239 57) rotate(0) scale(0.8)" opacity="1"/>
+<use xlink:href="#star" transform="translate(715 58) rotate(0) scale(0.69)" opacity="1"/>
+<use xlink:href="#star" transform="translate(792 123) rotate(0) scale(0.5)" opacity="1"/>
+<use xlink:href="#star" transform="translate(865 80) rotate(0) scale(0.6)" opacity="1"/>
+
+</svg>

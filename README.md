@@ -1,6 +1,51 @@
-# World Model Grid
+<a name="page-top"></a>
+<a name="world-model-grid"></a>
 
-World Model Grid is a personal project that I have been working on as I explore the fields of World Models and Reinforcement Learning. The project starts with an 8×8 grid environment in which an agent has to learn how to move and avoid obstacles to survive for as long as possible.
+# ![World Model Grid](docs/images/fold/world-model-grid.svg)
+
+<p align="center">
+  <a href="https://github.com/Tunnlee/world-model-grid/tree/main">Tiếng Việt</a>&nbsp;/&nbsp;<strong>English</strong>&ensp;
+  <a href="#installation">Installation</a>&ensp;
+  <a href="#running-the-demo">Running the demo</a>&ensp;
+  <a href="#reality--dream">Reality &amp; Dream</a>&ensp;
+  <a href="#experiment-logs">Experiment logs</a>
+</p>
+
+<details>
+<summary><strong>Contents and documentation</strong></summary>
+
+- **[Overview](#overview)**
+- **[Environment](#environment)**
+- **[Installation](#installation)**
+- **[Data Collection](#data-collection)**
+- **[Model V](#model-v)**
+  - [Model V v1](#model-v-v1)
+  - [Model V v2](#model-v-v2)
+- **[Model M](#model-m)**
+  - [Data Preparation](#data-preparation)
+  - [Single-step Training](#single-step-training)
+  - [Multi-step Rollout Training](#multi-step-rollout-training)
+  - [Evaluation](#evaluation)
+- **[Controller](#controller)**
+- **[Reality & Dream](#reality--dream)**
+  - [Independent](#independent)
+  - [Synchronized](#synchronized)
+  - [Visual Design](#visual-design)
+  - [Running the Demo](#running-the-demo)
+  - [Testing the Demo](#testing-the-demo)
+- **[Experiment Logs](#experiment-logs)**
+- **[Future Work](#future-work)**
+  - [Long-term Direction](#long-term-direction)
+- **[AI Use](#ai-use)**
+- **[Project Structure](#project-structure)**
+
+---
+
+[Demo guide](docs/graphic-demo.md) · [Benchmarks](CHECKPOINT.md) · [Personal notes · Vietnamese](NOTES.md)
+
+</details>
+
+**World Model Grid** is a personal project that I have been working on as I explore the fields of World Models and Reinforcement Learning. The project starts with an **8×8** grid environment in which an agent has to learn how to move and avoid obstacles to survive for as long as possible.
 
 I want the agent to develop its own model of the environment it lives in. The agent can then use this model to predict the consequences of its actions and learn how to act within its own predicted environment.
 
@@ -8,23 +53,32 @@ One question I want to explore is how long an agent that has learned to survive 
 
 This project is inspired by David Ha and Jürgen Schmidhuber's *World Models* (2018).
 
-[Paper](https://arxiv.org/abs/1803.10122) · [Interactive presentation](https://worldmodels.github.io/)
-
-[Installation](#installation) · [Running the demo](#running-the-demo) · [Reality & Dream](#reality--dream) · [Experiment logs](#experiment-logs)
+<p align="center">
+  <a href="https://arxiv.org/abs/1803.10122">Paper</a>&ensp;
+  <a href="https://worldmodels.github.io/">Interactive presentation</a>
+</p>
 
 ![Both worlds move right at step 25. Dream has 11 extra Piggies and is missing 3.](docs/images/midnight-fold-step-25.png)
 
-*The Midnight Fold at step 25 in Synchronized mode. Both sides took the same action, yet 14 of the 64 cells differ. This screenshot comes from a scripted UI test. It illustrates how the comparison works and tells us nothing about the accuracy of the trained model.*
+> *The Midnight Fold at step 25 in Synchronized mode. Both sides took the same action, yet 14 of the 64 cells differ. This screenshot comes from a scripted UI test. It illustrates how the comparison works and tells us nothing about the accuracy of the trained model.*
 
-## Overview
+## <img src="docs/images/fold/icon-overview.svg" width="31" alt="">Overview
 
 I divide the system into three components called Model V, Model M, and the Controller.
 
-Model V learns to represent environmental states as latent vectors. This allows Model M and the Controller to work with a 16-dimensional representation of each 192-dimensional observation.
+**Model V** learns to represent environmental states as latent vectors. This allows Model M and the Controller to work with a 16-dimensional representation of each 192-dimensional observation.
 
-Model M learns the dynamics of the environment in latent space. Given the current latent state and an action, the model predicts the next latent state, reward, and termination probability. By repeatedly using the predicted state as the input for the next step, we can simulate a sequence of interactions without actually interacting with the real environment.
+**Model M** learns the dynamics of the environment in latent space. Given the current latent state and an action, the model predicts the next latent state, reward, and termination probability. By repeatedly using the predicted state as the input for the next step, we can simulate a sequence of interactions without actually interacting with the real environment.
 
-The Controller uses the environment generated by Model M to learn how to act.
+The **Controller** uses the environment generated by Model M to learn how to act.
+
+<picture>
+  <source media="(max-width: 720px)" srcset="docs/images/fold/architecture-compact.svg">
+  <img src="docs/images/fold/architecture.svg" alt="From observation to the predicted next latent, reward, and termination">
+</picture>
+
+<details>
+<summary>Text version of the diagram</summary>
 
 ```text
 Observation
@@ -40,9 +94,11 @@ Observation
                     Next latent, reward, termination
 ```
 
+</details>
+
 All three components currently have their own training pipelines. A baseline Controller has also been trained using the Cross-Entropy Method in the imagined environment. However, its ability to survive in the real environment has not yet been fully evaluated.
 
-## Environment
+## <img src="docs/images/fold/icon-grid.svg" width="31" alt="">Environment
 
 The `GridEnv8x8` environment consists of one agent and 5–10 static obstacles. The agent can move up, down, left, or right.
 
@@ -52,9 +108,9 @@ Each safe movement gives the agent a reward of `+1`. If the agent collides with 
 
 I chose a relatively simple environment so that I could focus on building and understanding the models. With an 8×8 grid, it is also easier to observe the differences between the real states and those predicted by the model.
 
-## Installation
+## <img src="docs/images/fold/icon-install.svg" width="31" alt="">Installation
 
-The project uses Python 3.14 or later and [uv](https://docs.astral.sh/uv/) to manage the environment and dependencies.
+The project uses **Python 3.14** or later and [uv](https://docs.astral.sh/uv/) to manage the environment and dependencies.
 
 Run these commands from the root of the repository.
 
@@ -68,13 +124,13 @@ I use Weights & Biases to monitor the training process and store checkpoints. If
 
 Commands that load checkpoints from W&B artifacts require an internet connection, authentication, and access to the corresponding artifacts.
 
-Datasets and `.pth` checkpoints are not stored directly in Git.
+> Datasets and `.pth` checkpoints are not stored directly in Git.
 
-## Data Collection
+## <img src="docs/images/fold/icon-data.svg" width="31" alt="">Data Collection
 
 Before training the models, we need to collect data from the real environment.
 
-The current dataset consists of 100,000 episodes for training and 10,000 episodes for validation. In each split, 70% of the episodes are collected using a random policy, while the remaining 30% use a random walk that prioritizes safe actions at the next step.
+The current dataset consists of **100,000** episodes for training and **10,000** episodes for validation. In each split, **70%** of the episodes are collected using a random policy, while the remaining **30%** use a random walk that prioritizes safe actions at the next step.
 
 The purpose of combining these two approaches is to include both transitions that lead to collisions and episodes in which the agent survives for multiple consecutive steps.
 
@@ -95,11 +151,11 @@ I use `allow_pickle=True` to load these arrays. Only do this with datasets you t
 np.load(path, allow_pickle=True)
 ```
 
-## Model V
+## <img src="docs/images/fold/icon-vision.svg" width="31" alt="">Model V
 
 The purpose of Model V is to learn a lower-dimensional representation of an observation while preserving the necessary information about the environment.
 
-The current Model V is a deterministic autoencoder. The encoder compresses a 192-dimensional observation into a 16-dimensional latent vector, which the decoder then uses to reconstruct the observation. The decoder outputs logits, and the model is trained using Cross Entropy Loss.
+The current Model V is a **deterministic autoencoder**. The encoder compresses a 192-dimensional observation into a 16-dimensional latent vector, which the decoder then uses to reconstruct the observation. The decoder outputs logits, and the model is trained using Cross Entropy Loss.
 
 ### Model V v1
 
@@ -118,7 +174,7 @@ In training runs 3–6, I tried taking the square root of the obstacle class wei
 
 The v1 baseline uses Adam with a learning rate of `0.0015`, a batch size of `256`, and 50 epochs. Class weights are calculated separately for each batch.
 
-These commands are for [Model V v1 at `604deca`](https://github.com/Tunnlee/world-model-grid/commit/604deca) on the `rewrite-model-m` branch. For the current version, see [Model V v2](#model-v-v2).
+> These commands are for [Model V v1 at `604deca`](https://github.com/Tunnlee/world-model-grid/commit/604deca) on the `rewrite-model-m` branch. For the current version, see [Model V v2](#model-v-v2).
 
 ```bash
 uv run python -m world_model_grid.model_v train
@@ -130,7 +186,7 @@ The `train` command uses the two raw dataset splits and saves the checkpoint wit
 
 The `metrics` command evaluates agent accuracy, exact-map accuracy, obstacle precision, recall, and F1 on the validation dataset. The `recon` command generates an image comparing real and reconstructed observations at `results/model_v_recon.png`.
 
-[Model V v1 experiment report, Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
+**[Model V v1 experiment report, Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)**
 
 ### Model V v2
 
@@ -165,15 +221,23 @@ uv run python -m world_model_grid.model_v recon
 
 Training and validation losses are logged separately on W&B as `train/avg_loss` and `val/avg_loss`. The checkpoint with the lowest validation loss is saved at `weights/model_v_parameters.pth` and uploaded to W&B as the `model-v` artifact.
 
-The `train` command may overwrite an existing local checkpoint. The `recon` command uses the checkpoint and validation dataset to generate a reconstruction image on the CPU at `results/model_v_recon.png`.
+> The `train` command may overwrite an existing local checkpoint. The `recon` command uses the checkpoint and validation dataset to generate a reconstruction image on the CPU at `results/model_v_recon.png`.
 
-[Model V v2 training runs and class weight experiments](docs/experiments/model_v%20v2/README.md)
+**[Model V v2 training runs and class weight experiments](docs/experiments/model_v%20v2/README.md)** &nbsp; · &nbsp; [↑ Top](#page-top)
 
-## Model M
+## <img src="docs/images/fold/icon-memory.svg" width="31" alt="">Model M
 
 Once we have a representation of an observation, the next step is to learn how that representation changes when the agent takes an action.
 
 Model M receives a 16-dimensional latent vector concatenated with a 4-dimensional one-hot action. This 20-dimensional input passes through a shared backbone with three hidden layers of 128, 256, and 128 dimensions. From the shared representation, three separate heads predict the latent delta, reward, and termination logit.
+
+<picture>
+  <source media="(max-width: 720px)" srcset="docs/images/fold/dynamics-compact.svg">
+  <img src="docs/images/fold/dynamics.svg" alt="Model M and its three prediction heads">
+</picture>
+
+<details>
+<summary>Text version of the diagram</summary>
 
 ```text
 Latent (16) + Action (4)
@@ -186,6 +250,8 @@ Latent (16) + Action (4)
       Delta z      Reward   Termination
         (16)        (1)         (1)
 ```
+
+</details>
 
 I add the predicted change to the current latent state to obtain the next one, `z_next = z + Δz`.
 
@@ -200,7 +266,7 @@ uv run python -m world_model_grid.collect_data encode val
 
 These commands generate `data/encoded_train_dataset.npz` and `data/encoded_val_dataset.npz`. The observations in `states` and `next_states` are replaced with their corresponding latent vectors, while actions, rewards, and termination labels remain unchanged.
 
-Both splits need to be encoded using the same Model V checkpoint. If the encoder changes, we also need to encode the datasets again and retrain Model M in the new latent space.
+> Both splits need to be encoded using the same Model V checkpoint. If the encoder changes, we also need to encode the datasets again and retrain Model M in the new latent space.
 
 ### Single-step Training
 
@@ -232,7 +298,7 @@ This command loads the model and optimizer from the `model-m-single:v3` artifact
 
 The default rollout horizon is 30, with a batch size of `1024` and 100 epochs. The number of epochs configured for each run is also logged on W&B as `epoch_run`.
 
-One limitation of the current rollout dataset is that it takes the first 30 steps from episodes longer than 30 steps. Therefore, all transitions used during this stage are safe transitions. This needs to be taken into account when evaluating the model's ability to predict rewards and termination.
+> One limitation of the current rollout dataset is that it takes the first 30 steps from episodes longer than 30 steps. Therefore, all transitions used during this stage are safe transitions. This needs to be taken into account when evaluating the model's ability to predict rewards and termination.
 
 The best checkpoint is saved at `weights/model_m_rollout_parameters.pth` and uploaded as the `model-m-rollout` artifact.
 
@@ -244,19 +310,19 @@ uv run python -m world_model_grid.model_m metrics
 
 The current command loads the `model-m-rollout:v3` artifact to evaluate the model on the validation dataset.
 
-It is important to note that the metrics reported here are still single-step metrics, even when the checkpoint comes from rollout training. They do not fully reflect the model's ability to maintain prediction accuracy over multiple consecutive steps.
+> It is important to note that the metrics reported here are still single-step metrics, even when the checkpoint comes from rollout training. They do not fully reflect the model's ability to maintain prediction accuracy over multiple consecutive steps.
 
 Artifact versions are currently specified directly in the code. When using a checkpoint from a new training run, the corresponding artifact version needs to be updated. The checkpoint must also have been trained in the same latent space.
 
-[Model M experiment report](docs/experiments/model_m/README.md)
+**[Model M experiment report](docs/experiments/model_m/README.md)** &nbsp; · &nbsp; [↑ Top](#page-top)
 
-## Controller
+## <img src="docs/images/fold/icon-controller.svg" width="31" alt="">Controller
 
 Once Model V and Model M are available, the agent can begin learning how to act without directly interacting with the real environment during Controller training.
 
 The current Controller is a linear model that receives a 16-dimensional latent vector and outputs logits corresponding to the four possible actions.
 
-I use the Cross-Entropy Method (CEM) to search for a set of parameters for the Controller. Each set of parameters defines a policy that selects an action based on the current latent state.
+I use the **Cross-Entropy Method (CEM)** to search for a set of parameters for the Controller. Each set of parameters defines a policy that selects an action based on the current latent state.
 
 In each generation, CEM samples 1,000 sets of parameters. Each Controller is evaluated from 64 safe states sampled from the training dataset.
 
@@ -270,15 +336,15 @@ uv run python -m world_model_grid.dream_train
 
 This command currently uses the `model-m-single:v3` artifact from the `World-model-grid-model-m` project. The best set of Controller parameters is saved at `weights/controller_parameters.pth` and uploaded as the `controller` artifact in the `World-model-grid-controller` project.
 
-The current results only reflect the Controller's ability to achieve rewards in the environment predicted by Model M. Since Model M is not the real environment, a Controller that achieves a high score during dream training may not survive equally well when placed in `GridEnv8x8`.
+> The current results only reflect the Controller's ability to achieve rewards in the environment predicted by Model M. Since Model M is not the real environment, a Controller that achieves a high score during dream training may not survive equally well when placed in `GridEnv8x8`.
 
 I plan to implement this evaluation in `evaluate.py`.
 
-[Controller baseline report](docs/experiments/controller/README.md)
+**[Controller baseline report](docs/experiments/controller/README.md)** &nbsp; · &nbsp; [↑ Top](#page-top)
 
-## Reality & Dream
+## <img src="docs/images/fold/icon-worlds.svg" width="31" alt="">Reality & Dream
 
-*The Midnight Fold · World Model Grid*
+> *The Midnight Fold · World Model Grid*
 
 During training, I mainly observe the models through losses, metrics, and plots on W&B. However, when working with a world model, I also want to see the environment that the agent is imagining. What does that environment look like after 25 consecutive predictions?
 
@@ -286,9 +352,9 @@ In the demo, Red represents the agent and the Piggies represent the obstacles. T
 
 I wanted to be able to pause at that step and look at both worlds side by side.
 
-In **Reality**, the real observation is encoded by Model V. The Controller receives the latent state, selects an action, and performs that action in `GridEnv8x8`.
+<img src="docs/images/fold/icon-grid.svg" width="26" alt="">In **Reality**, the real observation is encoded by Model V. The Controller receives the latent state, selects an action, and performs that action in `GridEnv8x8`.
 
-In **Dream**, the process starts from the same latent state. Model M predicts the next latent state, which Model V then decodes for visualization. Dream continues to use its own predictions at each subsequent step.
+<img src="docs/images/fold/icon-memory.svg" width="26" alt="">In **Dream**, the process starts from the same latent state. Model M predicts the next latent state, which Model V then decodes for visualization. Dream continues to use its own predictions at each subsequent step.
 
 The demo supports two simulation modes.
 
@@ -332,7 +398,7 @@ The 2D version of **The Midnight Fold** places the stone board of The Reverie be
 
 The visual design is inspired by Penacony from *Honkai: Star Rail*.
 
-I wanted the two worlds to be beautiful enough to make someone stop and look, and clear enough to make them ask a question. The effects can draw attention to a difference between the two grids. They should never create one.
+> I wanted the two worlds to be beautiful enough to make someone stop and look, and clear enough to make them ask a question. The effects can draw attention to a difference between the two grids. They should never create one.
 
 ### Running the Demo
 
@@ -370,20 +436,20 @@ node --test tests/graphic_ui.test.mjs
 
 The Python tests cover the simulation, API, launcher, and frame statistics. The JavaScript tests require Node.js and cover drawing, movement, and effects. See [Benchmarking in Chromium](docs/graphic-demo.md#benchmarking-in-chromium) and [the benchmark results](CHECKPOINT.md) for details. A `requestAnimationFrame` interval can include time spent waiting for the CPU.
 
-## Experiment Logs
+## <img src="docs/images/fold/icon-results.svg" width="31" alt="">Experiment Logs
 
 Throughout the development of this project, I have conducted multiple training runs with changes to the model architecture, class weights, and training pipelines.
 
 I keep these reports so that I can compare different versions, understand the reasons behind each change, and revisit problems that have not yet been resolved.
 
-- [Model V v1 — Obstacle class weight, Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
-- [Model V v2 — Training experiments](docs/experiments/model_v%20v2/README.md)
-- [Model M — Single-step and rollout training](docs/experiments/model_m/README.md)
-- [Controller — CEM baseline](docs/experiments/controller/README.md)
+1. [Model V v1 — Obstacle class weight, Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
+2. [Model V v2 — Training experiments](docs/experiments/model_v%20v2/README.md)
+3. [Model M — Single-step and rollout training](docs/experiments/model_m/README.md)
+4. [Controller — CEM baseline](docs/experiments/controller/README.md)
 
 I also kept [my day-by-day notes](NOTES.md), starting from the day I learned how to use NumPy.
 
-## Future Work
+## <img src="docs/images/fold/icon-future.svg" width="31" alt="">Future Work
 
 One problem I noticed when using Model M is that the model has to repeatedly predict information that does not change throughout an episode.
 
@@ -399,6 +465,14 @@ During a rollout, the map only needs to be encoded once at the beginning of the 
 
 The predicted agent latent is then combined with the original map latent to form the representation for the next step.
 
+<picture>
+  <source media="(max-width: 720px)" srcset="docs/images/fold/future-compact.svg">
+  <img src="docs/images/fold/future.svg" alt="Proposed separation of the map and agent latents">
+</picture>
+
+<details>
+<summary>Text version of the diagram</summary>
+
 ```text
 Static map latent ───────────────────────────┐
        │                                    │
@@ -412,9 +486,11 @@ Static map latent ────────────────────�
      Action
 ```
 
+</details>
+
 With this approach, Model M no longer needs to predict changes in the environment while also trying to preserve information that should remain unchanged. I want to see whether this representation can reduce the accumulation of prediction errors during rollouts.
 
-This is still a hypothesis that needs to be tested through experiments.
+> This is still a hypothesis that needs to be tested through experiments.
 
 ### Long-term Direction
 
@@ -428,7 +504,7 @@ One of the questions I want to explore is how to reduce compounding prediction e
 
 The current grid environment is my first step toward exploring this problem.
 
-## AI Use
+## <img src="docs/images/fold/icon-ai.svg" width="31" alt="">AI Use
 
 I designed and implemented the core machine learning components of this project myself while learning about World Models and Reinforcement Learning. These include Model V, Model M, the Controller, and their corresponding training pipelines.
 
@@ -438,7 +514,7 @@ The Reality & Dream graphical interface is primarily implemented by OpenAI Codex
 
 I chose this division of work because the main purpose of this project is to learn about World Models and Reinforcement Learning.
 
-## Project Structure
+## <img src="docs/images/fold/icon-files.svg" width="31" alt="">Project Structure
 
 ```text
 world-model-grid/
@@ -472,3 +548,12 @@ world-model-grid/
 ├── NOTES.md
 └── README.md
 ```
+
+---
+
+<p align="center">
+  <a href="docs/graphic-demo.md">Demo guide</a>&ensp;
+  <a href="CHECKPOINT.md">Benchmarks</a>&ensp;
+  <a href="NOTES.md">Personal notes · Vietnamese</a>&ensp;
+  <a href="#page-top">↑ Back to top</a>
+</p>

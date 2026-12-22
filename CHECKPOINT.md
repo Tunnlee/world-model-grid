@@ -1,14 +1,40 @@
+<a name="page-top"></a>
+
+[![World Model Grid](docs/images/fold/masthead.svg)](README.md)
+
+<p align="center">
+  <a href="README.md">README</a>&ensp;
+  <a href="README.md#reality--dream">Reality &amp; Dream</a>&ensp;
+  <a href="https://github.com/Tunnlee/world-model-grid/blob/main/CHECKPOINT.md">Tiếng Việt</a>&nbsp;/&nbsp;<strong>English</strong>
+</p>
+
 # Picking up where I left off · Reality & Dream
 
-## Running the current version
+<details>
+<summary><strong>Contents</strong></summary>
+
+- **[Running the current version](#running-the-current-version)**
+- **[Previous handoff on `graphic-demo`](#previous-handoff-on-graphic-demo)**
+  - [Did performance actually regress?](#did-performance-actually-regress)
+  - [What I kept](#what-i-kept)
+  - [Notes for repeating the comparison](#notes-for-repeating-the-comparison)
+- **[Acceptance results · 23cb816](#acceptance-results--23cb816)**
+  - [What happened during intervals longer than 25 ms?](#what-happened-during-intervals-longer-than-25-ms)
+- **[Earlier checkpoint · d7397b6](#earlier-checkpoint--d7397b6)**
+- **[Web Worker and OffscreenCanvas experiment](#web-worker-and-offscreencanvas-experiment)**
+- **[Reproducing the earlier run](#reproducing-the-earlier-run)**
+
+</details>
+
+## <img src="docs/images/fold/icon-install.svg" width="31" alt="">Running the current version
 
 Keep the three trained checkpoints in `weights/` and run `uv run graphic.py`. See the [demo guide](docs/graphic-demo.md) for the checkpoint versions and server options.
 
-The demo now opens the operating system's default browser. On Windows it passes the HTTP link to `os.startfile`. Closing the tab leaves the server running. Press Ctrl+C in the terminal to stop it. Use `--serve` to print the URL and start the server without opening a browser. Chrome App Mode and pywebview are available through `--desktop`.
+> The demo now opens the operating system's default browser. On Windows it passes the HTTP link to `os.startfile`. Closing the tab leaves the server running. Press Ctrl+C in the terminal to stop it. Use `--serve` to print the URL and start the server without opening a browser. Chrome App Mode and pywebview are available through `--desktop`.
 
 **Checks at the time of the launcher change** — 46 Python tests and 9 JavaScript tests passed. The checks covered the URL with a dynamically selected port, both simulation modes in Chromium on Linux, the server after closing the tab, and shutdown with Ctrl+C. The Windows tests simulated the operating system call. Windows FPS was still unmeasured. The launcher change left the interface, simulation, and assets intact. The Linux benchmarks below are from the earlier handoff.
 
-## Previous handoff on `graphic-demo`
+## <img src="docs/images/fold/icon-files.svg" width="31" alt="">Previous handoff on `graphic-demo`
 
 [23cb816](https://github.com/Tunnlee/world-model-grid/commit/23cb8168306d92abe75b9e46afe7826f31afbb3d) added a tool for checking the benchmark data. The runtime, assets, resolution, effects, simulation logic, and measurement method stayed the same as in `d7397b6`. At the time, `main` was at `721b2e7`.
 
@@ -38,11 +64,11 @@ I left out the worker, the changes to canvas submission, and the changes to the 
 - During development, benchmark only the affected phases. Start with 60 Hz. Use 120 Hz for diagnosis and run both full suites at final acceptance. Keep every interval, including long pauses.
 - For the original demo handoff, the workflow was to commit each milestone, check it, and push `graphic-demo` first. The merge needed to retain the history of both branches.
 
-## Acceptance results · 23cb816
+## <img src="docs/images/fold/icon-results.svg" width="31" alt="">Acceptance results · 23cb816
 
-**At 60 Hz, 1/12 phases averaged at least 60 FPS.** Of 5,367 rAF intervals, 3,231 exceeded 16.67 ms and 62 exceeded 25 ms.
-
-**At 120 Hz, 12/12 phases averaged at least 60 FPS.** Of 10,613 intervals, 201 exceeded 16.67 ms and 23 exceeded 25 ms. I evaluate the 60 Hz target using the 60 Hz run alone.
+> **At 60 Hz, 1/12 phases averaged at least 60 FPS.** Of 5,367 rAF intervals, 3,231 exceeded 16.67 ms and 62 exceeded 25 ms.
+>
+> **At 120 Hz, 12/12 phases averaged at least 60 FPS.** Of 10,613 intervals, 201 exceeded 16.67 ms and 23 exceeded 25 ms. I evaluate the 60 Hz target using the 60 Hz run alone.
 
 The 4× sample already contains both ending phases, so I counted those intervals only once in the totals. All samples were retained, including interruptions during the handoff.
 
@@ -94,9 +120,9 @@ These signals coincided with the long intervals. Several frames can be in flight
 
 In a lighter trace, the median time from animation start to presentation feedback was 16.49 ms and P95 was 30.01 ms. This was Chromium's feedback on virtual Xorg. Tracing adds overhead, so I excluded these traces from the acceptance FPS results.
 
-## Earlier checkpoint · d7397b6
+## <img src="docs/images/fold/icon-data.svg" width="31" alt="">Earlier checkpoint · d7397b6
 
-**At 60 Hz, 5/12 phases averaged at least 60 FPS.** Of 5,484 intervals, 21 exceeded 25 ms. The longest lasted 99.9 ms. At 120 Hz, 12/12 phases averaged at least 60 FPS, with 33 of 10,671 intervals over 25 ms. I counted long intervals across four separate windows per mode to avoid counting the two ending phases twice.
+> **At 60 Hz, 5/12 phases averaged at least 60 FPS.** Of 5,484 intervals, 21 exceeded 25 ms. The longest lasted 99.9 ms. At 120 Hz, 12/12 phases averaged at least 60 FPS, with 33 of 10,671 intervals over 25 ms. I counted long intervals across four separate windows per mode to avoid counting the two ending phases twice.
 
 [00981da](https://github.com/Tunnlee/world-model-grid/commit/00981da) had previously reached 8/12 at 60 Hz, with 13 of 5,500 intervals over 25 ms. Both datasets were retained. At 60 Hz, system-wide CPU steal time rose from 4.71% to 7.18% in Synchronized and from 3.62% to 5.19% in Independent. This time, the temporary Chromium profile was in RAM via `TMPDIR=/dev/shm`. From these two runs alone, I could not tell how much of the difference came from the load on the machine and how much came from the code.
 
@@ -109,9 +135,9 @@ In a lighter trace, the median time from animation start to presentation feedbac
 
 Chromium 156, Xorg 1364×1024, viewport 1260×844, DPR 1, 3 vCPUs with a quota of 2 CPUs, no GPU. The table shows average FPS from rAF intervals. Both endings are excerpts from 4×. The calculation in `tests/measure_graphic.py` stayed the same. The cloud run used Playwright's default sandbox setting because the environment did not support the original script's SUID configuration.
 
-**Test workload** — The demo ran Model V, Model M, the Controller, and `GridEnv8x8`. Trained checkpoints were unavailable for this benchmark. To reproduce the initialized weights on CPU with PyTorch 2.16, call `torch.manual_seed(3316)`, then construct `ModelV()`, `ModelM()`, and `Controller()` in that order. With environment seed 42, Reality reached 100 steps. Dream ended at step 12 in Synchronized and step 11 in Independent. Seed 0 produced a collision at step 2. These results tell us about the workload only. They cannot tell us how well the trained models perform.
+> **Test workload** — The demo ran Model V, Model M, the Controller, and `GridEnv8x8`. Trained checkpoints were unavailable for this benchmark. To reproduce the initialized weights on CPU with PyTorch 2.16, call `torch.manual_seed(3316)`, then construct `ModelV()`, `ModelM()`, and `Controller()` in that order. With environment seed 42, Reality reached 100 steps. Dream ended at step 12 in Synchronized and step 11 in Independent. Seed 0 produced a collision at step 2. These results tell us about the workload only. They cannot tell us how well the trained models perform.
 
-## Web Worker and OffscreenCanvas experiment
+## <img src="docs/images/fold/icon-memory.svg" width="31" alt="">Web Worker and OffscreenCanvas experiment
 
 I tried this on a separate copy. Both worlds and the river used the same rAF timestamp. The animated canvas was transferred once, and the clock face was sent on resize. Each frame carried a sequence number, timestamp, reduced-motion flag, intensity, pulse timestamp, and send time.
 
@@ -134,7 +160,7 @@ I measured Synchronized at 1× and 60 Hz in the order A B B A. Each sample laste
 
 **Image checks** — A separate comparison showed a difference around the edge of the clock. The revised experiment clipped the image on an HTML canvas and copied it on resize. Intensity matched in 48/48 comparisons across two sizes and both modes. After the fix, 9/10 Chromium screenshots matched. The first narrow-screen image differed by at most 3/255 across 76 pixels. The B performance numbers above were measured before the fix. The archived `worker/` directory contains both experiments and their logs.
 
-## Reproducing the earlier run
+## <img src="docs/images/fold/icon-install.svg" width="31" alt="">Reproducing the earlier run
 
 The original workspace kept the data in `/workspace/delivery/graphic-demo-d7397b6/`. If you have the archive of the same name, extract it first. It contains the original JSON in `acceptance/`, initialized test weights in `untrained/`, reproduction scripts, and comparison images. Keep these files separate from `weights/`. For trained checkpoints, follow the [demo guide](docs/graphic-demo.md).
 
@@ -147,3 +173,11 @@ export PYTHONPATH="$PWD/src:$PWD/tests"
 ```
 
 On another machine, replace the virtual environment's Python path with `uv run python` and adjust the paths to the repository and archive. To isolate the 1× phase, use `reset(page, url, 42, "synchronized")` followed by `summarize(page.evaluate(SAMPLE, [12000, True]))` from `tests/measure_graphic.py`. The original workspace also had `/workspace/scratch/target1.py` for this phase. Rerun it when a change affects this phase.
+
+---
+
+<p align="center">
+  <a href="docs/graphic-demo.md">← The Midnight Fold</a>&ensp;
+  <a href="#page-top">↑ Back to top</a>&ensp;
+  <a href="README.md">README →</a>
+</p>
