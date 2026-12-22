@@ -1,198 +1,183 @@
-# My notes
-
-## Day 1
-
-**What I learned**
-
-- The basics of NumPy.
-- How to write a simple hidden layer in a neural network.
-- How to read the config and set up file paths.
-- A bit more about fancy indexing.
-
-**What I did**
-
-- Set up the grid.
-- Implemented `reset()` and `get_state()`.
-
-**Questions**
-
-- What actually is Reinforcement Learning? What conventions do people usually follow?
-- What role does the state play in all of this?
-
-## Day 2
-
-**What I learned**
-
-- Some conventions for using mypy.
-- A little about Markov decision processes. The agent takes an action, the environment responds, and the agent gets a reward. I want to find a policy that maximizes cumulative reward. Given this state, which action should I take?
-- A little about pointers and writing to files.
-
-**What I did**
-
-- Implemented `step(action)` and wrote `test_env`.
-- Wrote `collect_data` and collected the data in `dataset.npz`.
-
-## Day 3
-
-Wrote the docstrings and the README.
-
-## Day 4
-
-Wrote an autoencoder from scratch to prepare myself for Model V.
-
-Learned how a few PyTorch classes are structured and how autograd and the optimizer work.
-
-## Day 5
-
-Collected data for `model_v`. Learned a bit about subclassing `Dataset`, wrote my own dataset class, and set up the `DataLoader`.
-
-## Day 6
-
-**What I learned**
-
-- One-hot encoding.
-- How softmax and cross-entropy loss work.
-
-**Questions**
-
-- What role does a nonlinear activation function play? Is there an intuitive way to visualize what it does?
-- How does the Adam optimizer work?
-
-**What I did**
-
-Wrote the `ModelV` class and tried training it.
-
-## Day 7
-
-Learned how to adjust the learning rate, keep track of the loss, and log the results to W&B.
-
-Tried a few combinations of learning rates and batch sizes. Evaluated the results and logged the parameters to W&B.
-
-## Day 8
-
-Got the metrics for the trained model.
-
-The model keeps predicting extra obstacles. Maybe I gave the obstacle class too much weight in `CrossEntropyLoss`. Or maybe 16 dimensions just aren't enough to encode all the information about the obstacles when both the number of obstacles and their positions vary from one map to another.
-
-Agent accuracy is already good enough for me (0.9979).
-
-Split up the different ways of running `model_v` and tried taking the square root of the obstacle class weight to see what would happen.
-
-Learned how to use the `-m` flag and how it affects module imports in Python.
-
-## Day 9
-
-Passed `states` and `next_states` through the encoder of Model V. Each state now has a shape of `(16,)`.
-
-**What I learned**
-
-- How to organize the files and how devices work in PyTorch.
-- BatchNorm and LayerNorm.
-- How GELU and SiLU came about.
-
-**Questions**
-
-- How do I visualize what a neural network and its nonlinear activation functions do to the space the data lies in?
-- How do I draw that? 🎅
-
-## Day 10
-
-Learned about affine transformations, nonlinearity in neural networks, spaces, and manifolds. I can finally picture how the space changes as the data passes through a neural network.
-
-Wrote `PredDataset` and `ModelM`.
-
-Next up, more fancy indexing.
-
-## Day 11
-
-**What I learned**
-
-- How `BCEWithLogitsLoss` works.
-- How to keep track of tensor dimensions.
-
-**What I did**
-
-Wrote the functions for training, validation, the main entry point, loss computation, and positive class weighting. Simplified the logic in a few of them.
-
-**What I took away from today**
-
-A neural network uses affine transformations and nonlinear activation functions to learn patterns in the data.
-
-Next, I want to reduce training time and work on the indexing.
-
-## Day 12
-
-Learned how to use `defaultdict`, manage data inside a class, and use `detach()` to control what stays in the computation graph.
-
-Wrote `MetricTracker`. Moved the data to the GPU and increased the batch size to speed up training.
-
-Still need to finish `compute()` and rollout validation.
-
-## Day 13
-
-Refactored `MetricTracker` and reorganized the different parts of the class.
-
-## Day 14
-
-Wrote the rollout validation function, rewrote `RolloutDataset`, and fixed a few potential bugs along the way.
-
-**HUGE BUG 😭😭 🥀**
-
-**I'M REWRITING MODEL M NEXT WEEK.**
-
-## Days 15, 16, and 17
-
-Rewrote `model_v` and `model_m`. Both now follow the same structure.
-
-```text
-BaseDataset
-DataManager
-Model
-MetricTracker
-Trainer
-main()
-```
-
-Next, fine-tune Model V again and train Model M.
-
-My head hurts so much.
-
-## Days 18 and 19
-
-Fine-tuned Model V and ran ablation experiments. Trained Model M.
-
-## Day 20
-
-I still couldn't figure out why the metrics were so far from what I expected, so I changed the architecture of Model M.
-
-## Day 21
-
-Read about tree climbing, random search, and the continuous and categorical versions of CEM.
-
-A note to myself on the two versions of CEM.
-
-| CEM | What I sample | What I update |
-| --- | --- | --- |
-| Continuous | Weights and biases | Mean and standard deviation |
-| Categorical | Actions | Probabilities `P` |
-
-## Day 22
-
-Learned a few more functions and methods for working with tensors. Figured out how to use the outermost dimension of a tensor to run computations in parallel.
-
-Wrote `cem`, `dream_rollout`, and the helper functions.
-
-**THE LAST PIECE IS IN PLACE.**
-
-### MY CULTIVATION IS COMPLETE
-
-> The divine eye opens and takes in all things.<br>
-> A single thought unfolds a dream and glimpses fate.<br>
-> With the inner art mastered, a path to life appears.<br>
-> Ten thousand birds rise from the sea and pierce the clouds!
-
-Until we meet again, fellow cultivators.
-
-## Days 23 and 24
-
-Worked on `graphic.py`, wrote the README, and finished the docstrings.
+Ngày 1:
+    Đã học:
+    - Nhập môn Numpy
+    - Cách viết một layer ẩn đơn giản trong neural network (xong)
+    - Cách đọc config và thiết lập đường dẫn' (xong)
+    - Học thêm Fancy Indexing
+    Đã làm:
+    - Setup sơ bộ Grid
+    - Setup reset() và get_state()
+    Câu hỏi:
+    - RL thật sự là gì? Các quy ước chuẩn là như thế nào?
+    - State đóng vai trò gì?
+
+
+Ngày 2:
+    Đã học:
+    - Quy ước mypy
+    - Sơ lược về MDP (Agent và action, environment và state): Tìm policy (state này thì action gì) để maximize goal (reward tích lũy)
+    - Sơ lược về con trỏ và cách ghi file
+    Đã làm:
+    - Code step(action) và ghi test_env
+    - Code collect_data và thu thập data vào dataset.npz
+
+
+Ngày 3:
+    Viết Docstring và README
+
+Ngày 4:
+    Đã làm:
+        Code autoencoder from scratch để chuẩn bị kiến thức nền cho model V.
+    Đã học:
+        Cấu trúc OOP của một số class Pytorch
+        Cách autograd và optimizer hoạt động
+
+Ngày 5:
+    Đã làm:
+        Thu thập dữ liệu cho model_v
+        Viết class kế thừa Dataset và class Dataloader
+    Đã học:
+        Sơ bộ về class kế thừa Dataset 
+        
+Ngày 6:
+    Đã học:
+        Khái niệm one hot
+        Cách softmax và Cross Entropy Loss hoạt động
+    Câu hỏi:
+        Non-linear activation đóng vai trò gì? Có cách nào diễn giải cách nó hoạt động một cách trực quan không?
+        Cách thuật toán optimizer Adam hoạt động
+    Đã làm:
+        Tạo class ModelV và huấn luyện thử
+
+Ngày 7: 
+    Đã học:
+        Cách tinh chỉnh learning rate
+        Cách theo dõi loss
+        Cách log wandb
+    Đã làm:
+        Run thử vài lần với các learning rate và batch size khác nhau
+        Đánh giá kết quả
+        Log các thông số vào wandb
+
+Ngày 8:
+    Đã làm:
+        Thu về metric của mô hình sau huấn luyện
+    Nhận thấy:
+        - Mô hình đang bị đoán dư đá, có thể là do class weight của đá trong crossentropyloss khá cao, hoặc là do latent space 16 chiều không đủ để nén hết thông tin của ô đá xuất hiện ngẫu nhiên cả về tần suất và vị trí.
+        - Agent accuracy đã đủ tốt (0.9979)
+
+
+Ngày 8:
+    Đã làm:
+        Phân luồng logic để chạy modelv
+        Thực nghiệm so sánh khi căn bậc hai giá trị class weight
+    Đã học:
+        Cách sử dụng cờ -m và ảnh hưởng đến import module trong python
+
+Ngayf 9:
+    Đã làm:
+        Chuyển states và next_states về dạng (16,) sau khi đưa qua encoder của model V
+    Đã học:
+        Cách tổ chức file và cách device hoạt động
+        Batchnorm và LayerNorm 
+        Sự ra đỏi của GELU và SiLU
+    Câu hỏi:
+        Làm thế nào hình dung cách neural network và non-linear activation hoạt động trong không gian?
+        Cách vẽ hình  🎅
+
+Ngày 10:
+    Đã học:
+        Affine transformation và non-linear trong mạng neuron
+        Các khái niệm về không gian, manifolds
+        Hình dung được cách không gian bị tác động trong mạng neuron
+    Đã làm:
+        Code class PredDataset và ModelM
+    Hướng đi
+        Học thêm về fancy indexing
+
+Ngày 11:
+    Đã học:
+        Cách hoạt động của BCEWithLogitsLoss
+        Cách quản lý chiều của Tensor
+    Đã làm:
+        Code các hàm train, val, main, comput_loss và comput_pos_weight
+        Rút ngắn logic của một số hàm
+    Rút ra:
+        Mạng neural sử dụng affine transformation và non-inear activation để tìm ra quy luật của dữ liệu.
+    Hướng đi:
+        Giảm thời gian train + indexing
+
+Ngày 12:
+    Đã học:
+        Cách tạo Defaultdict
+        Cách quản lý dữ liệu trong class 
+        Cách quản lý đồ thị tính toán bằng detach
+    Đã làm:
+        Viết Class MetricTracker
+        Tối ưu thời gian bằng cách chuyển data lên gpu và tăng batch_size
+    Hướng đi:
+        Code tiếp compute() và val rollout
+
+Ngày 13:
+    Đã làm:
+        Refactor và phân loại lại các thành phần trong class MetricTracker
+
+Ngày 14:
+    Đã làm:
+        Viết Rollout_val
+        Viết lại RolloutDataset
+        Chỉnh sửa một số lỗi khả thi tring quá trình thực hiện code 
+    HƯỚNG ĐI:
+        BUG TO 😭😭 🥀
+        TUẦN SAU VIẾT LẠI MODEL_M
+
+Ngày 15, 16, 17:
+    Đã làm:
+        Viết lại model_v và model_m theo cấu trúc:
+            BaseDataset
+            DataManager
+            Model
+            MetricTracker
+            Trainer
+            main()
+    Hướng đi:
+        Fine-tune lại model_v và train model_m
+        Qua nhuc dau roi
+
+Ngày 18,19:
+    Fine tune và làm ablation với model V
+    Train Mode M
+
+Ngày 20:
+    Chỉnh sửa architect Model M vì không tìm ra được lỗi khiến metric không như mong muốn
+
+Ngày 21:
+        Đã học
+        Học về các thuật toán: Tree climbing, random search, CEM continuous và Categorical
+    Lưu ý về 2 loại CEM:
+        Đối tượng sample: W&B
+        Đối tượng cập nhật: mean, std
+        Đối tượng sample: action
+        Đối tượng cập nhật: P
+
+Ngày 22:
+    Đã học:
+        Các functions, method quản lý tensor
+        Cách tính song song vào chiều ngoài cùng của tensor
+    Đã làm:
+        Code cem, dream_rollout và các hàm hỗ trợ tính toán
+        HOÀN THÀNH MẢNH GHÉP
+
+ĐẠO TÂM VIÊN MÃN
+
+Thần nhãn khai quang thu vạn tượng,
+Nhất niệm diễn mộng đoán thiên cơ.
+Tâm pháp đại thành khai sinh lộ,
+Vạn điểu xuất hải, phá vân tiêu!
+
+Chư vị, hẹn ngày tái ngộ
+
+Ngày 23-24:
+    Làm graphic.py
+    Viết readme và hoàn thiện docstrings
+    
