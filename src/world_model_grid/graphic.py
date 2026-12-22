@@ -249,10 +249,18 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
     lock = Lock()
 
     class Handler(BaseHTTPRequestHandler):
+        # Reuse a socket and its handler thread across successive rollout
+        # steps. Don't delay small JSON replies waiting for a TCP ACK.
+        protocol_version = "HTTP/1.1"
+        disable_nagle_algorithm = True
+        timeout = 15
+
         def respond(self, body, content_type, status=HTTPStatus.OK):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
+            if self.close_connection:
+                self.send_header("Connection", "close")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cache-Control", "no-store")
             self.send_header(
@@ -269,6 +277,10 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
             )
 
         def do_GET(self):
+            # GET has no body in this API. Never reuse a connection with
+            # unread bytes as the next step could start on the wrong boundary.
+            if "Transfer-Encoding" in self.headers or "Content-Length" in self.headers:
+                self.close_connection = True
             path = urlsplit(self.path).path
             if path == "/api/state":
                 with lock:
@@ -294,13 +306,21 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
             try:
-                size = int(self.headers.get("Content-Length", 0))
+                lengths = self.headers.get_all("Content-Length", [])
                 if (
                     self.headers.get_content_type() != "application/json"
-                    or not 0 < size <= 1024
+                    or "Transfer-Encoding" in self.headers
+                    or len(lengths) != 1
+                    or not lengths[0].isdecimal()
                 ):
                     raise ValueError("Invalid JSON request.")
-                payload = json.loads(self.rfile.read(size))
+                size = int(lengths[0])
+                if not 0 < size <= 1024:
+                    raise ValueError("Invalid JSON request.")
+                body = self.rfile.read(size)
+                if len(body) != size:
+                    raise ValueError("Incomplete JSON request.")
+                payload = json.loads(body)
                 with lock:
                     if path == "/api/reset":
                         state = simulation.reset(payload["seed"], payload["mode"])
@@ -308,6 +328,7 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
                         state = simulation.step()
                 self.send_json(state)
             except (KeyError, TypeError, ValueError) as exc:
+                self.close_connection = True
                 self.send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
         def log_message(self, format, *args):

@@ -243,6 +243,38 @@ def test_local_assets_are_served_without_exposing_other_files():
             thread.join()
 
 
+def test_rollout_reuses_one_connection_and_closes_on_rejected_input():
+    from http.client import HTTPConnection
+    from threading import Thread
+
+    sim, _ = make_sim()
+    with server_for(sim, "127.0.0.1", 0) as server:
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        client = HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+        try:
+            client.connect()
+            connection = client.sock
+            for step in (1, 2):
+                client.request("POST", "/api/step", "{}", {"Content-Type": "application/json"})
+                response = client.getresponse()
+                assert response.status == 200
+                assert json.loads(response.read())["reality"]["step"] == step
+                assert client.sock is connection
+            client.request("POST", "/api/step", "{}", {"Content-Type": "text/plain"})
+            rejected = client.getresponse()
+            assert rejected.status == 400
+            assert rejected.will_close
+            rejected.read()
+            assert client.sock is None
+            client.request("GET", "/api/state")
+            assert json.loads(client.getresponse().read())["reality"]["step"] == 2
+        finally:
+            client.close()
+            server.shutdown()
+            thread.join()
+
+
 def test_discrepancy_partitions_cells_without_double_counting_swaps():
     assert compare_grids([[1, 2, 0], [0, 1, 0]], [[2, 1, 2], [1, 1, 0]]) == {
         "cells": 6,
