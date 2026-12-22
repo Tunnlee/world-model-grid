@@ -141,3 +141,48 @@ test("overlapping dissolves retain per-step opacity, rotation and DPR at 4×", (
   marks.cancel();
   assert.equal(marks.shards.length, 0);
 });
+
+test("only Reality can move a lone Red without invalidating the obstacle layer", () => {
+  for (const dream of [false, true]) {
+    const id = dream ? "dream" : "reality";
+    const projection = project(630, 562, dream, false);
+    const realm = Object.assign(Object.create(Realm.prototype), {
+      root: { id }, dream, projection, entities: new Map(),
+      cells: Array.from({ length: 64 }, (_, key) => projection.cell(key)),
+      art: new Map(Array.from({ length: 32 }, (_, i) => [i, { contact: {}, node: {} }])),
+      metrics: Array.from({ length: 5 }, () => ({ dataset: {}, querySelector: () => ({}) })),
+      caption: { dataset: {} }, show: {}, shimmer: {}, track: { style: {} },
+      back: { setAttribute() {} },
+    });
+    function update(step, birds, pig) {
+      const grid = Array.from({ length: 8 }, () => Array(8).fill(0));
+      for (const key of birds) grid[key >> 3][key % 8] = 2;
+      grid[pig >> 3][pig % 8] = 1;
+      realm.accept({
+        [id]: { step, grid, status: "running", reward: 0, total: 0 },
+        seed: 42, limit: 100,
+      }, step === 0, 160, step * 160);
+    }
+    update(0, [1], 17);
+    const pig = realm.entities.get(17);
+    assert.equal(realm.floorDirty, true);
+    realm.floorDirty = false;
+    update(1, [2], 17);
+    assert.equal(realm.floorDirty, dream);
+    assert.equal(realm.from, 1);
+    assert.equal(realm.entities.get(17), pig);
+    assert.equal(realm.movingContact, dream ? null : realm.entities.get(2));
+    realm.floorDirty = false;
+    update(2, [3], 18);
+    assert.equal(realm.floorDirty, true);
+    if (dream) {
+      update(3, [4, 5], 18);
+      assert.equal(realm.from, null);
+      update(4, [6], 18);
+      assert.equal(realm.from, null);
+    }
+    update(0, [6], 18);
+    assert.equal(realm.from, null);
+    assert.equal(realm.floorDirty, true);
+  }
+});
