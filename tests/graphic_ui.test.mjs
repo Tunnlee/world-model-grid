@@ -106,3 +106,37 @@ test("a new seed or a changed discrepancy invalidates the cached floor", () => {
   assert.equal(marks.changed(null, 10), true);
   assert.equal(marks.changed(null, 10), false);
 });
+
+test("overlapping dissolves retain per-step opacity, rotation and DPR at 4×", () => {
+  const projection = project(630, 562, true, false);
+  const marks = Object.assign(Object.create(Marks.prototype), { projection, shards: [] });
+  const sprite = { width: 59, height: 59 };
+  marks.dissolve(sprite, 1, 0);
+  marks.dissolve(sprite, 5, 160);
+  marks.dissolve(sprite, 9, 160);
+  const calls = [];
+  const c = {
+    save() {}, restore() {}, getTransform: () => ({ a: 1.25 }),
+    setTransform(...args) { calls.push([this.globalAlpha, ...args]); },
+    drawImage() {},
+  };
+  marks.draw(c, 160);
+  assert.equal(calls.length, 18);
+  const at = projection.cell(9);
+  const side = at.size * 1.16;
+  const [opacity, a, b, , d, x, y] = calls[0];
+  assert.equal(opacity, .82);
+  assert.equal(a, 1.25);
+  assert.equal(d, a);
+  assert.equal(Math.abs(b), 0);
+  assert.ok(Math.abs(x - 1.25 * (at.x - side / 3)) < 1e-8);
+  assert.ok(Math.abs(y - 1.25 * (at.foot - side / 2)) < 1e-8);
+  assert.deepEqual(calls[6].slice(0, 5), calls[0].slice(0, 5));
+  assert.ok(calls[12][0] > 0 && calls[12][0] < opacity);
+  assert.ok(calls[12][2] < 0);
+  calls.length = 0;
+  marks.draw(c, 310);
+  assert.equal(calls.length, 12);
+  marks.cancel();
+  assert.equal(marks.shards.length, 0);
+});
