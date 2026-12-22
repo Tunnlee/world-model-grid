@@ -4,13 +4,14 @@ const coral = "#ff9b93", ice = "#b6f6ff", amber = "#ffe19b";
 
 const bevel = [[.1,.04],[.9,.04],[.96,.13],[.96,.87],[.9,.96],[.1,.96],[.04,.87],[.04,.13]];
 
-// All three annotation types use the same projected octagon. Cache the
-// vectors, not a bitmap, so strokes and dashes retain native resolution.
+// Each projected octagon owns at most three small raster tiles. Align the
+// bounds to device pixels so cached strokes never need to be resampled.
 function outline({ point, cell }, key) {
   const row = key >> 3, col = key % 8;
   const at = cell(key);
   const path = new Path2D();
-  for (const [u, v] of bevel) path.lineTo(...point(col + u, row + v));
+  const vertices = bevel.map(([u, v]) => point(col + u, row + v));
+  for (const [x, y] of vertices) path.lineTo(x, y);
   path.closePath();
   const diamond = new Path2D();
   diamond.moveTo(at.x, at.y - 8);
@@ -18,7 +19,43 @@ function outline({ point, cell }, key) {
   diamond.lineTo(at.x, at.y + 8);
   diamond.lineTo(at.x - 8, at.y);
   diamond.closePath();
-  return { ...at, path, diamond, anchor: point(col + .1, row + .81) };
+  const width = Math.max(1.9, at.size * .058);
+  const pad = width / 2 + 2;
+  const xs = vertices.map(p => p[0]), ys = vertices.map(p => p[1]);
+  const left = Math.min(at.x - 10, Math.min(...xs) - pad);
+  const top = Math.min(at.y - 10, Math.min(...ys) - pad);
+  const right = Math.max(at.x + 10, Math.max(...xs) + pad);
+  const bottom = Math.max(at.y + 10, Math.max(...ys) + pad);
+  return { ...at, path, diamond, width, left, top, right, bottom,
+    anchor: point(col + .1, row + .81), tiles: {} };
+}
+
+function tile(at, kind, color, scale) {
+  const { path, diamond, size, width } = at;
+  const x = Math.floor(at.left * scale), y = Math.floor(at.top * scale);
+  const image = document.createElement("canvas");
+  image.width = Math.ceil(at.right * scale) - x;
+  image.height = Math.ceil(at.bottom * scale) - y;
+  const c = image.getContext("2d");
+  c.setTransform(scale, 0, 0, scale, -x, -y);
+  c.lineJoin = c.lineCap = "round";
+  if (kind === "agent_only") {
+    c.fillStyle = "#29254ca8";
+    c.strokeStyle = color;
+    c.lineWidth = 2;
+    c.fill(diamond);
+    c.stroke(diamond);
+  }
+  c.fillStyle = color + "38";
+  c.strokeStyle = "#21182e98";
+  c.lineWidth = width + 2;
+  c.fill(path);
+  c.stroke(path);
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  if (kind === "missing") c.setLineDash([size * .1, size * .09]);
+  c.stroke(path);
+  return { image, x, y };
 }
 
 // Keep the facial features visible but remove the saturated green of a live pig.
@@ -110,36 +147,20 @@ export class Marks {
     }
     const next = new Map();
     c.save();
-    c.lineJoin = "round";
-    c.lineCap = "round";
+    const scale = c.getTransform().a;
+    c.resetTransform();
     for (const [kind, color] of [["extra", coral], ["missing", ice], ["agent_only", amber]]) {
       for (const [row, col] of diff[kind]) {
         const key = row * 8 + col;
-        const { x, foot, size, path, diamond, anchor } =
-          this.outlines[key] ??= outline(this.projection, key);
-        const width = Math.max(1.9, size * .058);
-        if (kind === "agent_only") {
-          c.fillStyle = "#29254ca8";
-          c.strokeStyle = color;
-          c.lineWidth = 2;
-          c.fill(diamond);
-          c.stroke(diamond);
-        }
-        c.fillStyle = color + "38";
-        c.strokeStyle = "#21182e98";
-        c.lineWidth = width + 2;
-        c.fill(path);
-        c.stroke(path);
-        c.strokeStyle = color;
-        c.lineWidth = width;
-        if (kind === "missing") c.setLineDash([size * .1, size * .09]);
-        c.stroke(path);
+        const at = this.outlines[key] ??= outline(this.projection, key);
+        const { x, foot, size, anchor } = at;
+        const mark = at.tiles[kind] ??= tile(at, kind, color, scale);
+        c.drawImage(mark.image, mark.x, mark.y);
         if (kind === "missing") {
-          c.setLineDash([]);
           const sprite = ghost(spriteAt(key));
-          const k = size * .8 / Math.max(sprite.width, sprite.height);
+          const k = scale * size * .8 / Math.max(sprite.width, sprite.height);
           c.globalAlpha = .53;
-          c.drawImage(sprite, x - sprite.width * k / 2, foot - sprite.height * k, sprite.width * k, sprite.height * k);
+          c.drawImage(sprite, scale * x - sprite.width * k / 2, scale * foot - sprite.height * k, sprite.width * k, sprite.height * k);
           c.globalAlpha = 1;
         }
         if (kind === "agent_only") continue;
