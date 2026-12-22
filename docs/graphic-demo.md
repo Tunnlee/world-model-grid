@@ -102,6 +102,37 @@ uv run --with playwright python tests/measure_graphic.py --port 8765 --output /t
 
 Thêm `--mode synchronized` để đo với lớp sai lệch bật. Mỗi lần đo dùng thư mục output mới. Script reset server về seed 42, mặc định chạy Independent với âm thanh và chuyển động bật, sau đó dùng seed 0 để kiểm tra va chạm. Giữ cửa sổ hiển thị suốt lượt đo. Có thể truyền `--software` cho script để so sánh khi buộc Chromium dựng bằng CPU. `report.json` chứa số đo tổng hợp. Mỗi dòng dữ liệu trong các mảng JSON còn lại ghi thời gian từ đầu mẫu, khoảng cách giữa hai callback tính bằng ms, bước Reality và bước Dream.
 
+### Đo trên máy Linux dùng Xorg ảo
+
+Giữ nguyên phiên desktop khi đo trên màn hình thật. Với máy CI đã cấu hình driver `dummy` cho Xorg, hãy chạy Xorg và Chromium trong cùng một phiên shell và cùng IPC namespace. Khi đó trình duyệt có thể dùng MIT-SHM để chuyển khung hình. Nếu chỉ dùng chung socket X11, trình duyệt có thể phải sao chép toàn bộ khung qua socket. `xdpyinfo` chỉ xác nhận máy chủ có hỗ trợ MIT-SHM. Để kiểm tra việc sử dụng thực tế, xem `ipcs -m` trong cùng phiên khi Chromium đang chạy và đối chiếu kích thước vùng nhớ với cửa sổ, cột `nattch` từ 2 trở lên.
+
+Ví dụ sau dùng màn hình ảo riêng `:89` khi số này còn trống và server demo đã chạy ở cổng 8765. Kiểm tra dòng có dấu `*` của `xrandr` để ghi nhận tần số đang dùng. Dùng thư mục kết quả mới cho mỗi lượt.
+
+```bash
+(
+  set -eu
+  umask 077
+  tmp=$(mktemp -d)
+  export DISPLAY=:89 XAUTHORITY="$tmp/auth"
+  touch "$XAUTHORITY"
+  xauth add "$DISPLAY" . "$(mcookie)"
+  Xorg "$DISPLAY" -nolisten tcp -noreset -auth "$XAUTHORITY" >"$tmp/xorg.log" 2>&1 &
+  server=$!
+  trap 'kill "$server" 2>/dev/null || true' EXIT
+  for i in {1..50}; do
+    kill -0 "$server"
+    if xrandr --current >"$tmp/modes" 2>/dev/null; then break; fi
+    sleep .1
+  done
+  grep '[*]' "$tmp/modes"
+  uv run --with playwright python tests/measure_graphic.py --port 8765 \
+    --mode synchronized --output "$tmp/synchronized"
+  echo "$tmp/synchronized"
+)
+```
+
+Ghi lại tần số, viewport, DPR, chế độ dựng hình và cấu hình bộ nhớ khi so hai phiên. FPS tính từ tất cả khoảng cách giữa các callback `requestAnimationFrame`. Kiểm tra thêm `max_ms` và `over_25_ms` để nhận ra các khung trễ ngay cả khi FPS trung bình cao.
+
 ### Kết quả trên máy Cloud Linux
 
 Bản giao diện `7a0b90a` chạy trên Debian 13, CPU AMD EPYC 9V74 giới hạn 2 vCPU, không có GPU phần cứng. Chromium 156.0.8078.79 ở chế độ app, màn hình 1364×1024, 60,01 Hz. Cửa sổ mặc định yêu cầu 1260×900, viewport thực 1180×812, DPR 1. Dùng Python 3.14, PyTorch 2.15.0 CPU, các file tác giả cung cấp gồm Model V epoch 216, Model M single epoch 98 và Controller. Tất cả hiệu ứng bật, Independent, Perspective. Đo riêng với lượt ghi hình.
