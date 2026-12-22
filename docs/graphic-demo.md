@@ -102,6 +102,8 @@ uv run --with playwright python tests/measure_graphic.py --port 8765 --output /t
 
 Thêm `--mode synchronized` để đo với lớp sai lệch bật. Mỗi lần đo dùng thư mục output mới. Script reset server về seed 42, mặc định chạy Independent với âm thanh và chuyển động bật, sau đó dùng seed 0 để kiểm tra va chạm. Giữ cửa sổ hiển thị suốt lượt đo. Có thể truyền `--software` cho script để so sánh khi buộc Chromium dựng bằng CPU. `report.json` chứa số đo tổng hợp. Mỗi dòng dữ liệu trong các mảng JSON còn lại ghi thời gian từ đầu mẫu, khoảng cách giữa hai callback tính bằng ms, bước Reality và bước Dream.
 
+Để đối chiếu nhiều lần chạy đã lưu, dùng `python tests/report_graphic.py /tmp/grid-frames` và thêm các thư mục khác sau đường dẫn đầu tiên. Công cụ xuất CSV, kiểm tra lại `report.json` và xét ngưỡng 60 FPS trước khi làm tròn. P95/P99 đo khoảng giữa hai mốc rAF. Do độ phân giải đồng hồ, một nhịp đều vẫn có thể xen kẽ 16,6 và 16,7 ms. Cột `over_16_67_ms` đếm ngưỡng thô. Cột `over_25_ms` cho biết các khoảng dài hơn 1,5 chu kỳ 60 Hz. Để xác định thời gian CPU hay thời điểm trình chiếu cần trace riêng. Hai cửa sổ kết thúc lấy từ 4×, tránh cộng trùng khi thống kê toàn bộ lượt đo.
+
 ### Đo trên máy Linux dùng Xorg ảo
 
 Giữ nguyên phiên desktop khi đo trên màn hình thật. Với máy CI đã cấu hình driver `dummy` cho Xorg, hãy chạy Xorg và Chromium trong cùng một phiên shell và cùng IPC namespace. Khi đó trình duyệt có thể dùng MIT-SHM để chuyển khung hình. Nếu chỉ dùng chung socket X11, trình duyệt có thể phải sao chép toàn bộ khung qua socket. `xdpyinfo` chỉ xác nhận máy chủ có hỗ trợ MIT-SHM. Để kiểm tra việc sử dụng thực tế, xem `ipcs -m` trong cùng phiên khi Chromium đang chạy và đối chiếu kích thước vùng nhớ với cửa sổ, cột `nattch` từ 2 trở lên.
