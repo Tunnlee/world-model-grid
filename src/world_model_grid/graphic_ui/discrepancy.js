@@ -110,10 +110,23 @@ export class Marks {
   }
 
   dissolve(node, key, since) {
+    this.parts ??= Array.from({ length: 6 }, (_, i) => {
+      const col = i % 3, row = Math.floor(i / 3);
+      return {
+        col, row, rotation: (i * 26 - 57) * Math.PI / 180,
+        dx: (col - 1) * .26 + .16 * row, dy: -(.38 + (i * 7 % 5) * .1),
+      };
+    });
     this.shards.push({ node, at: this.projection.cell(key), since });
   }
 
   draw(c, now) {
+    if (!this.shards.length) return;
+    // All six pieces of every sprite lost in one step share the same
+    // timeline. Keep older steps independent when dissolves overlap at 4×.
+    c.save();
+    const ratio = c.getTransform().a;
+    let previous, f;
     for (let j = this.shards.length - 1; j >= 0; j--) {
       const { node, at, since } = this.shards[j];
       const t = Math.max(0, (now - since) / 310);
@@ -121,22 +134,27 @@ export class Marks {
         this.shards.splice(j, 1);
         continue;
       }
-      const f = easeOut(t);
+      if (previous !== since) {
+        previous = since;
+        f = easeOut(t);
+        c.globalAlpha = .82 * (1 - f);
+        const scale = ratio * (1 - f * .9);
+        for (const part of this.parts) {
+          const angle = part.rotation * f;
+          part.a = scale * Math.cos(angle);
+          part.b = scale * Math.sin(angle);
+          part.x = (part.col - 1) / 3 + part.dx * f;
+          part.y = (part.row - 1) / 2 + part.dy * f;
+        }
+      }
       const side = at.size * 1.16;
       const w = node.width / 3, h = node.height / 2;
-      for (let i = 0; i < 6; i++) {
-        const col = i % 3, row = Math.floor(i / 3);
-        const dx = side * ((col - 1) * .26 + .16 * row);
-        const dy = -side * (.38 + (i * 7 % 5) * .1);
-        c.save();
-        c.globalAlpha = .82 * (1 - f);
-        c.translate(at.x + side * (col - 1) / 3 + dx * f, at.foot + side * (row - 1) / 2 + dy * f);
-        c.rotate((i * 26 - 57) * Math.PI / 180 * f);
-        c.scale(1 - f * .9, 1 - f * .9);
+      for (const { col, row, a, b, x, y } of this.parts) {
+        c.setTransform(a, b, -b, a, ratio * (at.x + side * x), ratio * (at.foot + side * y));
         c.drawImage(node, w * col, h * row, w, h, -side / 6, -side / 2, side / 3, side / 2);
-        c.restore();
       }
     }
+    c.restore();
   }
 
   paint(c, diff, spriteAt) {

@@ -45,7 +45,18 @@ function lobbyArt(ctx, image) {
       oval(c, Math.sin(a) * 24, -Math.cos(a) * 20, 1.3, 1.3, pale);
     }
   });
-  return { lamps, halo, clock };
+  // The ten swinging crystals share three lengths. Keep their outlines
+  // as vectors, including at fractional zoom and during rotation.
+  const pendants = [73, 59, 45].map(length => {
+    const crystal = new Path2D();
+    crystal.moveTo(-3, length);
+    crystal.lineTo(0, length - 9);
+    crystal.lineTo(3, length);
+    crystal.lineTo(0, length + 10);
+    crystal.closePath();
+    return { length, crystal };
+  });
+  return { lamps, halo, clock, pendants };
 }
 
 function lobby(c, t, aspect, fade, art) {
@@ -65,20 +76,14 @@ function lobby(c, t, aspect, fade, art) {
       c.save();
       c.translate(x + (i - 2) * 13, 112);
       c.rotate(Math.sin(t * 1.12 + sign + i * 0.25) * 0.065);
-      const length = 73 - Math.abs(i - 2) * 14;
+      const { length, crystal } = art.pendants[Math.abs(i - 2)];
       c.fillStyle = "#ffdc92";
       c.fillRect(-0.7, 0, 1.4, length);
-      polygon(
-        c,
-        [
-          [-3, length],
-          [0, length - 9],
-          [3, length],
-          [0, length + 10],
-        ],
-        pale,
-        gold,
-      );
+      c.fillStyle = pale;
+      c.fill(crystal);
+      c.strokeStyle = gold;
+      c.lineWidth = 1;
+      c.stroke(crystal);
       spark(c, 0, length, 5, pale);
       c.restore();
     }

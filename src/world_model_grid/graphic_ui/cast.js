@@ -164,6 +164,12 @@ export class Realm {
     this.settled = false;
     this.floor = document.createElement("canvas");
     this.floorContext = fit(this.floor, w, h);
+    // The area above the back rail is transparent. Include the reflected
+    // glints, gems and overhead coordinates, rounding out to device pixels.
+    const { bottom, depth, width } = this.projection;
+    const margin = Math.max(22, width * .12);
+    this.floorTop = Math.max(0, Math.floor((bottom - depth - margin) *
+      this.floorContext.getTransform().a));
     this.board = document.createElement("canvas");
     table(fit(this.board, w, h), this.projection, this.dream, this.panorama);
     this.pieces.replaceChildren();
@@ -372,9 +378,9 @@ export class Realm {
   // Keep a single native-resolution underlay beneath the moving pieces.
   prepareFloor() {
     const c = this.floorContext;
-    c.clearRect(0, 0, this.w, this.h);
     c.save();
     c.resetTransform();
+    c.globalCompositeOperation = "copy";
     c.drawImage(this.board, 0, 0);
     c.restore();
     this.marks?.paint(c, this.diff, key => this.sprites[variant(this.seed, key)]);
@@ -395,7 +401,9 @@ export class Realm {
     this.show.draw(c, t, age);
     c.save();
     c.resetTransform();
-    c.drawImage(this.floor, 0, 0);
+    const { floor, floorTop: top } = this;
+    const height = floor.height - top;
+    c.drawImage(floor, 0, top, floor.width, height, 0, top, floor.width, height);
     c.restore();
     const old = this.from !== null && progress < 1 && !bonk ? this.cells[this.from] : null;
     const impact = bonk && age < 540 && s.impact;

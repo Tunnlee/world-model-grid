@@ -47,11 +47,15 @@ test("a late frame still draws both stages and reuses the static floor", () => {
   let rebuilds = 0, blits = 0;
   const worlds = ["reality", "dream"].map(id => Object.assign(Object.create(Realm.prototype), {
     state: { status: "running" }, dream: id === "dream", since: 0, duration: 225, from: null,
+    floor: { width: 590, height: 530 }, floorTop: 120,
     order: [], front: { hidden: true }, w: 590, h: 530, floorDirty: true, whisper() {},
     prepareFloor() { this.floorDirty = false; rebuilds++; },
     actors: {
       clearRect() {}, save() {}, resetTransform() {}, restore() {},
-      drawImage() { blits++; },
+      drawImage(image, ...rects) {
+        assert.deepEqual(rects, [0, 120, 590, 410, 0, 120, 590, 410]);
+        blits++;
+      },
     },
     show: { draw(c, t) { scenes.push([id, t]); } },
   }));
@@ -73,7 +77,7 @@ test("a disappeared piece keeps all six sprite fragments until the dissolve ends
   const sprite = { width: 53, height: 53 };
   const sources = [];
   const c = {
-    save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    save() {}, restore() {}, getTransform: () => ({ a: 1 }), setTransform() {},
     drawImage(node, x, y, width, height) {
       assert.equal(node, sprite);
       sources.push([x, y, width, height]);
