@@ -93,6 +93,10 @@ function paintContact(c, at, sprite, dream, red) {
   c.restore();
 }
 
+function drawContact(c, { at: { x, foot, size }, contact }) {
+  c.drawImage(contact, x - size * .5, foot - size * .2, size, size * .4);
+}
+
 const breaths = [[0, -.027, 0], [.25, .03, 0], [.5, -.027, 0], [.75, .03, 0], [.82, .012, 1], [1, -.027, 0]];
 
 function breathe(piece, now) {
@@ -176,6 +180,7 @@ export class Realm {
     this.board = document.createElement("canvas");
     table(fit(this.board, w, h), this.projection, this.dream, this.panorama);
     this.pieces.replaceChildren();
+    this.talk = [];
     this.entities.clear();
     // Resizing discards every old piece and cancels all active dissolves.
     if (this.art) for (const { node } of this.art.values()) node.close?.();
@@ -205,15 +210,15 @@ export class Realm {
       this.paint(this.lastTime, this.quiet);
     if (diff) {
       this.talk?.forEach(node => node.remove());
+      this.talk = [];
       this.utterance = "";
     }
   }
 
-  rebuild() {
+  rebuild(cells = this.state?.grid.flat(), refreshFloor = true) {
     if (!this.state || !this.projection) return;
     // Cache once per sprite and projected row. All eight columns in a row
     // have the same scale, including reflections and the baked shadow.
-    const cells = this.state.grid.flat();
     const slots = cells.map((kind, key) =>
       kind === 2 ? 0 : kind === 1 ? variant(this.seed, key) : null,
     );
@@ -242,16 +247,18 @@ export class Realm {
       this.entities.set(key, { ...this.art.get(id), red, at, slot, key, tilt: 0, glitch: null, born: this.since });
     });
     // Mirror the original stacking order: contacts, then sprites back to front.
-    this.floorDirty = true;
+    if (refreshFloor) this.floorDirty = true;
     this.order = [...this.entities.values()].sort((a, b) => (a.key >> 3) - (b.key >> 3));
-    this.talk?.forEach((n) => n.remove());
-    this.talk = [];
+    // In Reality only Red moves. Its contact can move independently of
+    // the fixed obstacle shadows, even during a jump or an impact.
+    this.movingContact = this.dream ? null : this.order.find(piece => piece.red);
+    this.talk ??= [];
     const labels = Array.from(
       this.entities,
       ([k, e]) => (e.red ? "Red" : "Pig") + " at " + (k >> 3) + ", " + (k % 8),
     );
     this.back.setAttribute("aria-label", labels.join(". ") || "Empty board");
-    this.utterance = "";
+    this.utterance = null;
   }
 
   accept(snapshot, reset, interval, now) {
@@ -262,16 +269,27 @@ export class Realm {
     this.seed = snapshot.seed;
     this.since = now;
     this.duration = this.dream ? Math.min(410, interval * 0.86) : Math.min(225, interval * .77);
-    const redKeys = (grid) => grid.flat().flatMap((v, i) => (v === 2 ? [i] : []));
-    const birds = redKeys(s.grid);
-    const last = reset ? [] : redKeys(old.grid);
-    this.from = last.length === 1 && birds.length === 1 ? last[0] : null;
+    const cells = s.grid.flat();
+    let count = 0, key = null, changed = reset, refreshFloor = reset;
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i] === 2) {
+        count++;
+        key = i;
+      }
+      if (!reset && cells[i] !== this.grid[i]) {
+        changed = true;
+        if (this.dream || cells[i] === 1 || this.grid[i] === 1) refreshFloor = true;
+      }
+    }
+    this.grid = cells;
+    this.from = !reset && count === 1 ? this.single : null;
+    this.single = count === 1 ? key : null;
     if (this.dream) this.departed = [];
     this.arrival = reset;
     this.settled = false;
     this.show.ended = this.dream && s.status === "terminated";
     this.shimmer.hidden = this.show.ended;
-    if (reset || s.grid.flat().some((v, i) => v !== old.grid[i >> 3][i % 8])) this.rebuild();
+    if (changed) this.rebuild(cells, refreshFloor);
     const [step, action, reward, total, probability] = this.metrics;
     step.querySelector("b").textContent = s.step;
     if (reset) step.querySelector("span").textContent = " / " + snapshot.limit;
@@ -304,8 +322,8 @@ export class Realm {
       line = this.dream ? "Encore! Even gravity applauds." : "Suite 100 · Complimentary ascension.";
       chime("survived");
     }
-    if (this.dream && birds.length !== 1)
-      line = "Decoded Red × " + birds.length + (line ? "  ·  " + line : "");
+    if (this.dream && count !== 1)
+      line = "Decoded Red × " + count + (line ? "  ·  " + line : "");
     if (this.caption.textContent !== line) this.caption.textContent = line;
     const mood = s.status === "running" && s.risk ? "risk" : s.status;
     if (this.caption.dataset.mood !== mood) this.caption.dataset.mood = mood;
@@ -339,35 +357,31 @@ export class Realm {
         : cycle + "-" + Number(phase > 4.55);
     if (this.utterance === cue) return;
     this.utterance = cue;
-    this.talk.forEach((n) => n.remove());
-    this.talk = [];
-    if (!cue) return;
-    const keys = Array.from(this.entities.keys()).filter((k) => !this.entities.get(k).red);
+    const keys = cue ? Array.from(this.entities.keys()).filter(k => !this.entities.get(k).red) : [];
+    const speakers = pairs(keys);
+    while (this.talk.length > speakers.length) this.talk.pop().remove();
     const lines = whispers[Number(this.dream)];
-    for (const [i, pair] of pairs(keys).entries()) {
+    for (const [i, pair] of speakers.entries()) {
       const turn = Number(phase > 4.55);
       const { at } = this.entities.get(pair[turn]);
-      const bubble = document.createElement("div");
-      bubble.className = "whisper";
-      bubble.textContent = lines[(cycle + i) % lines.length][turn];
-      bubble.style.left = Math.max(76, Math.min(this.w - 76, at.x)) + "px";
-      bubble.style.top = Math.max(32, at.foot - at.size - 5) + "px";
-      // Keep speech off occupied squares. Use the sky when adjacent rows are full.
-      const bx = parseFloat(bubble.style.left),
-        by = parseFloat(bubble.style.top);
-      if (
-        [...this.entities.values()].some(
-          ({ at: a }) =>
-            Math.abs(a.x - bx) < 75 + a.size * 0.5 && a.foot > by - 27 && a.foot - a.size < by,
-        ) ||
-        i
-      ) {
-        bubble.style.top =
-          Math.max(30, this.projection.bottom - this.projection.depth - 25 - i * 30) + "px";
-        bubble.classList.add("aside");
+      // Recheck occlusion when Red moves, but retain unchanged bubbles.
+      const bx = Math.max(76, Math.min(this.w - 76, at.x));
+      const by = Math.max(32, at.foot - at.size - 5);
+      const aside = i > 0 || this.order.some(({ at: a }) =>
+        Math.abs(a.x - bx) < 75 + a.size * .5 && a.foot > by - 27 && a.foot - a.size < by);
+      const top = aside ? Math.max(30, this.projection.bottom - this.projection.depth - 25 - i * 30) : by;
+      const text = lines[(cycle + i) % lines.length][turn];
+      let bubble = this.talk[i];
+      if (!bubble) {
+        bubble = document.createElement("div");
+        this.talk.push(bubble);
+        this.pieces.append(bubble);
       }
-      this.pieces.append(bubble);
-      this.talk.push(bubble);
+      const name = aside ? "whisper aside" : "whisper";
+      if (bubble.className !== name) bubble.className = name;
+      if (bubble.textContent !== text) bubble.textContent = text;
+      bubble.style.left = bx + "px";
+      bubble.style.top = top + "px";
     }
   }
 
@@ -389,8 +403,8 @@ export class Realm {
     c.drawImage(this.board, 0, 0);
     c.restore();
     this.marks?.paint(c, this.diff, key => this.sprites[variant(this.seed, key)]);
-    for (const { at: { x, foot, size }, contact } of this.order)
-      c.drawImage(contact, x - size * .5, foot - size * .2, size, size * .4);
+    for (const piece of this.order)
+      if (piece !== this.movingContact) drawContact(c, piece);
     this.floorDirty = false;
   }
 
@@ -410,6 +424,7 @@ export class Realm {
     const height = floor.height - top;
     c.drawImage(floor, 0, top, floor.width, height, 0, top, floor.width, height);
     c.restore();
+    if (this.movingContact) drawContact(c, this.movingContact);
     const old = this.from !== null && progress < 1 && !bonk ? this.cells[this.from] : null;
     const impact = bonk && age < 540 && s.impact;
     const hitKey = impact && s.pig_hit ? impact[0] * 8 + impact[1] : -1;
