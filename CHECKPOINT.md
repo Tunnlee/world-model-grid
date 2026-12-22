@@ -1,27 +1,28 @@
 # Làm tiếp · Reality & Dream
 
-**Điểm dừng** — `graphic-demo`, mã đã đo [443cc4a](https://github.com/Tunnlee/world-model-grid/commit/443cc4a39dbb62596a11021f0098552325ae0fa2). Đã push nhánh này. `main` đang ở `721b2e7`, chưa nhận loạt tối ưu mới. Kiểm tra `git status -sb` và `git log -3 --oneline` trước khi tiếp tục.
+**Điểm dừng** — `graphic-demo`, mã đã đo [00981da](https://github.com/Tunnlee/world-model-grid/commit/00981da233527d9a5b81549b13bdea00e6b2b276). Đã push nhánh này. `main` đang ở `721b2e7`, chưa nhận loạt tối ưu mới. Kiểm tra `git status -sb` và `git log -3 --oneline` trước khi tiếp tục.
 
 **Mục tiêu còn mở** — 60 FPS ổn định trong mọi pha. Giữ panorama, bố cục Midnight Fold, DPR, chuyển động, mật độ hiệu ứng, hành vi Controller và cách đo. Không vẽ luân phiên hai thế giới. Chỉ so sánh sai lệch khi Synchronized còn cùng bước.
 
-**Lần tới** — chỉ đọc file này. Tập trung vào thời gian ghép hình và xuất khung trong Chromium ở 60 Hz, trước hết ở Synchronized 1×. So sánh cùng lúc với CPU steal trong `/proc/stat` và throttling trong `/sys/fs/cgroup/cpu.stat`. Tách thời gian JS, raster, ghép hình và những khoảng máy ảo bị dừng. Không bỏ mẫu trễ. Nếu có máy GPU và màn hình 60 Hz thật, đối chiếu để xác định giới hạn của máy đo. Chưa có bằng chứng quy được toàn bộ trễ cho máy ảo.
+**Lần tới** — đọc file này, kiểm tra Git và giữ cách chạy Xorg bên dưới. Còn bốn pha 60 Hz. Ưu tiên Synchronized 1×, sau đó pha chờ và 4× của Synchronized, 1× của Independent. Ghi thời gian từng luồng Chromium (renderer, compositor, GPU process) và thời gian chờ CPU quanh khung trễ. Có thể dùng `/proc/<pid>/task/<tid>/schedstat` trên máy hỗ trợ. Đối chiếu trên máy có GPU và màn hình 60 Hz thật khi có điều kiện. Không quy mọi lần trễ cho máy ảo.
 
-- Tiết kiệm quota. Chỉ đo kịch bản chịu ảnh hưởng. Chỉ dùng 120 Hz để chẩn đoán, dành trọn hai bộ cho nghiệm thu cuối. Giữ mọi khoảng trễ. Commit từng mốc rồi kiểm tra. Push `graphic-demo` trước. Giữ lịch sử hai nhánh khi merge.
-- Đã gom mỗi thế giới vào một canvas, tái dùng nền bàn, bóng, sprite theo hàng, viền Path2D theo phép chiếu. Giữ sáu mảnh vỡ và 28 sao. Chỉ dùng lớp riêng lúc kết thúc nếu cần che huy hiệu. Demo CPU dùng một luồng PyTorch. Worker và chia đèn thành nhiều lớp DOM từng chậm hơn trên máy này.
-- `fe3feb7` lưu viền theo ô ở tọa độ pixel thiết bị. `7b372dc` dùng chung phép biến đổi sáu mảnh trong từng bước, giữ độc lập hai đợt phân rã chồng nhau ở 4×, tái dùng đường viền đèn và bỏ sao chép vùng trong suốt phía trên bàn. Xem `cast.js`, `discrepancy.js`, `theatre.js` trong `src/world_model_grid/graphic_ui/`. Đã hoàn tác thử nghiệm gộp lớp dòng sông vì ảnh 390 px lệch màu.
-- Đo riêng khi cache đã nóng, Dream bước 4 có 50 đối tượng và 15 đối tượng đang phân rã. Trung vị dựng lại nền từ 3,6 còn 0,9 ms, vẽ cả Dream từ 3,8 còn 3,4 ms. So với `fed6f93`, 36 ảnh lớp vẽ ở bước 4 và 12, hai góc nhìn, DPR 1/1,25/2 cho thấy Reality trùng từng pixel, Dream lệch tối đa 3/255 mỗi kênh. Trên máy này có `/workspace/scratch/micro.py`, `cost.py`, `still.py` và `scan.py`. Trace 4 giây trước tối ưu ghi nhận Display::DrawAndSwap trung bình 10,46 ms. Tránh dùng số đo khi đang trace làm FPS nghiệm thu.
-- Đã qua 26 test Python, 7 test JS và kiểm tra trình duyệt về overlay, Research View, hai góc nhìn, giảm chuyển động, reset, hai chế độ và kết thúc sớm.
+- **Quan trọng** — Xorg và Chromium phải dùng chung IPC namespace để dùng được MIT-SHM. Ở cloud này hãy khởi động cả hai trong cùng lệnh shell như [hướng dẫn Xorg](docs/graphic-demo.md#đo-trên-máy-linux-dùng-xorg-ảo). Giữ Xorg riêng của demo, đừng chọn màn hình desktop của người dùng. Đã xác nhận hai vùng 6.804.000 byte với `nattch=2`. Tách Xorg sang lệnh khác từng làm Chromium phải sao chép khung qua socket. Vẫn giữ cùng màn hình ảo 1364×1024, cùng viewport và cùng cách tính FPS.
+- Chỉ benchmark pha chịu ảnh hưởng, ưu tiên 60 Hz. Chỉ dùng 120 Hz để chẩn đoán hoặc chạy cả hai bộ khi nghiệm thu cuối. Giữ mọi khoảng trễ. Commit từng mốc rồi kiểm tra. Push `graphic-demo` trước. Giữ lịch sử hai nhánh khi merge.
+- Lần này thu hẹp lớp chứa thoại và huy hiệu, giữ mô tả trợ năng trên canvas. Lớp nền dòng sông nhận mặt nạ mờ lúc resize, vẫn giữ canvas chuyển động riêng. Sprite dùng bitmap bất biến cho cả sáu mảnh. Khi chỉ Red di chuyển, giữ lại bóng chướng ngại Reality và cập nhật vị trí thoại nếu bị che. Không đổi panorama, bố cục, logic mô hình hay script đo trong repo.
+- Đã qua 26 test Python, 8 test JS và kiểm tra trình duyệt về overlay, Research View, hai góc nhìn, giảm chuyển động, reset, hai chế độ và kết thúc sớm. Kiểm tra ảnh của 36 lớp canvas và 4 ảnh dòng sông đều khớp từng pixel với mốc so sánh. Thay đổi phân lớp DOM gây khác biệt nhỏ ở rìa một số huy hiệu và bóng thoại. Các thử nghiệm cũ ghi tại `git show 774ecb3:CHECKPOINT.md`.
 
 ## Kết quả đã lưu
 
-**60 Hz mới đạt 1/12 pha từ 60 FPS trung bình.** Ở 120 Hz cả 12 pha vượt 60 FPS trung bình, vẫn có khung trễ. So với lần trước, Synchronized 1× ở 60 Hz giảm từ 57,350 xuống 55,602 FPS. Chưa xác nhận cải thiện FPS toàn ứng dụng. Mức CPU steal toàn máy trong hai lượt 60 Hz lần lượt là 10,93% và 8,79%. Xem dữ liệu cũ trong `git show e9ccd5e:CHECKPOINT.md`.
+**60 Hz đạt 8/12 pha từ 60 FPS trung bình** (lần trước 1/12). 13 khoảng trên 25 ms trong bốn cửa sổ đo độc lập của hai chế độ cộng lại. Khoảng dài nhất 99,9 ms. CPU steal toàn máy lần lượt 4,71% và 3,62%. 120 Hz đạt 12/12, vẫn có khung trễ. Cả cách chạy Xorg, mã ứng dụng và tải máy đều khác lần trước.
+
+Lượt chẩn đoán Synchronized 1× riêng sau nghiệm thu đạt 59,597 FPS, 5 khoảng 33 ms. Trong các khoảng này, tiến trình quan sát mỗi 2 ms chỉ ghi nhận độ trễ tối đa khoảng 7 ms. Không thấy cgroup bị throttle trong mẫu. Chưa xác định được nguyên nhân chung. Không thay số nghiệm thu bằng số đo riêng.
 
 | Hz | Chế độ | Chờ | 1× | 4× | Kết Dream | Kết Reality | Va chạm |
 |---|---|---:|---:|---:|---:|---:|---:|
-| 60 | Synchronized | 56.519 | 55.602 | 57.515 | 58.773 | 59.009 | 57.026 |
-| 60 | Independent | 51.526 | 59.098 | 59.264 | 59.395 | 60.011 | 59.017 |
-| 120 | Synchronized | 102.832 | 83.862 | 106.560 | 81.430 | 116.016 | 90.564 |
-| 120 | Independent | 95.724 | 94.355 | 106.903 | 98.246 | 116.016 | 97.301 |
+| 60 | Synchronized | 59.015 | 59.180 | 59.814 | 60.014 | 60.015 | 60.013 |
+| 60 | Independent | 60.014 | 59.680 | 60.013 | 60.014 | 60.013 | 60.013 |
+| 120 | Synchronized | 119.306 | 118.006 | 118.156 | 116.279 | 117.337 | 117.010 |
+| 120 | Independent | 119.705 | 117.923 | 117.206 | 119.381 | 119.673 | 119.256 |
 
 Chromium 156, Xorg 1364×1024, viewport 1260×844, DPR 1, 3 vCPU với hạn mức 2 CPU, không GPU. Số trên là FPS trung bình theo requestAnimationFrame, hai pha kết thúc trích từ 4×. Giữ nguyên phép đo trong `tests/measure_graphic.py`. Bản chạy cloud dùng thiết lập sandbox mặc định của Playwright vì môi trường không hỗ trợ cấu hình SUID của script gốc.
 
@@ -29,11 +30,11 @@ Chromium 156, Xorg 1364×1024, viewport 1260×844, DPR 1, 3 vCPU với hạn m�
 
 ## Khởi động lại khi cần
 
-Trong workspace cũ, dữ liệu nằm ở `/workspace/delivery/graphic-demo-443cc4a/` hoặc giải nén gói cùng tên. Bên trong có `acceptance/` chứa JSON gốc, `untrained/` chứa trọng số thử, script tái tạo và ảnh đối chiếu. Không ghi đè `weights/`. Nếu có checkpoint huấn luyện, xem [hướng dẫn](docs/graphic-demo.md).
+Trong workspace cũ, dữ liệu nằm ở `/workspace/delivery/graphic-demo-00981da/` hoặc giải nén gói cùng tên. Bên trong có `acceptance/` chứa JSON gốc, `untrained/` chứa trọng số thử, script tái tạo và ảnh đối chiếu. Không ghi đè `weights/`. Nếu có checkpoint huấn luyện, xem [hướng dẫn](docs/graphic-demo.md).
 
 ```bash
 cd /workspace/world-model-grid
-D=/workspace/delivery/graphic-demo-443cc4a
+D=/workspace/delivery/graphic-demo-00981da
 export PYTHONPATH="$PWD/src:$PWD/tests"
 /workspace/scratch/test/bin/python graphic.py --serve --port 8948 --device cpu \
   --model-v "$D/untrained/v.pth" --model-m "$D/untrained/m.pth" --controller "$D/untrained/c.pth"
