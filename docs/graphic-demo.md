@@ -79,7 +79,7 @@ uv run pytest -q
 node --test tests/graphic_ui.test.mjs
 ```
 
-Các test Python kiểm tra riêng va chạm biên, va chạm heo, ưu tiên termination ở bước 100, hai chế độ, các trường hợp kết thúc sớm và vòng đời server. Các tình huống dùng `ScriptedModels` là dữ liệu kiểm thử. Ba test Node kiểm tra chân sprite, quy tắc ghép cặp thoại và biến thể heo. Lượt kiểm tra dùng Node 24.
+Các test Python kiểm tra riêng va chạm biên, va chạm heo, ưu tiên termination ở bước 100, hai chế độ, các trường hợp kết thúc sớm và vòng đời server. Các tình huống dùng `ScriptedModels` là dữ liệu kiểm thử. Các test Node kiểm tra vị trí sprite, quy tắc ghép cặp thoại, biến thể heo, bộ nhớ đệm, hiệu ứng phân rã và cảnh kết thúc Dream.
 
 ### Đối chiếu với bản 2D cũ
 

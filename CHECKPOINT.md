@@ -4,7 +4,7 @@
 
 **Kiểm tra** — 46 test Python và 9 test JavaScript đạt. Đã kiểm tra URL cổng động, cả hai chế độ trong Chromium trên Linux, server sau khi đóng tab và Ctrl+C. Kiểm thử Windows mô phỏng lời gọi hệ điều hành. Chưa đo FPS trên Windows. Giao diện, mô phỏng và tài nguyên không đổi. Các kết quả benchmark Linux bên dưới thuộc mốc bàn giao trước.
 
-**Bản bàn giao trước trên graphic-demo** — [23cb816](https://github.com/Tunnlee/world-model-grid/commit/23cb8168306d92abe75b9e46afe7826f31afbb3d) bổ sung công cụ kiểm tra dữ liệu benchmark. Mã chạy, tài nguyên, độ phân giải, hiệu ứng, logic mô phỏng và phép đo giữ nguyên từ d7397b6. Giữ main ở 721b2e7.
+**Bản bàn giao trước trên graphic-demo** — [23cb816](https://github.com/Tunnlee/world-model-grid/commit/23cb8168306d92abe75b9e46afe7826f31afbb3d) bổ sung công cụ kiểm tra dữ liệu benchmark. Mã chạy, tài nguyên, độ phân giải, hiệu ứng, logic mô phỏng và phép đo giữ nguyên từ d7397b6. Tại thời điểm đo, `main` ở `721b2e7`.
 
 **Kiểm tra bàn giao** — 33/33 test Python, 9/9 test JavaScript. Chromium đã chạy qua cả Independent và Synchronized, reset, kết thúc Dream ở bước 11 và 12 với trọng số khởi tạo, chuyển phép chiếu, lớp sai lệch, Research View, giảm chuyển động và tải lại trang. Kịch bản kiểm tra giao diện bước 25 dùng dữ liệu kiểm thử riêng. Chưa đạt 60 FPS ổn định ở mọi pha. Đã hoàn tất cả hai bộ nghiệm thu. Kết quả từng pha ở dưới.
 

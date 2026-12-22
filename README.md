@@ -8,6 +8,12 @@ Dự án lấy cảm hứng từ *World Models* của David Ha và Jürgen Schmi
 
 [Bài báo](https://arxiv.org/abs/1803.10122) · [Bản trình bày tương tác](https://worldmodels.github.io/)
 
+[Cài đặt](#cài-đặt) · [Chạy demo](#chạy-demo) · [Reality & Dream](#reality--dream) · [Nhật ký thí nghiệm](#experiment-logs)
+
+![Reality và Dream cùng đi sang phải ở bước 25. Dream hiển thị 11 vật cản thừa và thiếu 3 vật cản.](docs/images/midnight-fold-step-25.png)
+
+*The Midnight Fold ở bước 25 trong chế độ Synchronized. Hai bàn cùng nhận action sang phải nhưng khác nhau ở 14/64 ô. Ảnh dùng kịch bản kiểm thử giao diện, không dùng để đánh giá độ chính xác của mô hình đã huấn luyện.*
+
 ## Tổng quan
 
 Tôi chia hệ thống thành ba thành phần chính: Model V, Model M và Controller.
@@ -299,7 +305,7 @@ Cả Reality và Dream đều sử dụng action được chọn từ Reality.
 
 Bằng cách bắt đầu từ cùng một trạng thái và sử dụng cùng một chuỗi action, ta có thể quan sát sự khác biệt giữa hai thế giới mà không bị ảnh hưởng bởi việc Controller chọn các action khác nhau.
 
-Đây là chế độ tôi muốn sử dụng khi quan sát sai số tích lũy qua các bước rollout. Phần so sánh kết thúc khi Reality không còn action để cung cấp.
+Tôi dùng chế độ này để quan sát sai số tích lũy qua các bước rollout. Giao diện chỉ so sánh hai grid khi chúng còn cùng bước. Nếu Reality kết thúc trước, Dream đang chạy sẽ nhận trạng thái `cutoff`.
 
 **Show Discrepancy** bật mặc định trong Synchronized. Trên bàn Dream, viền đỏ có dấu cộng đánh dấu Piggy thừa. Bóng xanh có dấu trừ chỉ vị trí Piggy bị thiếu. Viền vàng chỉ ô khác nhau giữa agent và ô trống. Mỗi ô khác nhãn được tính đúng một lần trong **State discrepancy**, kể cả khi agent và Piggy đổi chỗ. Mẫu số là 64 ô. Độ rộng phân nhánh của dòng sông tăng theo căn bậc hai của tỷ lệ này. Trong Independent, chuyển động của dòng sông chỉ mang tính trang trí.
 
@@ -317,14 +323,7 @@ Tôi muốn Reality và Dream có sự khác biệt rõ ràng về mặt hình �
 
 ### Chạy demo
 
-Trước tiên, cần chuẩn bị dependencies và checkpoint:
-
-```bash
-uv sync --locked
-mkdir -p weights
-```
-
-Ba checkpoint cần thiết:
+Chạy `uv sync --locked` từ thư mục gốc. Đặt ba checkpoint đã huấn luyện vào `weights/` theo [hướng dẫn chuẩn bị checkpoint](docs/graphic-demo.md#chuẩn-bị-checkpoint). Các tệp này được lưu riêng ngoài Git. Dùng đúng encoder Model V đã tạo dữ liệu huấn luyện Model M.
 
 ```text
 weights/
@@ -333,25 +332,28 @@ weights/
 └── controller_parameters.pth
 ```
 
-Checkpoint Model V phải tương ứng với encoder đã được sử dụng để tạo dataset huấn luyện Model M.
-
-[Checkpoint và yêu cầu hệ thống](docs/graphic-demo.md#chuẩn-bị-checkpoint)
-
-Sau khi chuẩn bị đầy đủ checkpoint, có thể khởi chạy demo bằng:
-
 ```bash
 uv run graphic.py
 ```
 
-Demo có thể chạy offline sau bước chuẩn bị. Lệnh trên mở trình duyệt mặc định. Giữ terminal đang chạy và nhấn Ctrl+C để dừng server. Dùng `uv run graphic.py --desktop` nếu muốn cửa sổ ứng dụng riêng.
+Lệnh trên mở **trình duyệt mặc định** của hệ điều hành. Trên Windows, demo dùng ứng dụng được chọn để mở liên kết HTTP. Nếu tab chưa hiện, mở địa chỉ in trong terminal. Server ưu tiên `http://127.0.0.1:8765` và tự chọn cổng trống nếu cổng này đang bận.
 
-Để tự mở URL trong terminal, dùng lệnh sau.
+| Lệnh | Cách mở | Cách dừng server |
+| --- | --- | --- |
+| `uv run graphic.py` | Tự mở trình duyệt mặc định | Nhấn Ctrl+C trong terminal, kể cả khi đã đóng tab |
+| `uv run graphic.py --serve` | Chỉ chạy server, người dùng mở URL in trong terminal | Nhấn Ctrl+C trong terminal |
+| `uv run graphic.py --desktop` | Mở cửa sổ ứng dụng riêng | Đóng cửa sổ ứng dụng |
+
+Sau khi cài thư viện và chuẩn bị checkpoint, demo có thể chạy offline. Để thử với cùng bản đồ, chọn **Synchronized**, nhấn **Step** (→) vài lần rồi mở **Research View** để xem số ô sai lệch. Chuyển sang **Independent** để khởi động lại với cùng seed và quan sát quyết định riêng của Controller ở mỗi bên.
+
+### Kiểm tra demo
 
 ```bash
-uv run graphic.py --serve
+uv run pytest -q
+node --test tests/graphic_ui.test.mjs
 ```
 
-[Hướng dẫn chạy demo](docs/graphic-demo.md)
+Bộ test Python kiểm tra mô phỏng, API, cách khởi động và cách tính thống kê khung hình. Bộ test JavaScript cần Node.js và kiểm tra các lớp vẽ, chuyển động và hiệu ứng. Xem [cách đo trên Chromium](docs/graphic-demo.md#đo-trên-cửa-sổ-chromium) và [kết quả đo trên máy ảo](CHECKPOINT.md). Thời gian giữa hai callback `requestAnimationFrame` có thể bao gồm cả thời gian chờ CPU.
 
 ## Experiment logs
 
@@ -438,13 +440,17 @@ world-model-grid/
 ├── tests/
 │   ├── graphic_ui.test.mjs
 │   ├── measure_graphic.py
+│   ├── report_graphic.py
 │   ├── test_env.py
-│   └── test_graphic.py
+│   ├── test_graphic.py
+│   └── test_report_graphic.py
 ├── docs/
 │   ├── experiments/
 │   ├── archive/
+│   ├── images/
 │   └── graphic-demo.md
 ├── data/
 ├── weights/
+├── CHECKPOINT.md
 └── README.md
 ```
