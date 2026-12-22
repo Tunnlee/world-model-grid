@@ -207,11 +207,9 @@ section {
   position: relative;
   background: #09161e;
   --ink: #96e5cc;
-  --shade: #09161e;
 }
 #dream {
   --ink: #e2bbff;
-  --shade: #191329;
   background: #191329;
 }
 .stage {
@@ -226,8 +224,7 @@ section {
 #dream .stage {
   --bank: right;
 }
-.stage::before,
-.stage::after {
+.stage::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -235,10 +232,6 @@ section {
   background: url(/panorama.webp) var(--bank) top/200% 74% no-repeat;
   mask-image: linear-gradient(black 41%, transparent 48%);
 }
-.stage::after {
-  background: linear-gradient(transparent 88%, var(--shade));
-}
-.show,
 .flourish,
 .table,
 .pieces,
@@ -247,18 +240,12 @@ section {
   position: absolute;
   pointer-events: none;
 }
-.pieces,
 .table,
 .flourish,
 #fold canvas {
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.pieces canvas {
-  position: absolute;
-  transform-origin: 50% 100%;
-  will-change: transform;
 }
 .caption {
   position: absolute;
@@ -280,9 +267,6 @@ section {
   width: 16%;
   bottom: var(--hud);
   z-index: 2;
-}
-#page {
-  mask-image: linear-gradient(black 92%, transparent);
 }
 #dream::after {
   content: "";
@@ -578,9 +562,6 @@ dialog label {
     height: 16vw;
     transform: translateY(-34%);
   }
-  #page {
-    mask-image: none;
-  }
   .hud {
     padding: 0 5vw 25px;
   }
@@ -673,12 +654,8 @@ dialog label {
 }
 
 .table,
-.show,
 #flight {
   will-change: transform;
-}
-.pieces .contact {
-  will-change: auto;
 }
 .whisper {
   z-index: 12;
@@ -697,18 +674,20 @@ dialog label {
   content: "✦  ";
 }
 
+/* Children are positioned in stage pixels. A point at the stage origin
+   keeps the compositor bounds tight around actual bubbles and badges. */
+.pieces, .badges {
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+}
 .pieces {
   isolation: isolate;
 }
-.flourish, .shade {
+.flourish {
   z-index: 1;
-}
-.shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(#17152fd9, #1c134300 72%);
-  pointer-events: none;
-  will-change: opacity;
 }
 .caption {
   z-index: 2;
@@ -740,25 +719,6 @@ dialog label {
   }
 }
 
-/* Breathe on the compositor. Impact and arrival take over the transform only
-   during their own gesture. The final Dream frame can then stand still. */
-@keyframes breathe {
-  0%,
-  50%,
-  100% {
-    transform: scale(0.973, 1.027);
-  }
-  25%,
-  75% {
-    transform: scale(1.03, 0.97);
-  }
-  82% {
-    transform: scale(1.012, 0.988) rotate(var(--tilt));
-  }
-}
-body:not(.quiet) .pieces:not(.still) .idle {
-  animation: breathe var(--cycle) ease-in-out var(--delay) infinite;
-}
 .stage .shimmer {
   position: absolute;
   width: 6%;
@@ -926,16 +886,7 @@ dd[data-sign="positive"] { color: #b2ebd1; }
   background: #ffe6b5;
   box-shadow: 0 0 8px #ffb59e;
 }
-.marks {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.pieces .shard { z-index: 10; pointer-events: none; }
-
-.badges { position: absolute; inset: 0; pointer-events: none; }
+.badges { position: absolute; pointer-events: none; }
 .badges i {
   position: absolute;
   display: grid;

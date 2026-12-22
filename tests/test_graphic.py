@@ -157,6 +157,71 @@ def test_independent_actions_diverge_after_shared_start():
     assert second["dream"]["action"] == config.ACTION_LEFT
 
 
+def test_windows_uses_http_association(monkeypatch):
+    from world_model_grid import graphic
+
+    opened = []
+    monkeypatch.setattr(graphic.sys, "platform", "win32")
+    monkeypatch.setattr(graphic.os, "startfile", opened.append, raising=False)
+    monkeypatch.setattr(graphic.webbrowser, "open_new_tab", lambda url: pytest.fail(url))
+    url = "http://127.0.0.1:52012"
+    graphic.open_default_browser(url)
+    assert opened == [url]
+
+
+@pytest.mark.parametrize("blocked", [False, True])
+def test_failed_browser_launch_prints_manual_url(monkeypatch, capsys, blocked):
+    from world_model_grid import graphic
+
+    def launch(url):
+        if blocked:
+            raise OSError("blocked")
+        return False
+
+    monkeypatch.setattr(graphic.sys, "platform", "linux")
+    monkeypatch.setattr(graphic.webbrowser, "open_new_tab", launch)
+    graphic.open_default_browser("http://127.0.0.1:8765")
+    assert "http://127.0.0.1:8765" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("option", ["", "--serve", "--desktop"])
+def test_main_launch_modes_use_bound_port(monkeypatch, option):
+    from threading import Event
+
+    from world_model_grid import graphic
+
+    sim, models = make_sim()
+    calls = []
+    opened = Event()
+
+    def open_tab(url):
+        calls.append(("browser", url))
+        opened.set()
+
+    def serve():
+        if not option:
+            assert opened.wait(2)
+        calls.append(("serve", None))
+
+    with server_for(sim, "127.0.0.1", 0) as server:
+        url = f"http://127.0.0.1:{server.server_port}"
+        argv = ["graphic.py", "--port", "0"]
+        if option:
+            argv.append(option)
+        monkeypatch.setattr(sys, "argv", argv)
+        monkeypatch.setattr(graphic, "load_models", lambda args: models)
+        monkeypatch.setattr(graphic, "server_for", lambda *args: server)
+        monkeypatch.setattr(server, "serve_forever", serve)
+        monkeypatch.setattr(graphic, "open_default_browser", open_tab)
+        monkeypatch.setattr(graphic, "run_desktop", lambda srv, u: calls.append(("desktop", u)))
+        graphic.main()
+        assert calls == {
+            "": [("browser", url), ("serve", None)],
+            "--serve": [("serve", None)],
+            "--desktop": [("desktop", url)],
+        }[option]
+
+
 def test_desktop_loop_owns_backend_lifetime(monkeypatch):
     sim, _ = make_sim()
     visited = []
@@ -168,7 +233,7 @@ def test_desktop_loop_owns_backend_lifetime(monkeypatch):
         with urlopen(visited[0] + "/api/state", timeout=2) as response:
             assert response.status == 200
 
-    monkeypatch.setattr("world_model_grid.graphic.shutil.which", lambda _: None)
+    monkeypatch.setattr("world_model_grid.graphic.app_browser", lambda: None)
     monkeypatch.setitem(
         sys.modules,
         "webview",
@@ -210,6 +275,85 @@ def test_chromium_desktop_uses_disposable_app_profile(monkeypatch):
     assert not profiles[0].exists()
 
 
+@pytest.mark.parametrize("location", ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"])
+def test_windows_opens_chrome_with_private_app_profile(monkeypatch, tmp_path, location):
+    from pathlib import Path
+
+    from world_model_grid import graphic
+
+    root = tmp_path / "Chrome location"
+    browser = root / "Google/Chrome/Application/chrome.exe"
+    browser.parent.mkdir(parents=True)
+    browser.touch()
+    for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv(location, str(root))
+    monkeypatch.setattr(graphic.sys, "platform", "win32")
+    url = "http://127.0.0.1:49231"
+    profiles = []
+
+    def launch(command, check):
+        assert command[:2] == [str(browser), f"--app={url}"]
+        assert "--disable-background-mode" in command
+        path = Path(next(arg.split("=", 1)[1] for arg in command if arg.startswith("--user-data-dir=")))
+        assert path.is_dir()
+        profiles.append(path)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(graphic.subprocess, "run", launch)
+    graphic.open_window(url)
+    assert len(profiles) == 1 and not profiles[0].exists()
+
+
+def test_windows_finds_registered_chrome(monkeypatch, tmp_path):
+    from contextlib import nullcontext
+
+    from world_model_grid import graphic
+
+    exe = tmp_path / "chrome.exe"
+    exe.touch()
+    for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(graphic.sys, "platform", "win32")
+
+    def open_key(hive, path):
+        assert path.endswith(r"App Paths\chrome.exe")
+        if hive == 1:
+            raise FileNotFoundError
+        return nullcontext(hive)
+
+    registry = SimpleNamespace(
+        HKEY_CURRENT_USER=1, HKEY_LOCAL_MACHINE=2, OpenKey=open_key,
+        QueryValueEx=lambda entry, key: (f'"{exe}"', 1),
+    )
+    monkeypatch.setitem(sys.modules, "winreg", registry)
+    assert graphic.app_browser() == str(exe)
+
+
+@pytest.mark.parametrize("failure", ["missing", "blocked", "nonzero"])
+def test_windows_falls_back_to_webview2(monkeypatch, failure):
+    from world_model_grid import graphic
+
+    url = "http://127.0.0.1:49152"
+    calls = []
+
+    def launch(command, check):
+        assert failure != "missing"
+        if failure == "blocked":
+            raise PermissionError
+        return SimpleNamespace(returncode=1)
+
+    monkeypatch.setattr(graphic.sys, "platform", "win32")
+    monkeypatch.setattr(graphic, "app_browser", lambda: None if failure == "missing" else "chrome.exe")
+    monkeypatch.setattr(graphic.subprocess, "run", launch)
+    monkeypatch.setitem(sys.modules, "webview", SimpleNamespace(
+        create_window=lambda title, addr, **kw: calls.append(addr),
+        start=lambda **kw: calls.append(kw),
+    ))
+    graphic.open_window(url)
+    assert calls == [url, {"gui": "edgechromium", "private_mode": True}]
+
+
 def test_local_assets_are_served_without_exposing_other_files():
     from threading import Thread
     from urllib.error import HTTPError
@@ -239,6 +383,38 @@ def test_local_assets_are_served_without_exposing_other_files():
                 urlopen(origin + "/../graphic.py", timeout=2)
             assert error.value.code == 404
         finally:
+            server.shutdown()
+            thread.join()
+
+
+def test_rollout_reuses_one_connection_and_closes_on_rejected_input():
+    from http.client import HTTPConnection
+    from threading import Thread
+
+    sim, _ = make_sim()
+    with server_for(sim, "127.0.0.1", 0) as server:
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        client = HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+        try:
+            client.connect()
+            connection = client.sock
+            for step in (1, 2):
+                client.request("POST", "/api/step", "{}", {"Content-Type": "application/json"})
+                response = client.getresponse()
+                assert response.status == 200
+                assert json.loads(response.read())["reality"]["step"] == step
+                assert client.sock is connection
+            client.request("POST", "/api/step", "{}", {"Content-Type": "text/plain"})
+            rejected = client.getresponse()
+            assert rejected.status == 400
+            assert rejected.will_close
+            rejected.read()
+            assert client.sock is None
+            client.request("GET", "/api/state")
+            assert json.loads(client.getresponse().read())["reality"]["step"] == 2
+        finally:
+            client.close()
             server.shutdown()
             thread.join()
 
@@ -295,3 +471,15 @@ def test_probability_from_logit_preserves_strict_stop_threshold(logit):
     prediction = Models(None, dynamics, None, "cpu").predict(torch.tensor(0), 0)
     assert prediction.probability == pytest.approx(1 / (1 + np.exp(-logit)))
     assert prediction.terminated is (logit > 0)
+
+
+def test_only_synchronized_reset_reuses_the_initial_prediction():
+    sim, models = make_sim(mode="synchronized")
+    assert len(models.calls) == 1
+    assert sim.dream_prediction is sim.reality_prediction
+    sim.step()
+    assert len(models.calls) == 3
+    assert sim.dream_prediction is not sim.reality_prediction
+    sim.reset(42, "independent")
+    assert len(models.calls) == 5
+    assert sim.dream_prediction is not sim.reality_prediction

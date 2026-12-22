@@ -1,9 +1,14 @@
-import { fit, hash, glow, oval, polygon, project, spark, table } from "./geometry.js";
+import { easeInOut, easeOut, fit, hash, glow, gradient, oval, polygon, project, spark, table } from "./geometry.js";
 import { Marks } from "./discrepancy.js";
 import { Theatre } from "./theatre.js";
 import { chime } from "./audio.js";
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
+const impactStar = Array.from({ length: 24 }, (_, i) => {
+  const a = (i * Math.PI) / 12,
+    r = i % 2 ? 1 : 1.46;
+  return [Math.cos(a) * r * 45, Math.sin(a) * r * 22];
+});
 const actions = ["↑ Up", "↓ Down", "← Left", "→ Right"];
 const whispers = [
   [
@@ -49,9 +54,11 @@ export function pairs(keys) {
 }
 
 function puppet(sprite, size, dream, red) {
-  const node = document.createElement("canvas");
+  // Each projected puppet is immutable. All moving pieces and all six
+  // fragments can sample the same bitmap without rechecking a live canvas.
+  const node = typeof OffscreenCanvas !== "undefined" && OffscreenCanvas.prototype.transferToImageBitmap
+    ? new OffscreenCanvas(1, 1) : document.createElement("canvas");
   const side = size * 1.16;
-  node.style.width = node.style.height = side + "px";
   const c = fit(node, side, side),
     mid = side / 2;
   const scale = ((red ? 0.99 : 0.88) * size) / Math.max(sprite.width, sprite.height);
@@ -67,7 +74,7 @@ function puppet(sprite, size, dream, red) {
     c.shadowBlur = 3;
   }
   c.drawImage(sprite, mid - w / 2, side - h, w, h);
-  return node;
+  return node.transferToImageBitmap?.() ?? node;
 }
 
 function paintContact(c, at, sprite, dream, red) {
@@ -84,6 +91,33 @@ function paintContact(c, at, sprite, dream, red) {
     c.drawImage(sprite, -0.31, -0.17, 0.62, 0.16);
   }
   c.restore();
+}
+
+function drawContact(c, { at: { x, foot, size }, contact }) {
+  c.drawImage(contact, x - size * .5, foot - size * .2, size, size * .4);
+}
+
+const breaths = [[0, -.027, 0], [.25, .03, 0], [.5, -.027, 0], [.75, .03, 0], [.82, .012, 1], [1, -.027, 0]];
+
+function breathe(piece, now) {
+  const { key, slot, born } = piece;
+  const cycle = 4500 - slot * 440 + (key % 5) * 100;
+  const phase = ((Math.max(0, now - born) + (key % 13) * 410) % cycle) / cycle;
+  let i = 1;
+  while (phase > breaths[i][0]) i++;
+  const a = breaths[i - 1], b = breaths[i];
+  const mix = easeInOut((phase - a[0]) / (b[0] - a[0]));
+  piece.tilt = (a[2] + (b[2] - a[2]) * mix) * (slot === 2 ? -1 : 1) * Math.PI / 60;
+  return a[1] + (b[1] - a[1]) * mix;
+}
+
+const glitch = [[.25, .15, -.19, -14, 1], [.9, -.09, .03, 0, .86], [.56, .06, 0, 7, 1], [1, 0, 0, 0, 1]];
+function destabilize(c, side, age) {
+  const phase = easeOut(age / 270) * 3;
+  const i = Math.min(2, Math.floor(phase)), a = glitch[i], b = glitch[i + 1];
+  const mix = k => a[k] + (b[k] - a[k]) * (phase - i);
+  c.globalAlpha = mix(0);
+  c.transform(1, 0, Math.tan(mix(3) * Math.PI / 180), mix(4), side * mix(1), side * mix(2));
 }
 
 function ending(dream, s) {
@@ -111,11 +145,9 @@ export class Realm {
     this.track = find(".track div");
     this.metrics = this.root.querySelectorAll("dd");
     this.back = find(".table");
-    this.fx = find(".flourish");
-    this.shade = document.createElement("div");
-    this.shade.className = "shade";
-    this.fx.before(this.shade);
-    this.show = new Theatre(this.root, this.dream, panorama);
+    this.front = find(".flourish");
+    this.front.hidden = true;
+    this.show = new Theatre(this.dream, panorama);
     this.panorama = panorama;
     this.sprites = sprites;
     this.entities = new Map();
@@ -128,16 +160,42 @@ export class Realm {
     this.w = w;
     this.h = h;
     this.projection = project(w, h, this.dream, overhead);
-    this.marks?.resize(w, h, this.projection);
-    this.show.resize(w, h);
-    this.show.overhead = overhead;
-    this.c = fit(this.fx, w, h);
-    this.painted = null;
+    this.cells = Array.from({length: 64}, (_, key) => this.projection.cell(key));
+    this.marks?.resize(this.projection);
+    // Request the browser's low-latency presentation path. Engines that
+    // ignore the hint still receive all three surfaces on every live frame.
+    this.actors = fit(this.back, w, h, { desynchronized: true });
+    this.frontContext = null;
+    if (this.dream) {
+      // Only opacity varies across the 1.3 s finale. Bake the gradient in
+      // backing pixels once, including the fractional edges.
+      this.shade ??= document.createElement("canvas");
+      const scale = this.actors.getTransform().a;
+      const height = h * .72 * scale;
+      this.shade.width = this.back.width;
+      this.shade.height = Math.ceil(height);
+      const shade = this.shade.getContext("2d");
+      shade.fillStyle = gradient(shade, 0, 0, 0, height, "#17152fd9", "#1c134300");
+      shade.fillRect(0, 0, w * scale, height);
+    }
+    this.show.resize(this.actors, w, h, overhead);
     this.settled = false;
-    table(fit(this.back, w, h), this.projection, this.dream, this.panorama);
+    this.floor = document.createElement("canvas");
+    this.floorContext = fit(this.floor, w, h);
+    // The area above the back rail is transparent. Include the reflected
+    // glints, gems and overhead coordinates, rounding out to device pixels.
+    const { bottom, depth, width } = this.projection;
+    const margin = Math.max(22, width * .12);
+    this.floorTop = Math.max(0, Math.floor((bottom - depth - margin) *
+      this.floorContext.getTransform().a));
+    this.board = document.createElement("canvas");
+    table(fit(this.board, w, h), this.projection, this.dream, this.panorama);
     this.pieces.replaceChildren();
+    this.talk = [];
     this.entities.clear();
-    this.cache = new Map();
+    // Resizing discards every old piece and cancels all active dissolves.
+    if (this.art) for (const { node } of this.art.values()) node.close?.();
+    this.art = new Map();
     this.rebuild();
     if (this.dream) this.mark(this.diff, false);
   }
@@ -145,33 +203,33 @@ export class Realm {
   mark(diff, animate) {
     const prev = this.diff;
     this.diff = diff;
-    if (!animate || !diff) this.marks.cancel();
-    this.marks.paint(diff, key => this.sprites[variant(this.seed, key)]);
+    if (!animate || !diff) {
+      for (const piece of this.entities.values()) piece.glitch = null;
+      this.marks.cancel();
+    }
+    if (this.marks.changed(diff, this.seed)) this.floorDirty = true;
     if (animate && diff && prev) {
-      for (const [key, node] of this.departed) this.marks.dissolve(node, key);
+      for (const [key, node] of this.departed) this.marks.dissolve(node, key, this.since);
       for (const [row, col] of diff.extra) {
         if (prev.extra.some(([r, c]) => r === row && c === col)) continue;
         const piece = this.entities.get(row * 8 + col);
-        if (piece) this.marks.animate(piece.node, [
-          { opacity: .25, transform: "translate(15%, -19%) skewX(-14deg)" },
-          { opacity: .9, transform: "translate(-9%, 3%) scaleY(.86)" },
-          { opacity: .56, transform: "translateX(6%) skewX(7deg)" },
-          { opacity: 1, transform: "none" },
-        ], 270);
+        if (piece) piece.glitch = this.since;
       }
     }
     this.departed = [];
+    if (this.actors && (this.settled || (!animate && this.quiet)))
+      this.paint(this.lastTime, this.quiet);
     if (diff) {
       this.talk?.forEach(node => node.remove());
+      this.talk = [];
       this.utterance = "";
     }
   }
 
-  rebuild() {
+  rebuild(cells = this.state?.grid.flat(), refreshFloor = true) {
     if (!this.state || !this.projection) return;
-    // Keep the compositor's small, stationary textures alive across revisits.
-    // The cache is projection-local and bounded to one occupant per square.
-    const cells = this.state.grid.flat();
+    // Cache once per sprite and projected row. All eight columns in a row
+    // have the same scale, including reflections and the baked shadow.
     const slots = cells.map((kind, key) =>
       kind === 2 ? 0 : kind === 1 ? variant(this.seed, key) : null,
     );
@@ -179,66 +237,39 @@ export class Realm {
       if (slots[key] !== entity.slot) {
         if (this.diff && this.departed && (!entity.red || this.from === null))
           this.departed.push([key, entity.node]);
-        entity.node.remove();
-        entity.contact.remove();
         this.entities.delete(key);
       }
     }
     slots.forEach((slot, key) => {
       if (slot === null || this.entities.has(key)) return;
       const red = slot === 0;
-      const at = this.projection.cell(key);
-      if (this.cache.get(key)?.slot === slot) {
-        const entity = this.cache.get(key);
-        this.pieces.append(entity.contact, entity.node);
-        this.entities.set(key, entity);
-        return;
+      const at = this.cells[key];
+      const id = (key >> 3) * 4 + slot;
+      if (!this.art.has(id)) {
+        const sprite = this.sprites[slot];
+        const contact = document.createElement("canvas");
+        paintContact(
+          fit(contact, at.size, at.size * .4),
+          { x: at.size * .5, foot: at.size * .2, size: at.size },
+          sprite, this.dream, red,
+        );
+        this.art.set(id, { node: puppet(sprite, at.size, this.dream, red), contact });
       }
-      const sprite = this.sprites[slot];
-      const node = puppet(sprite, at.size, this.dream, red);
-      node.dataset.key = key;
-      node.dataset.slot = slot;
-      if (!red) {
-        node.style.setProperty("--cycle", 4.5 - slot * 0.44 + (key % 5) * 0.1 + "s");
-        node.style.setProperty("--delay", -(key % 13) * 0.41 + "s");
-        node.style.setProperty("--tilt", slot === 2 ? "-3deg" : "3deg");
-      }
-      node.style.left = at.x - at.size * 0.58 + "px";
-      node.style.top = at.foot - at.size * 1.16 + "px";
-      node.style.zIndex = String(1 + (key >> 3));
-      const contact = document.createElement("canvas");
-      contact.className = "contact";
-      contact.style.cssText =
-        "left:" +
-        (at.x - at.size * 0.5) +
-        "px;top:" +
-        (at.foot - 0.2 * at.size) +
-        "px;width:" +
-        at.size +
-        "px;height:" +
-        at.size * 0.4 +
-        "px";
-      paintContact(
-        fit(contact, at.size, at.size * 0.4),
-        { x: at.size * 0.5, foot: at.size * 0.2, size: at.size },
-        sprite,
-        this.dream,
-        red,
-      );
-      this.pieces.append(contact, node);
-      const entity = { node, contact, red, at, slot };
-      this.entities.set(key, entity);
-      this.cache.set(key, entity);
+      this.entities.set(key, { ...this.art.get(id), red, at, slot, key, tilt: 0, glitch: null, born: this.since });
     });
-    this.birds = [...this.entities].filter(([, e]) => e.red);
-    this.talk?.forEach((n) => n.remove());
-    this.talk = [];
+    // Mirror the original stacking order: contacts, then sprites back to front.
+    if (refreshFloor) this.floorDirty = true;
+    this.order = [...this.entities.values()].sort((a, b) => (a.key >> 3) - (b.key >> 3));
+    // In Reality only Red moves. Its contact can move independently of
+    // the fixed obstacle shadows, even during a jump or an impact.
+    this.movingContact = this.dream ? null : this.order.find(piece => piece.red);
+    this.talk ??= [];
     const labels = Array.from(
       this.entities,
       ([k, e]) => (e.red ? "Red" : "Pig") + " at " + (k >> 3) + ", " + (k % 8),
     );
-    this.pieces.setAttribute("aria-label", labels.join(". ") || "Empty board");
-    this.utterance = "";
+    this.back.setAttribute("aria-label", labels.join(". ") || "Empty board");
+    this.utterance = null;
   }
 
   accept(snapshot, reset, interval, now) {
@@ -249,30 +280,45 @@ export class Realm {
     this.seed = snapshot.seed;
     this.since = now;
     this.duration = this.dream ? Math.min(410, interval * 0.86) : Math.min(225, interval * .77);
-    const redKeys = (grid) => grid.flat().flatMap((v, i) => (v === 2 ? [i] : []));
-    const birds = redKeys(s.grid);
-    const last = reset ? [] : redKeys(old.grid);
-    this.from = last.length === 1 && birds.length === 1 ? last[0] : null;
+    const cells = s.grid.flat();
+    let count = 0, key = null, changed = reset, refreshFloor = reset;
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i] === 2) {
+        count++;
+        key = i;
+      }
+      if (!reset && cells[i] !== this.grid[i]) {
+        changed = true;
+        if (this.dream || cells[i] === 1 || this.grid[i] === 1) refreshFloor = true;
+      }
+    }
+    this.grid = cells;
+    this.from = !reset && count === 1 ? this.single : null;
+    this.single = count === 1 ? key : null;
     if (this.dream) this.departed = [];
     this.arrival = reset;
     this.settled = false;
     this.show.ended = this.dream && s.status === "terminated";
-    this.shade.hidden = !this.show.ended;
-    this.pieces.classList.toggle("still", this.show.ended);
     this.shimmer.hidden = this.show.ended;
-    if (reset || s.grid.flat().some((v, i) => v !== old.grid[i >> 3][i % 8])) this.rebuild();
+    if (changed) this.rebuild(cells, refreshFloor);
     const [step, action, reward, total, probability] = this.metrics;
     step.querySelector("b").textContent = s.step;
     if (reset) step.querySelector("span").textContent = " / " + snapshot.limit;
     if (reset || old.action !== s.action) action.textContent = actions[s.action] || "—";
     const p = s.termination_probability;
-    probability.textContent = p == null ? "—" : (100 * p).toFixed(1) + "%";
-    probability.title = p == null ? "No action yet" : String(p);
-    reward.textContent = s.step ? signed(s.reward) : "—";
-    for (const [el, n] of [[reward, s.reward], [total, s.total]])
-      el.dataset.sign = n < 0 ? "negative" : n > 0 ? "positive" : "zero";
+    if (reset || p !== old.termination_probability) {
+      probability.textContent = p == null ? "—" : (100 * p).toFixed(1) + "%";
+      probability.title = p == null ? "No action yet" : String(p);
+    }
+    if (reset || s.step === 1 || s.reward !== old.reward) {
+      reward.textContent = s.step ? signed(s.reward) : "—";
+      reward.title = String(s.reward);
+    }
+    for (const [el, n] of [[reward, s.reward], [total, s.total]]) {
+      const sign = n < 0 ? "negative" : n > 0 ? "positive" : "zero";
+      if (el.dataset.sign !== sign) el.dataset.sign = sign;
+    }
     total.textContent = signed(s.total);
-    reward.title = String(s.reward);
     total.title = String(s.total);
     this.track.style.transform = "scaleX(" + s.step / snapshot.limit + ")";
     let line = "";
@@ -287,8 +333,8 @@ export class Realm {
       line = this.dream ? "Encore! Even gravity applauds." : "Suite 100 · Complimentary ascension.";
       chime("survived");
     }
-    if (this.dream && birds.length !== 1)
-      line = "Decoded Red × " + birds.length + (line ? "  ·  " + line : "");
+    if (this.dream && count !== 1)
+      line = "Decoded Red × " + count + (line ? "  ·  " + line : "");
     if (this.caption.textContent !== line) this.caption.textContent = line;
     const mood = s.status === "running" && s.risk ? "risk" : s.status;
     if (this.caption.dataset.mood !== mood) this.caption.dataset.mood = mood;
@@ -322,74 +368,88 @@ export class Realm {
         : cycle + "-" + Number(phase > 4.55);
     if (this.utterance === cue) return;
     this.utterance = cue;
-    this.talk.forEach((n) => n.remove());
-    this.talk = [];
-    if (!cue) return;
-    const keys = Array.from(this.entities.keys()).filter((k) => !this.entities.get(k).red);
+    const keys = cue ? Array.from(this.entities.keys()).filter(k => !this.entities.get(k).red) : [];
+    const speakers = pairs(keys);
+    while (this.talk.length > speakers.length) this.talk.pop().remove();
     const lines = whispers[Number(this.dream)];
-    for (const [i, pair] of pairs(keys).entries()) {
+    for (const [i, pair] of speakers.entries()) {
       const turn = Number(phase > 4.55);
       const { at } = this.entities.get(pair[turn]);
-      const bubble = document.createElement("div");
-      bubble.className = "whisper";
-      bubble.textContent = lines[(cycle + i) % lines.length][turn];
-      bubble.style.left = Math.max(76, Math.min(this.w - 76, at.x)) + "px";
-      bubble.style.top = Math.max(32, at.foot - at.size - 5) + "px";
-      // Keep speech off occupied squares. Use the sky when adjacent rows are full.
-      const bx = parseFloat(bubble.style.left),
-        by = parseFloat(bubble.style.top);
-      if (
-        [...this.entities.values()].some(
-          ({ at: a }) =>
-            Math.abs(a.x - bx) < 75 + a.size * 0.5 && a.foot > by - 27 && a.foot - a.size < by,
-        ) ||
-        i
-      ) {
-        bubble.style.top =
-          Math.max(30, this.projection.bottom - this.projection.depth - 25 - i * 30) + "px";
-        bubble.classList.add("aside");
+      // Recheck occlusion when Red moves, but retain unchanged bubbles.
+      const bx = Math.max(76, Math.min(this.w - 76, at.x));
+      const by = Math.max(32, at.foot - at.size - 5);
+      const aside = i > 0 || this.order.some(({ at: a }) =>
+        Math.abs(a.x - bx) < 75 + a.size * .5 && a.foot > by - 27 && a.foot - a.size < by);
+      const top = aside ? Math.max(30, this.projection.bottom - this.projection.depth - 25 - i * 30) : by;
+      const text = lines[(cycle + i) % lines.length][turn];
+      let bubble = this.talk[i];
+      if (!bubble) {
+        bubble = document.createElement("div");
+        this.talk.push(bubble);
+        this.pieces.append(bubble);
       }
-      this.pieces.append(bubble);
-      this.talk.push(bubble);
+      const name = aside ? "whisper aside" : "whisper";
+      if (bubble.className !== name) bubble.className = name;
+      if (bubble.textContent !== text) bubble.textContent = text;
+      bubble.style.left = bx + "px";
+      bubble.style.top = top + "px";
     }
   }
 
   draw(now, quiet) {
     if (!this.state || this.settled) return;
+    this.lastTime = now;
+    this.quiet = quiet;
+    this.paint(now, quiet);
+    if (!this.diff) this.whisper(now, quiet);
+  }
+
+  // Perspective, markings and reflected light change at rollout cadence.
+  // Keep a single native-resolution underlay beneath the moving pieces.
+  prepareFloor() {
+    const c = this.floorContext;
+    c.save();
+    c.resetTransform();
+    c.globalCompositeOperation = "copy";
+    c.drawImage(this.board, 0, 0);
+    c.restore();
+    this.marks?.paint(c, this.diff, key => this.sprites[variant(this.seed, key)]);
+    for (const piece of this.order)
+      if (piece !== this.movingContact) drawContact(c, piece);
+    this.floorDirty = false;
+  }
+
+  paint(now, quiet) {
     const age = quiet ? 5000 : now - this.since;
-    const t = quiet ? 0 : now / 1000,
-      s = this.state;
+    const t = quiet ? 0 : now / 1000, s = this.state;
     const progress = clamp(age / this.duration);
     const bonk = !this.dream && s.status === "terminated";
     const win = s.status === "survived";
-    this.show.draw(t, age);
-    if (!this.diff) this.whisper(now, quiet);
-    // Once the short entrance/impact finishes CSS owns the idle pieces.
-    // Revisit each pig only on a state change or the end of that gesture.
-    const gesture = !quiet && age < 540 && (this.arrival || bonk);
-    const updateAll = gesture || this.gesture || this.painted !== s || this.quiet !== quiet;
-    this.painted = s;
-    this.quiet = quiet;
-    this.gesture = gesture;
-    for (const [key, { at, node, red }] of updateAll ? this.entities : this.birds) {
-      if (!red) {
-        const hit = bonk && s.pig_hit && s.impact && key === s.impact[0] * 8 + s.impact[1];
-        const idle = !quiet && !(age < 540 && (this.arrival || hit));
-        if (node.classList.contains("idle") !== idle) node.classList.toggle("idle", idle);
-        if (idle) {
-          if (node.style.transform) node.style.transform = "";
-          continue;
-        }
-      }
+    if (this.floorDirty) this.prepareFloor();
+    const c = this.actors;
+    c.clearRect(0, 0, this.w, this.h);
+    this.show.draw(c, t, age);
+    c.save();
+    c.resetTransform();
+    const { floor, floorTop: top } = this;
+    const height = floor.height - top;
+    c.drawImage(floor, 0, top, floor.width, height, 0, top, floor.width, height);
+    c.restore();
+    if (this.movingContact) drawContact(c, this.movingContact);
+    const old = this.from !== null && progress < 1 && !bonk ? this.cells[this.from] : null;
+    const impact = bonk && age < 540 && s.impact;
+    const hitKey = impact && s.pig_hit ? impact[0] * 8 + impact[1] : -1;
+    const arrival = this.arrival && age < 540 ? .38 * Math.sin(Math.PI * clamp(age / 540)) : 0;
+    for (const piece of this.order) {
+      const { at, node, red, key } = piece;
       let x = 0,
         y = 0,
         bend = 0,
         angle = 0;
       if (!quiet) {
         if (red) bend = 0.021 * Math.sin(t * 2.1 + key * 3.7);
-        if (this.arrival) y -= at.size * 0.38 * Math.sin(Math.PI * clamp(age / 540));
-        if (red && this.from !== null && progress < 1 && !bonk) {
-          const old = this.projection.cell(this.from);
+        y -= at.size * arrival;
+        if (red && old) {
           const u = clamp((progress - 0.16) / 0.63),
             arc = Math.sin(Math.PI * u);
           const glide = u * u * (3 - 2 * u);
@@ -400,7 +460,7 @@ export class Realm {
             0.09 * arc +
             0.15 * Math.sin(Math.PI * clamp((progress - 0.79) / 0.21));
         }
-        if (bonk && age < 540 && s.impact) {
+        if (impact) {
           const [r, col] = s.impact;
           if (red) {
             const [tx, ty] = this.projection.point(col + 0.5, r + 0.5);
@@ -410,26 +470,48 @@ export class Realm {
             x = (tx - at.x) * kick;
             y = (ty - at.y) * kick;
             bend += Math.abs(kick) * 0.5;
-          } else if (s.pig_hit && key === r * 8 + col) {
+          } else if (key === hitKey) {
             angle += 0.29 * Math.sin(age / 24) * (1 - age / 540);
           }
         }
         if (red && win) y -= at.size * 0.43 * Math.sin(Math.PI * clamp(age / 2100));
       }
-      node.style.transform =
-        "translate(" +
-        x +
-        "px," +
-        y +
-        "px) rotate(" +
-        angle +
-        "rad) scale(" +
-        (1 + bend) +
-        "," +
-        (1 - bend) +
-        ")";
+      const idle = !quiet && !red && !this.show.ended &&
+        !(age < 540 && (this.arrival || key === hitKey));
+      if (idle) bend = breathe(piece, now);
+      const tilt = idle ? piece.tilt : 0;
+      const side = at.size * 1.16;
+      const glitch = !quiet && piece.glitch !== null && now - piece.glitch < 270;
+      x += at.x;
+      y += at.foot;
+      if (!angle && !tilt && !glitch) {
+        // Scale about the foot directly. Most pieces only breathe or jump,
+        // so they need no canvas state stack or transform matrix changes.
+        const w = side * (1 + bend), h = side * (1 - bend);
+        c.drawImage(node, x - w / 2, y - h, w, h);
+        continue;
+      }
+      c.save();
+      c.translate(x, y);
+      if (angle) c.rotate(angle);
+      c.scale(1 + bend, 1 - bend);
+      if (tilt) c.rotate(tilt);
+      if (glitch) destabilize(c, side, now - piece.glitch);
+      c.drawImage(node, -side / 2, -side, side, side);
+      c.restore();
     }
-    this.finale(age, win, bonk);
+    if (!quiet) this.marks?.draw(c, now);
+    // Keep drawing in the scene unless live discrepancy badges must sit
+    // between the sprites and the finale. Allocate that surface on demand.
+    const inFront = (this.show.ended || win) && this.marks?.labels.size > 0;
+    if (this.front.hidden !== !inFront) this.front.hidden = !inFront;
+    if (this.show.ended || win || bonk) {
+      if (inFront) {
+        this.frontContext ??= fit(this.front, this.w, this.h, { desynchronized: true });
+        this.frontContext.clearRect(0, 0, this.w, this.h);
+      }
+      this.finale(inFront ? this.frontContext : c, age, win, bonk);
+    }
   }
 
   coronation(c, f) {
@@ -472,15 +554,15 @@ export class Realm {
     c.restore();
   }
 
-  finale(age, win, bonk) {
-    if (this.settled) return;
-    const c = this.c;
-    if (this.dirty) c.clearRect(...this.dirty);
-    this.dirty = false;
+  finale(c, age, win, bonk) {
     if (this.show.ended) {
       this.settled = age >= 1300;
       const fade = clamp(age / 1300);
-      this.shade.style.opacity = fade;
+      c.save();
+      c.resetTransform();
+      c.globalAlpha = fade;
+      c.drawImage(this.shade, 0, 0);
+      c.restore();
       if (age < 1300)
         for (let i = 0; i < 28; i++) {
           spark(
@@ -491,7 +573,6 @@ export class Realm {
             "#fbeab8",
           );
         }
-      if (age < 1300) this.dirty = [0, 0, this.w, this.h * .82];
     }
     if (bonk && age < 1050 && this.state.impact) {
       const [row, col] = this.state.impact;
@@ -502,18 +583,12 @@ export class Realm {
       c.translate(x, y);
       c.rotate(-0.15);
       c.globalAlpha = clamp((1050 - age) / 350);
-      const star = Array.from({ length: 24 }, (_, i) => {
-        const a = (i * Math.PI) / 12,
-          r = i % 2 ? 1 : 1.46;
-        return [Math.cos(a) * r * 45, Math.sin(a) * r * 22];
-      });
-      polygon(c, star, "#ffce4c", "#8f302a", 3);
+      polygon(c, impactStar, "#ffce4c", "#8f302a", 3);
       c.font = "bold 21px Grid";
       c.fillStyle = "#531930";
       c.textAlign = "center";
       c.fillText("BONK!", 0, 8);
       c.restore();
-      this.dirty = [x - 72, y - 48, 144, 96];
     }
     if (win && age < 2900) {
       const f = age / 2900;
@@ -540,7 +615,6 @@ export class Realm {
       for (let i = 0; i < 37; i++)
         spark(c, (this.w * i) / 37, this.h * (1.1 - 1.3 * f + 0.21 * Math.sin(i * 54)), 8, "#ffdf84");
       c.restore();
-      this.dirty = [0, 0, this.w, this.h];
     }
   }
 }

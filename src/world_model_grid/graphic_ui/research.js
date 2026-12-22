@@ -34,20 +34,23 @@ export class Comparison {
     this.current = diff;
     this.samples = state.discrepancy_history;
     this.cells = state.reality.grid.length * state.reality.grid[0].length;
-    byId("comparison").hidden = !sync;
-    byId("overlay").disabled = !diff;
+    if (reset) byId("comparison").hidden = !sync;
+    if (byId("overlay").disabled === !!diff) byId("overlay").disabled = !diff;
     this.dream.mark(this.enabled ? diff : null, !reset && !quiet);
-    this.readout.hidden = !sync;
-    this.legend.hidden = !diff;
+    if (reset) this.readout.hidden = !sync;
+    if (this.legend.hidden === !!diff) this.legend.hidden = !diff;
     if (!sync) return;
-    this.readout.textContent = diff
+    const text = diff
       ? `${state.reality.step ? "State discrepancy" : "Reconstruction"} · ${diff.different} / ${diff.cells} cells · ${percentage(diff.different, diff.cells)}`
       : `Comparison ended at step ${this.samples.length - 1}`;
+    if (this.readout.textContent !== text) this.readout.textContent = text;
     if (diff) {
       const [extra, missing, agent] = this.legend.children;
-      extra.textContent = label(diff.extra.length, "extra pig");
-      missing.textContent = label(diff.missing.length, "missing pig");
-      agent.textContent = label(diff.agent_only.length, "agent-only cell");
+      for (const [el, cells, name] of [[extra, diff.extra, "extra pig"],
+        [missing, diff.missing, "missing pig"], [agent, diff.agent_only, "agent-only cell"]]) {
+        const value = label(cells.length, name);
+        if (el.textContent !== value) el.textContent = value;
+      }
     }
     // A request already in flight can finish after opening Research View.
     if (byId("history").open) this.plot();

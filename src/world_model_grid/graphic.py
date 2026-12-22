@@ -2,10 +2,12 @@ import argparse
 import errno
 import json
 import mimetypes
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import webbrowser
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -54,10 +56,12 @@ class Models:
 
     def predict(self, latent, action):
         next_latent, reward, logit = self.dynamics(latent, self.actions[action])
+        # Enqueue the probability before synchronizing with an accelerator.
         # Preserve the viewer’s strict threshold. Training uses >= 0.
+        probability = logit.sigmoid()
         return Prediction(
             next_latent, float(reward.item()), logit.item() > 0,
-            float(logit.sigmoid().item()),
+            float(probability.item()),
         )
 
 
@@ -125,7 +129,7 @@ class Simulation:
         self.dream = World(self.models.decode(self.dream_latent))
         self.discrepancy_history = []
         self.record_discrepancy()
-        self.plan()
+        self.plan(shared_start=True)
         return self.snapshot()
 
     def record_discrepancy(self):
@@ -135,11 +139,12 @@ class Simulation:
         self.discrepancy = compare_grids(self.reality.grid, self.dream.grid)
         self.discrepancy_history.append(self.discrepancy["different"])
 
-    def plan(self):
+    def plan(self, *, shared_start=False):
         self.reality_plan = None
         self.dream_plan = None
         if self.reality.status == "running":
-            latent = self.models.encode(self.reality_state)
+            # On reset only, the initial observation has already been encoded.
+            latent = self.dream_latent if shared_start else self.models.encode(self.reality_state)
             self.reality_plan = self.models.action(latent)
             self.reality_prediction = self.models.predict(latent, self.reality_plan)
             self.reality.risk = self.reality_prediction.terminated
@@ -150,7 +155,10 @@ class Simulation:
                 else self.models.action(self.dream_latent)
             )
             self.dream_plan = action
-            self.dream_prediction = self.models.predict(self.dream_latent, action)
+            if shared_start and self.mode == "synchronized":
+                self.dream_prediction = self.reality_prediction
+            else:
+                self.dream_prediction = self.models.predict(self.dream_latent, action)
             self.dream.risk = self.dream_prediction.terminated
 
     @torch.inference_mode()
@@ -243,10 +251,18 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
     lock = Lock()
 
     class Handler(BaseHTTPRequestHandler):
+        # Reuse a socket and its handler thread across successive rollout
+        # steps. Don't delay small JSON replies waiting for a TCP ACK.
+        protocol_version = "HTTP/1.1"
+        disable_nagle_algorithm = True
+        timeout = 15
+
         def respond(self, body, content_type, status=HTTPStatus.OK):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
+            if self.close_connection:
+                self.send_header("Connection", "close")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cache-Control", "no-store")
             self.send_header(
@@ -263,6 +279,10 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
             )
 
         def do_GET(self):
+            # GET has no body in this API. Never reuse a connection with
+            # unread bytes as the next step could start on the wrong boundary.
+            if "Transfer-Encoding" in self.headers or "Content-Length" in self.headers:
+                self.close_connection = True
             path = urlsplit(self.path).path
             if path == "/api/state":
                 with lock:
@@ -288,13 +308,21 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
                 self.send_error(HTTPStatus.NOT_FOUND)
                 return
             try:
-                size = int(self.headers.get("Content-Length", 0))
+                lengths = self.headers.get_all("Content-Length", [])
                 if (
                     self.headers.get_content_type() != "application/json"
-                    or not 0 < size <= 1024
+                    or "Transfer-Encoding" in self.headers
+                    or len(lengths) != 1
+                    or not lengths[0].isdecimal()
                 ):
                     raise ValueError("Invalid JSON request.")
-                payload = json.loads(self.rfile.read(size))
+                size = int(lengths[0])
+                if not 0 < size <= 1024:
+                    raise ValueError("Invalid JSON request.")
+                body = self.rfile.read(size)
+                if len(body) != size:
+                    raise ValueError("Incomplete JSON request.")
+                payload = json.loads(body)
                 with lock:
                     if path == "/api/reset":
                         state = simulation.reset(payload["seed"], payload["mode"])
@@ -302,9 +330,13 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
                         state = simulation.step()
                 self.send_json(state)
             except (KeyError, TypeError, ValueError) as exc:
+                self.close_connection = True
                 self.send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
         def log_message(self, format, *args):
+            # Closing an idle keep-alive socket is normal during a pause.
+            if args and isinstance(args[0], TimeoutError) and self.close_connection is False:
+                return
             if args and str(args[0]).startswith(("GET /api/", "POST /api/")):
                 return
             super().log_message(format, *args)
@@ -312,14 +344,49 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
     return ThreadingHTTPServer((host, port), Handler)
 
 
-def open_window(url):
-    # A unique profile keeps the process separate from any existing browser.
-    if sys.platform == "linux":
+def app_browser():
+    if sys.platform == "win32":
+        # Chrome is usually absent from PATH. Check both per-machine and
+        # per-user installations without launching a shell or a file association.
+        for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            root = os.environ.get(key)
+            if root:
+                chrome = Path(root) / "Google/Chrome/Application/chrome.exe"
+                if chrome.is_absolute() and chrome.is_file():
+                    return str(chrome)
+        # A custom installation may only be registered in App Paths.
+        import winreg
+
+        key = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe"
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(hive, key) as entry:
+                    value, _ = winreg.QueryValueEx(entry, "")
+            except OSError:
+                continue
+            if isinstance(value, str):
+                chrome = Path(os.path.expandvars(value.strip('"')))
+                if chrome.is_absolute() and chrome.is_file():
+                    return str(chrome)
+    elif sys.platform == "linux":
         for name in ("chromium", "google-chrome", "chromium-browser"):
             browser = shutil.which(name)
-            if not browser:
-                continue
-            with tempfile.TemporaryDirectory(prefix="midnight-fold-") as profile:
+            if browser:
+                return browser
+    return None
+
+
+def open_window(url):
+    browser = app_browser()
+    if browser:
+        # A unique profile prevents handoff to an existing browser process.
+        # Wait for this app window so run_desktop keeps the local server alive.
+        with tempfile.TemporaryDirectory(
+            prefix="midnight-fold-", ignore_cleanup_errors=sys.platform == "win32"
+        ) as profile:
+            if sys.platform == "win32":
+                print("The Midnight Fold · Chrome App Mode", flush=True)
+            try:
                 result = subprocess.run(
                     [
                         browser,
@@ -329,15 +396,20 @@ def open_window(url):
                         "--disable-background-networking",
                         "--disable-component-update",
                         "--disable-sync",
+                        *(["--disable-background-mode"] if sys.platform == "win32" else []),
                         "--no-first-run",
                         "--no-default-browser-check",
                     ],
                     check=False,
                 )
+            except OSError as exc:
+                print(f"Could not start {browser}: {exc}", file=sys.stderr)
+            else:
                 if result.returncode == 0:
                     return
-                break
 
+    if sys.platform == "win32":
+        print("The Midnight Fold · WebView2", flush=True)
     import webview
 
     gui = {"linux": "qt", "win32": "edgechromium"}.get(sys.platform)
@@ -351,6 +423,20 @@ def open_window(url):
         text_select=True,
     )
     webview.start(gui=gui, private_mode=True)
+
+
+def open_default_browser(url):
+    try:
+        if sys.platform == "win32":
+            # Let Windows resolve the user's HTTP association, including an
+            # existing browser session. Never fall through to an embedded view.
+            os.startfile(url)
+            return
+        if webbrowser.open_new_tab(url):
+            return
+    except (OSError, webbrowser.Error) as exc:
+        print(f"Could not open the default browser: {exc}", file=sys.stderr)
+    print(f"Open this URL in your browser: {url}", file=sys.stderr, flush=True)
 
 
 def run_desktop(server, url):
@@ -379,10 +465,16 @@ def main():
         "--device", default="cuda" if torch.cuda.is_available() else "cpu"
     )
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument(
+    launch = parser.add_mutually_exclusive_group()
+    launch.add_argument(
         "--serve",
         action="store_true",
-        help="Serve the interface without opening a desktop window.",
+        help="Print the server URL without opening the default browser.",
+    )
+    launch.add_argument(
+        "--desktop",
+        action="store_true",
+        help="Open the dedicated app window instead of the default browser.",
     )
     parser.add_argument(
         "--port",
@@ -399,7 +491,7 @@ def main():
     args = parser.parse_args()
 
     if not args.serve and args.host != "127.0.0.1":
-        parser.error("Desktop mode uses the 127.0.0.1 loopback interface.")
+        parser.error("Use --serve to bind to a host other than 127.0.0.1.")
     sprites = {}
     auto_cutouts = []
     extensions = (".png", ".jpg", ".jpeg", ".webp")
@@ -432,6 +524,10 @@ def main():
         sprites[route] = path
 
     try:
+        # Batch-one CPU inference uses tiny matrix-vector products. Avoid
+        # starting a parallel BLAS team for each HTTP handler in the viewer.
+        if torch.device(args.device).type == "cpu":
+            torch.set_num_threads(1)
         simulation = Simulation(load_models(args), args.seed)
     except (FileNotFoundError, KeyError, RuntimeError, ValueError) as exc:
         parser.error(str(exc))
@@ -451,11 +547,15 @@ def main():
     with server:
         url = f"http://{args.host}:{server.server_port}"
         try:
-            if args.serve:
-                print(f"World Model Grid · {url}", flush=True)
-                server.serve_forever()
-            else:
+            if args.desktop:
                 run_desktop(server, url)
+            else:
+                print(f"World Model Grid · {url} · Ctrl+C to stop", flush=True)
+                if not args.serve:
+                    # The socket is already listening. Some browser launchers
+                    # block until the tab closes, so serve on the main thread.
+                    Thread(target=open_default_browser, args=(url,), daemon=True).start()
+                server.serve_forever()
         except FileNotFoundError as exc:
             parser.error(str(exc))
         except KeyboardInterrupt:

@@ -45,7 +45,18 @@ function lobbyArt(ctx, image) {
       oval(c, Math.sin(a) * 24, -Math.cos(a) * 20, 1.3, 1.3, pale);
     }
   });
-  return { lamps, halo, clock };
+  // The ten swinging crystals share three lengths. Keep their outlines
+  // as vectors, including at fractional zoom and during rotation.
+  const pendants = [73, 59, 45].map(length => {
+    const crystal = new Path2D();
+    crystal.moveTo(-3, length);
+    crystal.lineTo(0, length - 9);
+    crystal.lineTo(3, length);
+    crystal.lineTo(0, length + 10);
+    crystal.closePath();
+    return { length, crystal };
+  });
+  return { lamps, halo, clock, pendants };
 }
 
 function lobby(c, t, aspect, fade, art) {
@@ -65,20 +76,14 @@ function lobby(c, t, aspect, fade, art) {
       c.save();
       c.translate(x + (i - 2) * 13, 112);
       c.rotate(Math.sin(t * 1.12 + sign + i * 0.25) * 0.065);
-      const length = 73 - Math.abs(i - 2) * 14;
+      const { length, crystal } = art.pendants[Math.abs(i - 2)];
       c.fillStyle = "#ffdc92";
       c.fillRect(-0.7, 0, 1.4, length);
-      polygon(
-        c,
-        [
-          [-3, length],
-          [0, length - 9],
-          [3, length],
-          [0, length + 10],
-        ],
-        pale,
-        gold,
-      );
+      c.fillStyle = pale;
+      c.fill(crystal);
+      c.strokeStyle = gold;
+      c.lineWidth = 1;
+      c.stroke(crystal);
       spark(c, 0, length, 5, pale);
       c.restore();
     }
@@ -277,37 +282,34 @@ function skyline(c, t, aspect, fade, art) {
 }
 
 export class Theatre {
-  constructor(root, dream, panorama) {
+  constructor(dream, panorama) {
     this.panorama = panorama;
-    this.canvas = root.querySelector(".show");
     this.paint = dream ? skyline : lobby;
     this.dream = dream;
   }
-  resize(w, h) {
-    const height = Math.ceil(h * 0.4);
-    this.canvas.style.left = this.dream ? "0" : "12%";
-    if (!this.dream) w *= 0.76;
-    this.aspect = Math.min(1.1, (h * (this.dream ? 0.85 : 0.74)) / (this.dream ? w : w / 0.76));
-    this.canvas.style.width = w + "px";
-    this.canvas.style.height = height + "px";
-    this.c = fit(this.canvas, w, height);
-    this.c.scale(w / (this.dream ? 600 : 456), (h * (this.dream ? 0.85 : 0.74)) / 600);
-    if (!this.dream) this.c.translate(-72, 0);
-    this.art = (this.dream ? skylineArt : lobbyArt)(this.c, this.panorama);
+  resize(c, w, h, overhead) {
+    this.overhead = overhead;
+    if (overhead) return;
+    this.scaleX = w / 600;
+    this.scaleY = h * (this.dream ? .85 : .74) / 600;
+    this.aspect = Math.min(1.1, this.scaleY / this.scaleX);
+    this.height = Math.ceil(h * .4) / this.scaleY;
+    c.save();
+    c.scale(this.scaleX, this.scaleY);
+    this.art = (this.dream ? skylineArt : lobbyArt)(c, this.panorama);
+    c.restore();
   }
-  clear() {
-    this.c.clearRect(0, 0, 600, 330);
-  }
-  draw(t, age) {
+  draw(c, t, age) {
     if (this.overhead) return;
     const fade = this.ended ? clamp(age / 1300) : 0;
-    if (fade === 1 && this.dark) return;
-    this.dark = fade === 1;
-    const c = this.c;
-    this.clear();
-    if (this.dark) return;
+    if (fade === 1) return;
+    c.save();
+    c.scale(this.scaleX, this.scaleY);
+    c.beginPath();
+    c.rect(this.dream ? 0 : 72, 0, this.dream ? 600 : 456, this.height);
+    c.clip();
     c.globalAlpha = 1 - fade;
     this.paint(c, t, this.aspect, fade, this.art);
-    c.globalAlpha = 1;
+    c.restore();
   }
 }

@@ -1,10 +1,10 @@
 # The Midnight Fold
 
-`uv run graphic.py` mở cửa sổ desktop 2D để quan sát một Controller trên hai grid 8×8. Trên mặt bàn đá trong The Reverie, Reality hiển thị observation của `GridEnv8x8`. Bên kia dòng sông thời gian, Golden Hour phản chiếu kết quả Model V decode từ latent của Dream. Số chim và vật cản có thể khác nhau ngay từ bước 0.
+`uv run graphic.py` mở trình duyệt mặc định để quan sát một Controller trên hai grid 8×8. Trên mặt bàn đá trong The Reverie, Reality hiển thị observation của `GridEnv8x8`. Bên kia dòng sông thời gian, Golden Hour phản chiếu kết quả Model V decode từ latent của Dream. Số chim và vật cản có thể khác nhau ngay từ bước 0.
 
 ## Chuẩn bị checkpoint
 
-Cài dependencies một lần khi có mạng. Trên Linux, demo ưu tiên Chromium hoặc Chrome ở chế độ cửa sổ ứng dụng với profile tạm riêng. Nếu thiếu trình duyệt, pywebview dùng Qt WebEngine. Windows dùng WebView2, macOS dùng WKWebView. Cài sẵn runtime tương ứng trên máy.
+Cài dependencies một lần khi có mạng. Chọn trình duyệt mặc định trong cài đặt hệ điều hành. Trên Windows, demo dùng ứng dụng được chọn để mở liên kết HTTP.
 
 ```bash
 uv sync --locked
@@ -32,6 +32,11 @@ uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-controller
 uv run graphic.py
 ```
 
+Lệnh trên tự mở URL của demo. Nếu trình duyệt chưa hiện, mở URL được in trong terminal. Giữ terminal chạy trong lúc sử dụng. Đóng tab vẫn giữ server hoạt động, nhấn Ctrl+C trong terminal để dừng.
+
+- `uv run graphic.py --serve` chỉ chạy server để tự mở liên kết.
+- `uv run graphic.py --desktop` mở cửa sổ riêng và dừng server khi đóng cửa sổ đó. Chỉ chế độ này ưu tiên Chrome trên Windows hoặc Chromium trên Linux và có thể chuyển sang pywebview (WebView2 trên Windows, Qt trên Linux, WKWebView trên macOS).
+
 Mặc định dùng seed 42 và Model M single. Để so sánh với bản rollout, chọn tệp riêng.
 
 ```bash
@@ -41,7 +46,7 @@ uv run graphic.py --serve --port 8765
 
 Có thể đổi đường dẫn bằng `--model-v`, `--model-m` và `--controller`. Hai model dùng key `model`, Controller dùng `best_w` và `best_b`. Kiểm tra tên file thực sau khi tải. Không cần đăng nhập W&B lúc chạy. Giữ checkpoint ngoài Git.
 
-Cửa sổ dùng server ở `127.0.0.1`, ưu tiên cổng 8765 và tự chọn cổng trống khi cổng mặc định đã bận. Đóng cửa sổ sẽ dừng server. Với `--serve`, mở địa chỉ in ra trong terminal và dừng bằng Ctrl+C.
+Demo dùng server ở `127.0.0.1`, ưu tiên cổng 8765 và tự chọn cổng trống khi cổng mặc định đã bận.
 
 ## Quan sát hai episode
 
@@ -74,7 +79,7 @@ uv run pytest -q
 node --test tests/graphic_ui.test.mjs
 ```
 
-Các test Python kiểm tra riêng va chạm biên, va chạm heo, ưu tiên termination ở bước 100, hai chế độ, các trường hợp kết thúc sớm và vòng đời server. Các tình huống dùng `ScriptedModels` là dữ liệu kiểm thử. Ba test Node kiểm tra chân sprite, quy tắc ghép cặp thoại và biến thể heo. Lượt kiểm tra dùng Node 24.
+Các test Python kiểm tra riêng va chạm biên, va chạm heo, ưu tiên termination ở bước 100, hai chế độ, các trường hợp kết thúc sớm và vòng đời server. Các tình huống dùng `ScriptedModels` là dữ liệu kiểm thử. Các test Node kiểm tra vị trí sprite, quy tắc ghép cặp thoại, biến thể heo, bộ nhớ đệm, hiệu ứng phân rã và cảnh kết thúc Dream.
 
 ### Đối chiếu với bản 2D cũ
 
@@ -101,6 +106,41 @@ uv run --with playwright python tests/measure_graphic.py --port 8765 --output /t
 ```
 
 Thêm `--mode synchronized` để đo với lớp sai lệch bật. Mỗi lần đo dùng thư mục output mới. Script reset server về seed 42, mặc định chạy Independent với âm thanh và chuyển động bật, sau đó dùng seed 0 để kiểm tra va chạm. Giữ cửa sổ hiển thị suốt lượt đo. Có thể truyền `--software` cho script để so sánh khi buộc Chromium dựng bằng CPU. `report.json` chứa số đo tổng hợp. Mỗi dòng dữ liệu trong các mảng JSON còn lại ghi thời gian từ đầu mẫu, khoảng cách giữa hai callback tính bằng ms, bước Reality và bước Dream.
+
+Để đối chiếu nhiều lần chạy đã lưu, dùng `python tests/report_graphic.py /tmp/grid-frames` và thêm các thư mục khác sau đường dẫn đầu tiên. Công cụ xuất CSV, kiểm tra lại `report.json` và xét ngưỡng 60 FPS trước khi làm tròn. P95/P99 đo khoảng giữa hai mốc rAF. Do độ phân giải đồng hồ, một nhịp đều vẫn có thể xen kẽ 16,6 và 16,7 ms. Cột `over_16_67_ms` đếm ngưỡng thô. Cột `over_25_ms` cho biết các khoảng dài hơn 1,5 chu kỳ 60 Hz. Để xác định thời gian CPU hay thời điểm trình chiếu cần trace riêng. Hai cửa sổ kết thúc lấy từ 4×, tránh cộng trùng khi thống kê toàn bộ lượt đo.
+
+### Đo trên máy Linux dùng Xorg ảo
+
+Giữ nguyên phiên desktop khi đo trên màn hình thật. Với máy CI đã cấu hình driver `dummy` cho Xorg, hãy chạy Xorg và Chromium trong cùng một phiên shell và cùng IPC namespace. Khi đó trình duyệt có thể dùng MIT-SHM để chuyển khung hình. Nếu chỉ dùng chung socket X11, trình duyệt có thể phải sao chép toàn bộ khung qua socket. `xdpyinfo` chỉ xác nhận máy chủ có hỗ trợ MIT-SHM. Để kiểm tra việc sử dụng thực tế, xem `ipcs -m` trong cùng phiên khi Chromium đang chạy và đối chiếu kích thước vùng nhớ với cửa sổ, cột `nattch` từ 2 trở lên.
+
+Ví dụ sau dùng màn hình ảo riêng `:89` khi số này còn trống và server demo đã chạy ở cổng 8765. Kiểm tra dòng có dấu `*` của `xrandr` để ghi nhận tần số đang dùng. Dùng thư mục kết quả mới cho mỗi lượt.
+
+```bash
+(
+  set -eu
+  umask 077
+  tmp=$(mktemp -d)
+  export DISPLAY=:89 XAUTHORITY="$tmp/auth"
+  touch "$XAUTHORITY"
+  xauth add "$DISPLAY" . "$(mcookie)"
+  Xorg "$DISPLAY" -nolisten tcp -noreset -auth "$XAUTHORITY" >"$tmp/xorg.log" 2>&1 &
+  server=$!
+  trap 'kill "$server" 2>/dev/null || true' EXIT
+  for i in {1..50}; do
+    kill -0 "$server"
+    if xrandr --current >"$tmp/modes" 2>/dev/null; then break; fi
+    sleep .1
+  done
+  grep '[*]' "$tmp/modes"
+  uv run --with playwright python tests/measure_graphic.py --port 8765 \
+    --mode synchronized --output "$tmp/synchronized"
+  echo "$tmp/synchronized"
+)
+```
+
+Nếu ổ đĩa của máy ảo có độ trễ cao và `/dev/shm` còn nhiều dung lượng, có thể đặt `TMPDIR=/dev/shm` cho tiến trình chạy demo hoặc benchmark. Python sẽ tạo profile Chromium tạm trên RAM. Kiểm tra trước bằng `df -h /dev/shm`, đặc biệt trong container có vùng nhớ chung nhỏ. Thư mục này tự xóa khi đóng cửa sổ. Đây là tùy chọn riêng với MIT-SHM. Ghi lại vị trí profile và giữ nguyên khi so sánh hai phiên bản.
+
+Ghi lại tần số, viewport, DPR, chế độ dựng hình và cấu hình bộ nhớ khi so hai phiên. FPS tính từ tất cả khoảng cách giữa các callback `requestAnimationFrame`. Kiểm tra thêm `max_ms` và `over_25_ms` để nhận ra các khung trễ ngay cả khi FPS trung bình cao.
 
 ### Kết quả trên máy Cloud Linux
 
