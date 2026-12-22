@@ -186,3 +186,34 @@ test("only Reality can move a lone Red without invalidating the obstacle layer",
     assert.equal(realm.floorDirty, true);
   }
 });
+
+test("Dream reuses its native fade and draws all 28 stars until it settles", () => {
+  const realm = Object.assign(Object.create(Realm.prototype), {
+    show: { ended: true }, shade: {}, w: 630, h: 562,
+  });
+  const fades = [];
+  let stars = 0;
+  const context = {
+    globalAlpha: 1,
+    save() { this.savedAlpha = this.globalAlpha; },
+    restore() { this.globalAlpha = this.savedAlpha; },
+    resetTransform() {},
+    drawImage(image, ...args) {
+      assert.equal(image, realm.shade);
+      assert.deepEqual(args, [0, 0]);
+      fades.push(this.globalAlpha);
+    },
+    beginPath() {}, moveTo() {}, lineTo() {}, closePath() {},
+    fill() {
+      assert.equal(this.globalAlpha, 1);
+      stars++;
+    },
+  };
+  for (const time of [0, 650, 1299, 1300]) {
+    stars = 0;
+    realm.finale(context, time, false, false);
+    assert.equal(stars, time < 1300 ? 28 : 0);
+    assert.equal(realm.settled, time >= 1300);
+  }
+  assert.deepEqual(fades, [0, .5, 1299 / 1300, 1]);
+});
