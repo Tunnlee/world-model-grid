@@ -168,14 +168,15 @@ export class Realm {
     this.frontContext = null;
     if (this.dream) {
       // Only opacity varies across the 1.3 s finale. Bake the gradient in
-      // backing pixels once, including the fractional last row.
+      // backing pixels once, including the fractional edges.
       this.shade ??= document.createElement("canvas");
-      const height = h * .72 * this.actors.getTransform().a;
+      const scale = this.actors.getTransform().a;
+      const height = h * .72 * scale;
       this.shade.width = this.back.width;
       this.shade.height = Math.ceil(height);
       const shade = this.shade.getContext("2d");
       shade.fillStyle = gradient(shade, 0, 0, 0, height, "#17152fd9", "#1c134300");
-      shade.fillRect(0, 0, this.shade.width, height);
+      shade.fillRect(0, 0, w * scale, height);
     }
     this.show.resize(this.actors, w, h, overhead);
     this.settled = false;
