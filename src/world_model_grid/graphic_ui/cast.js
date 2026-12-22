@@ -54,7 +54,10 @@ export function pairs(keys) {
 }
 
 function puppet(sprite, size, dream, red) {
-  const node = document.createElement("canvas");
+  // Each projected puppet is immutable. All moving pieces and all six
+  // fragments can sample the same bitmap without rechecking a live canvas.
+  const node = typeof OffscreenCanvas !== "undefined" && OffscreenCanvas.prototype.transferToImageBitmap
+    ? new OffscreenCanvas(1, 1) : document.createElement("canvas");
   const side = size * 1.16;
   const c = fit(node, side, side),
     mid = side / 2;
@@ -71,7 +74,7 @@ function puppet(sprite, size, dream, red) {
     c.shadowBlur = 3;
   }
   c.drawImage(sprite, mid - w / 2, side - h, w, h);
-  return node;
+  return node.transferToImageBitmap?.() ?? node;
 }
 
 function paintContact(c, at, sprite, dream, red) {
@@ -174,6 +177,8 @@ export class Realm {
     table(fit(this.board, w, h), this.projection, this.dream, this.panorama);
     this.pieces.replaceChildren();
     this.entities.clear();
+    // Resizing discards every old piece and cancels all active dissolves.
+    if (this.art) for (const { node } of this.art.values()) node.close?.();
     this.art = new Map();
     this.rebuild();
     if (this.dream) this.mark(this.diff, false);
