@@ -49,7 +49,7 @@
 
 I want the agent to develop its own model of the environment it lives in. The agent can then use this model to predict the consequences of its actions and learn how to act within its own predicted environment.
 
-One question I want to explore is how long an agent that has learned to survive in its own imagined environment can survive in the real one.
+If the agent learns to survive in the world it imagines, how long will it survive when I put it back in the real one?
 
 This project is inspired by David Ha and Jürgen Schmidhuber's *World Models* (2018).
 
@@ -124,7 +124,7 @@ I use Weights & Biases to monitor the training process and store checkpoints. If
 
 Commands that load checkpoints from W&B artifacts require an internet connection, authentication, and access to the corresponding artifacts.
 
-> Datasets and `.pth` checkpoints are not stored directly in Git.
+> I keep datasets and `.pth` checkpoints outside Git. If you already have the [three matching checkpoints](docs/graphic-demo.md#checkpoints), you can skip ahead to [Running the Demo](#running-the-demo).
 
 ## <img src="docs/images/fold/icon-data.svg" width="31" alt="">Data Collection
 
@@ -227,7 +227,7 @@ Training and validation losses are logged separately on W&B as `train/avg_loss` 
 
 ## <img src="docs/images/fold/icon-memory.svg" width="31" alt="">Model M
 
-Once we have a representation of an observation, the next step is to learn how that representation changes when the agent takes an action.
+Model V gives me a latent representation of the current observation. My next question is what happens to that latent vector when the agent takes a step. This is what I want Model M to learn.
 
 Model M receives a 16-dimensional latent vector concatenated with a 4-dimensional one-hot action. This 20-dimensional input passes through a shared backbone with three hidden layers of 128, 256, and 128 dimensions. From the shared representation, three separate heads predict the latent delta, reward, and termination logit.
 
@@ -338,7 +338,7 @@ This command currently uses the `model-m-single:v3` artifact from the `World-mod
 
 > The current results only reflect the Controller's ability to achieve rewards in the environment predicted by Model M. Since Model M is not the real environment, a Controller that achieves a high score during dream training may not survive equally well when placed in `GridEnv8x8`.
 
-I plan to implement this evaluation in `evaluate.py`.
+I plan to evaluate how long the Controller survives across multiple episodes in [`evaluate.py`](src/world_model_grid/evaluate.py). The file is still a placeholder.
 
 **[Controller baseline report](docs/experiments/controller/README.md)** &nbsp; · &nbsp; [↑ Top](#page-top)
 
@@ -346,7 +346,7 @@ I plan to implement this evaluation in `evaluate.py`.
 
 > *The Midnight Fold · World Model Grid*
 
-During training, I mainly observe the models through losses, metrics, and plots on W&B. However, when working with a world model, I also want to see the environment that the agent is imagining. What does that environment look like after 25 consecutive predictions?
+Before averaging survival times across episodes, I wanted to watch a single episode unfold. As I followed the losses and metrics on W&B, I kept coming back to one question. What does the world look like to the agent after 25 consecutive predictions?
 
 In the demo, Red represents the agent and the Piggies represent the obstacles. The obstacles in `GridEnv8x8` stay in the same cells throughout an episode. So why would a Piggy suddenly appear in a cell that was empty a few steps ago?
 
@@ -438,9 +438,9 @@ The Python tests cover the simulation, API, launcher, and frame statistics. The 
 
 ## <img src="docs/images/fold/icon-results.svg" width="31" alt="">Experiment Logs
 
-Throughout the development of this project, I have conducted multiple training runs with changes to the model architecture, class weights, and training pipelines.
+When I see an extra Piggy in Dream, I want to know when it first appeared. [Research View](docs/graphic-demo.md#reading-the-discrepancy-in-synchronized-mode) shows how many cells differ at each step. To follow one particular cell, I can press **Replay** and use **Step** in Synchronized mode.
 
-I keep these reports so that I can compare different versions, understand the reasons behind each change, and revisit problems that have not yet been resolved.
+If that cell already differs at step 0, I can go back to the reconstructions from Model V. For later steps, I also need to look at the predictions from Model M. I kept the reports below so I could compare the results each time I changed the model architecture, class weights, or training procedure.
 
 1. [Model V v1 — Obstacle class weight, Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
 2. [Model V v2 — Training experiments](docs/experiments/model_v%20v2/README.md)
@@ -451,9 +451,9 @@ I also kept [my day-by-day notes](NOTES.md), starting from the day I learned how
 
 ## <img src="docs/images/fold/icon-future.svg" width="31" alt="">Future Work
 
-One problem I noticed when using Model M is that the model has to repeatedly predict information that does not change throughout an episode.
+There is one thing I keep wondering about when I look at the two maps in [Synchronized mode](#synchronized). If the obstacles stay in the same cells throughout an episode, why does Model M have to predict the map all over again at every step?
 
-In the current environment, the obstacle map is static. However, since the agent's position and the obstacle map are compressed into the same latent vector, every time Model M predicts the next state, it is also indirectly predicting the map again.
+Model V compresses the agent's position and the obstacle map into the same latent vector. Every time Model M predicts the next latent state, it is also indirectly predicting the map again.
 
 Over multiple rollout steps, even information that should remain unchanged can be affected by prediction errors.
 
@@ -506,13 +506,15 @@ The current grid environment is my first step toward exploring this problem.
 
 ## <img src="docs/images/fold/icon-ai.svg" width="31" alt="">AI Use
 
-I designed and implemented the core machine learning components of this project myself while learning about World Models and Reinforcement Learning. These include Model V, Model M, the Controller, and their corresponding training pipelines.
+I started this project to learn about World Models and Reinforcement Learning. That is why I designed and implemented [Model V](src/world_model_grid/model_v.py), [Model M](src/world_model_grid/model_m.py), the [Controller](src/world_model_grid/dream_train.py), and their training pipelines myself.
 
-Throughout the project, I use AI to help me understand concepts, discuss model architectures, debug code, and analyze tensor shapes and operations. I also use AI to help me write the README and docstrings, which I then revise myself. Codex also helped me prepare the English version of the documentation from my draft.
+As I worked on the code, I used AI to discuss model architectures, work through concepts I was still unsure about, and debug my implementation. For example, when I had trouble picturing how the shape of a tensor would change, I would go through the operations one at a time with AI.
 
-The Reality & Dream graphical interface is primarily implemented by OpenAI Codex based on my specifications, functional requirements, design direction, and feedback throughout the development process.
+For [Reality & Dream](#reality--dream), I decided what I wanted to observe, how to compare the two worlds, and how I wanted the interface to look. OpenAI Codex implemented most of the interface based on my specifications and feedback over several iterations. I used OpenAI ImageGen for the [background illustration](docs/graphic-demo.md#images-and-audio).
 
-I chose this division of work because the main purpose of this project is to learn about World Models and Reinforcement Learning.
+I also use AI to help me write the README and docstrings, which I then read through and revise myself. Codex helped me prepare the English documentation from my draft.
+
+When I was working on the layout of the README, I wanted readers to recognize *The Midnight Fold* even before they opened the demo. Codex brought the clock from Reality, the moon from Dream, and the paper birds into the [cover illustration](docs/images/fold/world-model-grid.svg). It also designed the section icons, redrew the [architecture diagrams](#overview), and organized the table of contents and the links between experiment reports in both languages.
 
 ## <img src="docs/images/fold/icon-files.svg" width="31" alt="">Project Structure
 
@@ -530,6 +532,8 @@ world-model-grid/
 │       ├── graphic.py
 │       └── graphic_ui/
 ├── graphic.py
+├── assets/
+│   └── sprites/
 ├── tests/
 │   ├── graphic_ui.test.mjs
 │   ├── measure_graphic.py
@@ -541,9 +545,13 @@ world-model-grid/
 │   ├── experiments/
 │   ├── archive/
 │   ├── images/
+│   │   └── fold/
 │   └── graphic-demo.md
 ├── data/
 ├── weights/
+├── results/
+├── pyproject.toml
+├── uv.lock
 ├── CHECKPOINT.md
 ├── NOTES.md
 └── README.md

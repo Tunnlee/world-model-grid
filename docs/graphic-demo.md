@@ -128,6 +128,8 @@ The golden light flows steadily along the Reality side of the river. The branche
 
 **P(terminate)** is the sigmoid of the logit Model M predicted for the action just taken. Reality uses the encoding of its observation before the action. Dream uses its rollout latent before the action. At step 0, neither side has taken an action yet. The warning above each board refers to the next action. The status label shows the outcome in the environment or the prediction in Dream.
 
+One detail matters when comparing the [demo](../src/world_model_grid/graphic.py) with [Controller training](../src/world_model_grid/dream_train.py). Dream terminates when `logit > 0`. During CEM training, `logit >= 0` stops subsequent rewards from counting. The two rules differ only when the logit is exactly zero.
+
 ## <img src="images/fold/icon-grid.svg" width="31" alt="">Images and audio
 
 `assets/sprites/` supports PNG, JPEG, and WebP. The demo looks for each pair of names in order, preferring `bird` over `red`, `pig` over `pig3`, `pig-crown` over `pig1`, and `pig-helmet` over `pig2`. You can also pass `--bird-image`, `--obstacle-image`, and `--cutout-sprites`.
@@ -135,6 +137,8 @@ The golden light flows steadily along the Reality side of the river. The branche
 Select **Sprites** to replace individual images in the current window. The images stay in the browser. If you have already removed the background, you can turn off the cutout option. With the same seed and cell, both worlds use the same Piggy variant.
 
 The four existing local images belong to their respective owners. The repository has no record of permission to redistribute them. The demo uses their original paths. The background, `panorama.webp`, is an original illustration generated for this demo with OpenAI ImageGen. Canvas, CSS, and SVG draw the boards, animations, icons, and effects. Web Audio synthesizes the sound locally. See the [DejaVu font license](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt).
+
+I describe how I used AI to build the interface and illustrate the README in [AI Use](../README.md#ai-use).
 
 ## <img src="images/fold/icon-results.svg" width="31" alt="">Testing the demo
 
