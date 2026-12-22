@@ -1,10 +1,10 @@
 # The Midnight Fold
 
-`uv run graphic.py` mở cửa sổ desktop 2D để quan sát một Controller trên hai grid 8×8. Trên mặt bàn đá trong The Reverie, Reality hiển thị observation của `GridEnv8x8`. Bên kia dòng sông thời gian, Golden Hour phản chiếu kết quả Model V decode từ latent của Dream. Số chim và vật cản có thể khác nhau ngay từ bước 0.
+`uv run graphic.py` mở trình duyệt mặc định để quan sát một Controller trên hai grid 8×8. Trên mặt bàn đá trong The Reverie, Reality hiển thị observation của `GridEnv8x8`. Bên kia dòng sông thời gian, Golden Hour phản chiếu kết quả Model V decode từ latent của Dream. Số chim và vật cản có thể khác nhau ngay từ bước 0.
 
 ## Chuẩn bị checkpoint
 
-Cài dependencies một lần khi có mạng. Trên Linux, demo ưu tiên Chromium hoặc Chrome ở chế độ cửa sổ ứng dụng với profile tạm riêng. Nếu thiếu trình duyệt, pywebview dùng Qt WebEngine. Windows ưu tiên Chrome ở chế độ cửa sổ ứng dụng và dùng WebView2 dự phòng. macOS dùng WKWebView. Cài sẵn runtime tương ứng trên máy.
+Cài dependencies một lần khi có mạng. Chọn trình duyệt mặc định trong cài đặt hệ điều hành. Trên Windows, demo dùng ứng dụng được chọn để mở liên kết HTTP.
 
 ```bash
 uv sync --locked
@@ -32,7 +32,10 @@ uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-controller
 uv run graphic.py
 ```
 
-Trên Windows, dòng `Chrome App Mode` trong terminal cho biết demo đang mở Chrome với hồ sơ tạm riêng. Nếu Chrome thiếu hoặc không khởi động được, terminal sẽ in `WebView2`. Để so sánh với Chrome dùng hồ sơ cá nhân, chạy `uv run graphic.py --serve` rồi mở địa chỉ in trong terminal.
+Lệnh trên tự mở URL của demo. Nếu trình duyệt chưa hiện, mở URL được in trong terminal. Giữ terminal chạy trong lúc sử dụng. Đóng tab vẫn giữ server hoạt động, nhấn Ctrl+C trong terminal để dừng.
+
+- `uv run graphic.py --serve` chỉ chạy server để tự mở liên kết.
+- `uv run graphic.py --desktop` mở cửa sổ riêng và dừng server khi đóng cửa sổ đó. Chỉ chế độ này ưu tiên Chrome trên Windows hoặc Chromium trên Linux và có thể chuyển sang pywebview (WebView2 trên Windows, Qt trên Linux, WKWebView trên macOS).
 
 Mặc định dùng seed 42 và Model M single. Để so sánh với bản rollout, chọn tệp riêng.
 
@@ -43,7 +46,7 @@ uv run graphic.py --serve --port 8765
 
 Có thể đổi đường dẫn bằng `--model-v`, `--model-m` và `--controller`. Hai model dùng key `model`, Controller dùng `best_w` và `best_b`. Kiểm tra tên file thực sau khi tải. Không cần đăng nhập W&B lúc chạy. Giữ checkpoint ngoài Git.
 
-Cửa sổ dùng server ở `127.0.0.1`, ưu tiên cổng 8765 và tự chọn cổng trống khi cổng mặc định đã bận. Đóng cửa sổ sẽ dừng server. Với `--serve`, mở địa chỉ in ra trong terminal và dừng bằng Ctrl+C.
+Demo dùng server ở `127.0.0.1`, ưu tiên cổng 8765 và tự chọn cổng trống khi cổng mặc định đã bận.
 
 ## Quan sát hai episode
 

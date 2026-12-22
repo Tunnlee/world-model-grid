@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import webbrowser
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -424,6 +425,20 @@ def open_window(url):
     webview.start(gui=gui, private_mode=True)
 
 
+def open_default_browser(url):
+    try:
+        if sys.platform == "win32":
+            # Let Windows resolve the user's HTTP association, including an
+            # existing browser session. Never fall through to an embedded view.
+            os.startfile(url)
+            return
+        if webbrowser.open_new_tab(url):
+            return
+    except (OSError, webbrowser.Error) as exc:
+        print(f"Could not open the default browser: {exc}", file=sys.stderr)
+    print(f"Open this URL in your browser: {url}", file=sys.stderr, flush=True)
+
+
 def run_desktop(server, url):
     worker = Thread(
         target=server.serve_forever,
@@ -450,10 +465,16 @@ def main():
         "--device", default="cuda" if torch.cuda.is_available() else "cpu"
     )
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument(
+    launch = parser.add_mutually_exclusive_group()
+    launch.add_argument(
         "--serve",
         action="store_true",
-        help="Serve the interface without opening a desktop window.",
+        help="Print the server URL without opening the default browser.",
+    )
+    launch.add_argument(
+        "--desktop",
+        action="store_true",
+        help="Open the dedicated app window instead of the default browser.",
     )
     parser.add_argument(
         "--port",
@@ -470,7 +491,7 @@ def main():
     args = parser.parse_args()
 
     if not args.serve and args.host != "127.0.0.1":
-        parser.error("Desktop mode uses the 127.0.0.1 loopback interface.")
+        parser.error("Use --serve to bind to a host other than 127.0.0.1.")
     sprites = {}
     auto_cutouts = []
     extensions = (".png", ".jpg", ".jpeg", ".webp")
@@ -526,11 +547,15 @@ def main():
     with server:
         url = f"http://{args.host}:{server.server_port}"
         try:
-            if args.serve:
-                print(f"World Model Grid · {url}", flush=True)
-                server.serve_forever()
-            else:
+            if args.desktop:
                 run_desktop(server, url)
+            else:
+                print(f"World Model Grid · {url} · Ctrl+C to stop", flush=True)
+                if not args.serve:
+                    # The socket is already listening. Some browser launchers
+                    # block until the tab closes, so serve on the main thread.
+                    Thread(target=open_default_browser, args=(url,), daemon=True).start()
+                server.serve_forever()
         except FileNotFoundError as exc:
             parser.error(str(exc))
         except KeyboardInterrupt:

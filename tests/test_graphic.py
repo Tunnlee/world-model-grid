@@ -157,6 +157,71 @@ def test_independent_actions_diverge_after_shared_start():
     assert second["dream"]["action"] == config.ACTION_LEFT
 
 
+def test_windows_uses_http_association(monkeypatch):
+    from world_model_grid import graphic
+
+    opened = []
+    monkeypatch.setattr(graphic.sys, "platform", "win32")
+    monkeypatch.setattr(graphic.os, "startfile", opened.append, raising=False)
+    monkeypatch.setattr(graphic.webbrowser, "open_new_tab", lambda url: pytest.fail(url))
+    url = "http://127.0.0.1:52012"
+    graphic.open_default_browser(url)
+    assert opened == [url]
+
+
+@pytest.mark.parametrize("blocked", [False, True])
+def test_failed_browser_launch_prints_manual_url(monkeypatch, capsys, blocked):
+    from world_model_grid import graphic
+
+    def launch(url):
+        if blocked:
+            raise OSError("blocked")
+        return False
+
+    monkeypatch.setattr(graphic.sys, "platform", "linux")
+    monkeypatch.setattr(graphic.webbrowser, "open_new_tab", launch)
+    graphic.open_default_browser("http://127.0.0.1:8765")
+    assert "http://127.0.0.1:8765" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("option", ["", "--serve", "--desktop"])
+def test_main_launch_modes_use_bound_port(monkeypatch, option):
+    from threading import Event
+
+    from world_model_grid import graphic
+
+    sim, models = make_sim()
+    calls = []
+    opened = Event()
+
+    def open_tab(url):
+        calls.append(("browser", url))
+        opened.set()
+
+    def serve():
+        if not option:
+            assert opened.wait(2)
+        calls.append(("serve", None))
+
+    with server_for(sim, "127.0.0.1", 0) as server:
+        url = f"http://127.0.0.1:{server.server_port}"
+        argv = ["graphic.py", "--port", "0"]
+        if option:
+            argv.append(option)
+        monkeypatch.setattr(sys, "argv", argv)
+        monkeypatch.setattr(graphic, "load_models", lambda args: models)
+        monkeypatch.setattr(graphic, "server_for", lambda *args: server)
+        monkeypatch.setattr(server, "serve_forever", serve)
+        monkeypatch.setattr(graphic, "open_default_browser", open_tab)
+        monkeypatch.setattr(graphic, "run_desktop", lambda srv, u: calls.append(("desktop", u)))
+        graphic.main()
+        assert calls == {
+            "": [("browser", url), ("serve", None)],
+            "--serve": [("serve", None)],
+            "--desktop": [("desktop", url)],
+        }[option]
+
+
 def test_desktop_loop_owns_backend_lifetime(monkeypatch):
     sim, _ = make_sim()
     visited = []
@@ -168,7 +233,7 @@ def test_desktop_loop_owns_backend_lifetime(monkeypatch):
         with urlopen(visited[0] + "/api/state", timeout=2) as response:
             assert response.status == 200
 
-    monkeypatch.setattr("world_model_grid.graphic.shutil.which", lambda _: None)
+    monkeypatch.setattr("world_model_grid.graphic.app_browser", lambda: None)
     monkeypatch.setitem(
         sys.modules,
         "webview",

@@ -343,9 +343,9 @@ Sau khi chuẩn bị đầy đủ checkpoint, có thể khởi chạy demo bằn
 uv run graphic.py
 ```
 
-Demo có thể chạy offline sau bước chuẩn bị. Khi đóng cửa sổ desktop, cả demo và localhost server đều được dừng.
+Demo có thể chạy offline sau bước chuẩn bị. Lệnh trên mở trình duyệt mặc định. Giữ terminal đang chạy và nhấn Ctrl+C để dừng server. Dùng `uv run graphic.py --desktop` nếu muốn cửa sổ ứng dụng riêng.
 
-Nếu muốn kiểm tra giao diện trực tiếp trên trình duyệt:
+Để tự mở URL trong terminal, dùng lệnh sau.
 
 ```bash
 uv run graphic.py --serve

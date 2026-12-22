@@ -1,6 +1,8 @@
 # Làm tiếp · Reality & Dream
 
-**Windows · Chrome App Mode** — Từ `b6f25f4`, lệnh `uv run graphic.py` ưu tiên Chrome với cửa sổ và hồ sơ tạm riêng. WebView2 vẫn là phương án dự phòng. Cách chạy `--serve` không đổi. Người dùng ghi nhận Chrome mở trực tiếp mượt hơn khi chạy cùng server. Chưa đo FPS của cửa sổ Chrome App Mode trên Windows. Đã qua 40 test Python và 9 test JavaScript trên Linux, gồm kiểm thử giả lập đường dẫn cài đặt, registry và lỗi khởi động Windows. Giao diện, mô phỏng và tài nguyên không đổi. Các kết quả benchmark Linux bên dưới thuộc mốc bàn giao trước.
+**Khởi động hiện tại** — `uv run graphic.py` tự mở trình duyệt mặc định của hệ điều hành. Trên Windows dùng liên kết HTTP qua `os.startfile`. Đóng tab vẫn giữ server, Ctrl+C trong terminal để dừng. `--serve` chỉ in URL và chạy server. Cửa sổ Chrome App Mode và pywebview chỉ còn ở `--desktop`.
+
+**Kiểm tra** — 46 test Python và 9 test JavaScript đạt. Đã kiểm tra URL cổng động, cả hai chế độ trong Chromium trên Linux, server sau khi đóng tab và Ctrl+C. Kiểm thử Windows mô phỏng lời gọi hệ điều hành. Chưa đo FPS trên Windows. Giao diện, mô phỏng và tài nguyên không đổi. Các kết quả benchmark Linux bên dưới thuộc mốc bàn giao trước.
 
 **Bản bàn giao trước trên graphic-demo** — [23cb816](https://github.com/Tunnlee/world-model-grid/commit/23cb8168306d92abe75b9e46afe7826f31afbb3d) bổ sung công cụ kiểm tra dữ liệu benchmark. Mã chạy, tài nguyên, độ phân giải, hiệu ứng, logic mô phỏng và phép đo giữ nguyên từ d7397b6. Giữ main ở 721b2e7.
 
