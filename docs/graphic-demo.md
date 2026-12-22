@@ -131,6 +131,8 @@ Ví dụ sau dùng màn hình ảo riêng `:89` khi số này còn trống và s
 )
 ```
 
+Nếu ổ đĩa của máy ảo có độ trễ cao và `/dev/shm` còn nhiều dung lượng, có thể đặt `TMPDIR=/dev/shm` cho tiến trình chạy demo hoặc benchmark. Python sẽ tạo profile Chromium tạm trên RAM. Kiểm tra trước bằng `df -h /dev/shm`, đặc biệt trong container có vùng nhớ chung nhỏ. Thư mục này tự xóa khi đóng cửa sổ. Đây là tùy chọn riêng với MIT-SHM. Ghi lại vị trí profile và giữ nguyên khi so sánh hai phiên bản.
+
 Ghi lại tần số, viewport, DPR, chế độ dựng hình và cấu hình bộ nhớ khi so hai phiên. FPS tính từ tất cả khoảng cách giữa các callback `requestAnimationFrame`. Kiểm tra thêm `max_ms` và `over_25_ms` để nhận ra các khung trễ ngay cả khi FPS trung bình cao.
 
 ### Kết quả trên máy Cloud Linux

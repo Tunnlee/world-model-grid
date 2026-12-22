@@ -332,6 +332,9 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
                 self.send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
         def log_message(self, format, *args):
+            # Closing an idle keep-alive socket is normal during a pause.
+            if args and isinstance(args[0], TimeoutError) and self.close_connection is False:
+                return
             if args and str(args[0]).startswith(("GET /api/", "POST /api/")):
                 return
             super().log_message(format, *args)
