@@ -125,10 +125,11 @@ test("overlapping dissolves retain per-step opacity, rotation and DPR at 4×", (
   const at = projection.cell(9);
   const side = at.size * 1.16;
   const [opacity, a, b, , d, x, y] = calls[0];
-  assert.equal(opacity, .82);
-  assert.equal(a, 1.25);
+  // The easing lookup approximates its endpoints by bisection.
+  assert.ok(Math.abs(opacity - .82) < 1e-8);
+  assert.ok(Math.abs(a - 1.25) < 1e-8);
   assert.equal(d, a);
-  assert.equal(Math.abs(b), 0);
+  assert.ok(Math.abs(b) < 1e-8);
   assert.ok(Math.abs(x - 1.25 * (at.x - side / 3)) < 1e-8);
   assert.ok(Math.abs(y - 1.25 * (at.foot - side / 2)) < 1e-8);
   assert.deepEqual(calls[6].slice(0, 5), calls[0].slice(0, 5));
