@@ -207,11 +207,9 @@ section {
   position: relative;
   background: #09161e;
   --ink: #96e5cc;
-  --shade: #09161e;
 }
 #dream {
   --ink: #e2bbff;
-  --shade: #191329;
   background: #191329;
 }
 .stage {
@@ -226,17 +224,13 @@ section {
 #dream .stage {
   --bank: right;
 }
-.stage::before,
-.stage::after {
+.stage::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: url(/panorama.webp) var(--bank) top/200% 74% no-repeat;
   mask-image: linear-gradient(black 41%, transparent 48%);
-}
-.stage::after {
-  background: linear-gradient(transparent 88%, var(--shade));
 }
 .flourish,
 .table,
@@ -246,7 +240,6 @@ section {
   position: absolute;
   pointer-events: none;
 }
-.pieces,
 .table,
 .flourish,
 #fold canvas {
@@ -687,6 +680,15 @@ dialog label {
   content: "✦  ";
 }
 
+/* Children are positioned in stage pixels. A point at the stage origin
+   keeps the compositor bounds tight around actual bubbles and badges. */
+.pieces, .badges {
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+}
 .pieces {
   isolation: isolate;
 }
@@ -890,7 +892,7 @@ dd[data-sign="positive"] { color: #b2ebd1; }
   background: #ffe6b5;
   box-shadow: 0 0 8px #ffb59e;
 }
-.badges { position: absolute; inset: 0; pointer-events: none; }
+.badges { position: absolute; pointer-events: none; }
 .badges i {
   position: absolute;
   display: grid;

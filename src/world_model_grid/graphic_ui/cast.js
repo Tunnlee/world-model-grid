@@ -245,7 +245,7 @@ export class Realm {
       this.entities,
       ([k, e]) => (e.red ? "Red" : "Pig") + " at " + (k >> 3) + ", " + (k % 8),
     );
-    this.pieces.setAttribute("aria-label", labels.join(". ") || "Empty board");
+    this.back.setAttribute("aria-label", labels.join(". ") || "Empty board");
     this.utterance = "";
   }
 
