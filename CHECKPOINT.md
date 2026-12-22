@@ -1,6 +1,8 @@
 # Làm tiếp · Reality & Dream
 
-**Bản bàn giao trên graphic-demo** — [23cb816](https://github.com/Tunnlee/world-model-grid/commit/23cb8168306d92abe75b9e46afe7826f31afbb3d) bổ sung công cụ kiểm tra dữ liệu benchmark. Mã chạy, tài nguyên, độ phân giải, hiệu ứng, logic mô phỏng và phép đo giữ nguyên từ d7397b6. Giữ main ở 721b2e7.
+**Windows · Chrome App Mode** — Từ `b6f25f4`, lệnh `uv run graphic.py` ưu tiên Chrome với cửa sổ và hồ sơ tạm riêng. WebView2 vẫn là phương án dự phòng. Cách chạy `--serve` không đổi. Người dùng ghi nhận Chrome mở trực tiếp mượt hơn khi chạy cùng server. Chưa đo FPS của cửa sổ Chrome App Mode trên Windows. Đã qua 40 test Python và 9 test JavaScript trên Linux, gồm kiểm thử giả lập đường dẫn cài đặt, registry và lỗi khởi động Windows. Giao diện, mô phỏng và tài nguyên không đổi. Các kết quả benchmark Linux bên dưới thuộc mốc bàn giao trước.
+
+**Bản bàn giao trước trên graphic-demo** — [23cb816](https://github.com/Tunnlee/world-model-grid/commit/23cb8168306d92abe75b9e46afe7826f31afbb3d) bổ sung công cụ kiểm tra dữ liệu benchmark. Mã chạy, tài nguyên, độ phân giải, hiệu ứng, logic mô phỏng và phép đo giữ nguyên từ d7397b6. Giữ main ở 721b2e7.
 
 **Kiểm tra bàn giao** — 33/33 test Python, 9/9 test JavaScript. Chromium đã chạy qua cả Independent và Synchronized, reset, kết thúc Dream ở bước 11 và 12 với trọng số khởi tạo, chuyển phép chiếu, lớp sai lệch, Research View, giảm chuyển động và tải lại trang. Kịch bản kiểm tra giao diện bước 25 dùng dữ liệu kiểm thử riêng. Chưa đạt 60 FPS ổn định ở mọi pha. Đã hoàn tất cả hai bộ nghiệm thu. Kết quả từng pha ở dưới.
 
