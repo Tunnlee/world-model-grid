@@ -1,10 +1,14 @@
 # Làm tiếp · Reality & Dream
 
-**Điểm dừng** — `graphic-demo`, mã đã đo [d7397b6](https://github.com/Tunnlee/world-model-grid/commit/d7397b6cb036bfa4ebef766c288b44a47bde0dcd). Đã push nhánh này. `main` đang ở `721b2e7`, chưa nhận loạt tối ưu mới. Kiểm tra `git status -sb` và `git log -3 --oneline` trước khi tiếp tục.
+**Bản bàn giao trên graphic-demo** — [23cb816](https://github.com/Tunnlee/world-model-grid/commit/23cb8168306d92abe75b9e46afe7826f31afbb3d) bổ sung công cụ kiểm tra dữ liệu benchmark. Mã chạy, tài nguyên, độ phân giải, hiệu ứng, logic mô phỏng và phép đo giữ nguyên từ d7397b6. Giữ main ở 721b2e7.
 
-**Mục tiêu còn mở** — 60 FPS ổn định trong mọi pha. Giữ panorama, bố cục Midnight Fold, DPR, chuyển động, mật độ hiệu ứng, hành vi Controller và cách đo. Không vẽ luân phiên hai thế giới. Chỉ so sánh sai lệch khi Synchronized còn cùng bước.
+**Kiểm tra bàn giao** — 33/33 test Python, 9/9 test JavaScript. Chromium đã chạy qua cả Independent và Synchronized, reset, kết thúc Dream ở bước 11 và 12 với trọng số khởi tạo, chuyển phép chiếu, lớp sai lệch, Research View, giảm chuyển động và tải lại trang. Kịch bản kiểm tra giao diện bước 25 dùng dữ liệu kiểm thử riêng. Chưa đạt 60 FPS ổn định ở mọi pha. Bảng bên dưới là lần nghiệm thu trước. Lượt kiểm tra cuối hai tần số đang chạy khi chốt mốc này.
 
-**Lần tới** — ưu tiên Synchronized 1× ở 60 Hz. Trên máy này đã quan sát renderer chờ CPU tới 25,8 ms cùng lúc tiến trình quan sát bị ngắt 52 ms. Một lần khác luồng ghép hình Viz bận khoảng 26 ms gần bước 12. Cần tách thời gian chờ CPU khỏi thời gian xử lý Viz và raster bằng trace Chromium quanh bước 12. Đối chiếu trên máy có GPU và màn hình 60 Hz thật khi có điều kiện. Không quy mọi lần trễ cho máy ảo. Đã thử ghim CPU và chuyển riêng dòng sông sang worker, chưa có lợi thế ổn định. Giữ bản vẽ hiện tại.
+**Đối chứng 60 Hz** — Synchronized chạy 00981da và d7397b6 theo thứ tự A B B A. Trên bốn cửa sổ độc lập, bản cũ đạt 59,405 FPS với 36/5.472 khoảng trên 25 ms, bản hiện tại 59,438 với 27/5.475. Independent 1× chạy B A A B A B B A đạt 58,286 và 57,828 FPS tương ứng. Chênh lệch đổi chiều theo lượt, chưa xác nhận regression. Trang trống chỉ đo rAF cũng gặp khoảng 116,6 ms khi tiến trình quan sát bị ngắt 112 ms. Có cả trễ xử lý, chờ CPU và gián đoạn môi trường.
+
+**Đã loại khỏi bản bàn giao** — worker, thay đổi cơ chế gửi canvas và thử đổi vùng cắt đèn. Phương án đèn sau cùng khớp 32/32 ảnh sau nhân alpha nhưng không xác nhận lợi ích độc lập với tải máy. Giữ các tối ưu đã kiểm tra dưới đây.
+
+**Chạy trên máy cá nhân** — giữ ba checkpoint đã huấn luyện trong `weights/`, chạy `uv run graphic.py`. Xem [hướng dẫn](docs/graphic-demo.md) để chuẩn bị trọng số và dùng chế độ server. Trọng số thử chưa huấn luyện nằm riêng trong gói tải về.
 
 - **Quan trọng** — Xorg và Chromium phải dùng chung IPC namespace để dùng được MIT-SHM. Ở cloud này hãy khởi động cả hai trong cùng lệnh shell như [hướng dẫn Xorg](docs/graphic-demo.md#đo-trên-máy-linux-dùng-xorg-ảo). Giữ Xorg riêng của demo, đừng chọn màn hình desktop của người dùng. Đã xác nhận hai vùng 6.804.000 byte với `nattch=2`. Tách Xorg sang lệnh khác từng làm Chromium phải sao chép khung qua socket. Vẫn giữ cùng màn hình ảo 1364×1024, cùng viewport và cùng cách tính FPS.
 - Chỉ benchmark pha chịu ảnh hưởng, ưu tiên 60 Hz. Chỉ dùng 120 Hz để chẩn đoán hoặc chạy cả hai bộ khi nghiệm thu cuối. Giữ mọi khoảng trễ. Commit từng mốc rồi kiểm tra. Push `graphic-demo` trước. Giữ lịch sử hai nhánh khi merge.
