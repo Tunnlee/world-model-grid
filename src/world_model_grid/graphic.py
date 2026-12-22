@@ -2,6 +2,7 @@ import argparse
 import errno
 import json
 import mimetypes
+import os
 import shutil
 import subprocess
 import sys
@@ -342,14 +343,49 @@ def server_for(simulation, host, port, sprites=None, cutout_sprites=None):
     return ThreadingHTTPServer((host, port), Handler)
 
 
-def open_window(url):
-    # A unique profile keeps the process separate from any existing browser.
-    if sys.platform == "linux":
+def app_browser():
+    if sys.platform == "win32":
+        # Chrome is usually absent from PATH. Check both per-machine and
+        # per-user installations without launching a shell or a file association.
+        for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+            root = os.environ.get(key)
+            if root:
+                chrome = Path(root) / "Google/Chrome/Application/chrome.exe"
+                if chrome.is_absolute() and chrome.is_file():
+                    return str(chrome)
+        # A custom installation may only be registered in App Paths.
+        import winreg
+
+        key = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe"
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try:
+                with winreg.OpenKey(hive, key) as entry:
+                    value, _ = winreg.QueryValueEx(entry, "")
+            except OSError:
+                continue
+            if isinstance(value, str):
+                chrome = Path(os.path.expandvars(value.strip('"')))
+                if chrome.is_absolute() and chrome.is_file():
+                    return str(chrome)
+    elif sys.platform == "linux":
         for name in ("chromium", "google-chrome", "chromium-browser"):
             browser = shutil.which(name)
-            if not browser:
-                continue
-            with tempfile.TemporaryDirectory(prefix="midnight-fold-") as profile:
+            if browser:
+                return browser
+    return None
+
+
+def open_window(url):
+    browser = app_browser()
+    if browser:
+        # A unique profile prevents handoff to an existing browser process.
+        # Wait for this app window so run_desktop keeps the local server alive.
+        with tempfile.TemporaryDirectory(
+            prefix="midnight-fold-", ignore_cleanup_errors=sys.platform == "win32"
+        ) as profile:
+            if sys.platform == "win32":
+                print("The Midnight Fold · Chrome App Mode", flush=True)
+            try:
                 result = subprocess.run(
                     [
                         browser,
@@ -359,15 +395,20 @@ def open_window(url):
                         "--disable-background-networking",
                         "--disable-component-update",
                         "--disable-sync",
+                        *(["--disable-background-mode"] if sys.platform == "win32" else []),
                         "--no-first-run",
                         "--no-default-browser-check",
                     ],
                     check=False,
                 )
+            except OSError as exc:
+                print(f"Could not start {browser}: {exc}", file=sys.stderr)
+            else:
                 if result.returncode == 0:
                     return
-                break
 
+    if sys.platform == "win32":
+        print("The Midnight Fold · WebView2", flush=True)
     import webview
 
     gui = {"linux": "qt", "win32": "edgechromium"}.get(sys.platform)

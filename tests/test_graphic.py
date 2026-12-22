@@ -210,6 +210,85 @@ def test_chromium_desktop_uses_disposable_app_profile(monkeypatch):
     assert not profiles[0].exists()
 
 
+@pytest.mark.parametrize("location", ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"])
+def test_windows_opens_chrome_with_private_app_profile(monkeypatch, tmp_path, location):
+    from pathlib import Path
+
+    from world_model_grid import graphic
+
+    root = tmp_path / "Chrome location"
+    browser = root / "Google/Chrome/Application/chrome.exe"
+    browser.parent.mkdir(parents=True)
+    browser.touch()
+    for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv(location, str(root))
+    monkeypatch.setattr(graphic.sys, "platform", "win32")
+    url = "http://127.0.0.1:49231"
+    profiles = []
+
+    def launch(command, check):
+        assert command[:2] == [str(browser), f"--app={url}"]
+        assert "--disable-background-mode" in command
+        path = Path(next(arg.split("=", 1)[1] for arg in command if arg.startswith("--user-data-dir=")))
+        assert path.is_dir()
+        profiles.append(path)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(graphic.subprocess, "run", launch)
+    graphic.open_window(url)
+    assert len(profiles) == 1 and not profiles[0].exists()
+
+
+def test_windows_finds_registered_chrome(monkeypatch, tmp_path):
+    from contextlib import nullcontext
+
+    from world_model_grid import graphic
+
+    exe = tmp_path / "chrome.exe"
+    exe.touch()
+    for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(graphic.sys, "platform", "win32")
+
+    def open_key(hive, path):
+        assert path.endswith(r"App Paths\chrome.exe")
+        if hive == 1:
+            raise FileNotFoundError
+        return nullcontext(hive)
+
+    registry = SimpleNamespace(
+        HKEY_CURRENT_USER=1, HKEY_LOCAL_MACHINE=2, OpenKey=open_key,
+        QueryValueEx=lambda entry, key: (f'"{exe}"', 1),
+    )
+    monkeypatch.setitem(sys.modules, "winreg", registry)
+    assert graphic.app_browser() == str(exe)
+
+
+@pytest.mark.parametrize("failure", ["missing", "blocked", "nonzero"])
+def test_windows_falls_back_to_webview2(monkeypatch, failure):
+    from world_model_grid import graphic
+
+    url = "http://127.0.0.1:49152"
+    calls = []
+
+    def launch(command, check):
+        assert failure != "missing"
+        if failure == "blocked":
+            raise PermissionError
+        return SimpleNamespace(returncode=1)
+
+    monkeypatch.setattr(graphic.sys, "platform", "win32")
+    monkeypatch.setattr(graphic, "app_browser", lambda: None if failure == "missing" else "chrome.exe")
+    monkeypatch.setattr(graphic.subprocess, "run", launch)
+    monkeypatch.setitem(sys.modules, "webview", SimpleNamespace(
+        create_window=lambda title, addr, **kw: calls.append(addr),
+        start=lambda **kw: calls.append(kw),
+    ))
+    graphic.open_window(url)
+    assert calls == [url, {"gui": "edgechromium", "private_mode": True}]
+
+
 def test_local_assets_are_served_without_exposing_other_files():
     from threading import Thread
     from urllib.error import HTTPError

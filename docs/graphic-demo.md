@@ -4,7 +4,7 @@
 
 ## Chuẩn bị checkpoint
 
-Cài dependencies một lần khi có mạng. Trên Linux, demo ưu tiên Chromium hoặc Chrome ở chế độ cửa sổ ứng dụng với profile tạm riêng. Nếu thiếu trình duyệt, pywebview dùng Qt WebEngine. Windows dùng WebView2, macOS dùng WKWebView. Cài sẵn runtime tương ứng trên máy.
+Cài dependencies một lần khi có mạng. Trên Linux, demo ưu tiên Chromium hoặc Chrome ở chế độ cửa sổ ứng dụng với profile tạm riêng. Nếu thiếu trình duyệt, pywebview dùng Qt WebEngine. Windows ưu tiên Chrome ở chế độ cửa sổ ứng dụng và dùng WebView2 dự phòng. macOS dùng WKWebView. Cài sẵn runtime tương ứng trên máy.
 
 ```bash
 uv sync --locked
@@ -31,6 +31,8 @@ uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-controller
 ```bash
 uv run graphic.py
 ```
+
+Trên Windows, dòng `Chrome App Mode` trong terminal cho biết demo đang mở Chrome với hồ sơ tạm riêng. Nếu Chrome thiếu hoặc không khởi động được, terminal sẽ in `WebView2`. Để so sánh với Chrome dùng hồ sơ cá nhân, chạy `uv run graphic.py --serve` rồi mở địa chỉ in trong terminal.
 
 Mặc định dùng seed 42 và Model M single. Để so sánh với bản rollout, chọn tệp riêng.
 
