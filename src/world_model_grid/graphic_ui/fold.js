@@ -247,6 +247,18 @@ export class Fold {
     ctx.clip();
     ctx.drawImage(this.still, -x, -y);
     this.dial = { dial, x, y };
+
+    // Only the vertical bank fades into the HUD. Apply its fixed mask at
+    // resize so the compositor can present both canvases without a mask pass.
+    if (!matchMedia("(max-width: 740px)").matches) {
+      const { width, height } = this.still;
+      base.save();
+      base.resetTransform();
+      base.globalCompositeOperation = "destination-in";
+      base.fillStyle = gradient(base, 0, height * .92, 0, height * .08, "#000", "#0000");
+      base.fillRect(0, 0, width, height);
+      base.restore();
+    }
     this.beacon = stamp(this.c, -10, -18, 20, 36, c => {
       glow(c, 0, 0, 10, "#ffd072ae", 1.8);
       spark(c, 0, 0, 7, pearl);
