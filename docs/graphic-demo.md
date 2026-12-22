@@ -45,12 +45,14 @@ mkdir -p weights
 | `model_m_single_parameters.pth` | `tunnlee-uit/World-model-grid-model-m/model-m-single:v3` |
 | `controller_parameters.pth` | `tunnlee-uit/World-model-grid-controller/controller:v0` |
 
-Nếu cần tải hai artifact từ W&B, thực hiện riêng bước này lúc có Internet và quyền đọc artifact. `wandb login` cấu hình quyền trên máy chạy lệnh tải.
+Để tải hai artifact từ W&B, bạn cần có kết nối mạng và quyền đọc artifact. Đăng nhập bằng `uv run wandb login` trên máy dùng để tải.
 
 ```bash
 uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-model-m/model-m-single:v3
 uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-controller/controller:v0
 ```
+
+> Hai lệnh trên chỉ tải Model M và Controller. Kiểm tra lại tên file sau khi tải và đặt thêm checkpoint Model V đã dùng để encode dữ liệu cho Model M vào `weights/`. Tôi ghi lại cách chọn checkpoint này trong [báo cáo Model V v2](experiments/model_v%20v2/README.md#hướng-đi-với-model-m).
 
 ## <img src="images/fold/icon-install.svg" width="31" alt="">Chạy offline
 
@@ -104,11 +106,15 @@ Dòng vàng trôi đều ở bờ Reality. Độ mở các nhánh sáng phía Dr
 
 Bước 0 chưa có action. Cảnh báo trên bàn dành cho action tiếp theo. Nhãn trạng thái cho biết kết quả của environment hoặc dự đoán của Dream.
 
+Có một khác biệt nhỏ khi đối chiếu [demo](../src/world_model_grid/graphic.py) với [quá trình train Controller](../src/world_model_grid/dream_train.py). Dream kết thúc khi `logit > 0`, còn CEM dừng cộng reward cho các bước sau khi `logit >= 0`. Hai quy tắc chỉ khác nhau khi logit bằng đúng 0.
+
 ## <img src="images/fold/icon-grid.svg" width="31" alt="">Ảnh và âm thanh
 
 `assets/sprites/` hỗ trợ PNG, JPEG và WebP. Thứ tự tên ưu tiên là `bird` / `red`, `pig` / `pig3`, `pig-crown` / `pig1` và `pig-helmet` / `pig2`. Có thể truyền `--bird-image`, `--obstacle-image` và `--cutout-sprites`. Bấm **Sprites** để thay từng ảnh trong cửa sổ hiện tại. Ảnh không gửi lên server. Có thể bỏ chọn cắt nền với ảnh đã xử lý. Cùng seed và ô dùng chung biến thể heo ở cả hai cõi.
 
 Bốn ảnh local đã có từ trước thuộc chủ sở hữu tương ứng. Repo chưa ghi nhận quyền phân phối lại các ảnh này. Bản này dùng trực tiếp đường dẫn cũ. Tranh nền `panorama.webp` là minh họa gốc tạo bằng OpenAI ImageGen cho demo. Mặt bàn, chuyển động, biểu tượng và hiệu ứng được dựng bằng Canvas, CSS và SVG. Web Audio tổng hợp âm thanh tại chỗ. [Giấy phép font DejaVu](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt)
+
+Tôi trình bày thêm cách dùng AI để làm giao diện và trang trí README trong phần [AI Use](../README.md#ai-use).
 
 ## <img src="images/fold/icon-results.svg" width="31" alt="">Kiểm tra demo
 

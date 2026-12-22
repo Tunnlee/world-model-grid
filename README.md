@@ -47,7 +47,9 @@
 
 **World Model Grid** là một dự án cá nhân mà tôi thực hiện trong quá trình tìm hiểu về World Models và Reinforcement Learning. Dự án bắt đầu với một môi trường grid **8×8**, trong đó một agent phải học cách di chuyển và tránh vật cản để sống sót lâu nhất có thể.
 
-Thay vì chỉ học cách hành động trong môi trường, tôi muốn agent có khả năng xây dựng một mô hình về môi trường mà nó đang sống. Agent có thể sử dụng mô hình này để dự đoán hệ quả của các hành động và học cách hành động trong chính môi trường mà nó dự đoán.
+Tôi muốn agent tự xây dựng một mô hình về môi trường mà nó đang sống. Với mô hình này, agent có thể dự đoán điều gì sẽ xảy ra khi thực hiện một action và học cách hành động ngay trong môi trường mà nó tưởng tượng.
+
+Nếu agent học được cách sống sót trong thế giới mà nó tưởng tượng, khi trở lại môi trường thật, nó sẽ sống được bao lâu?
 
 Dự án lấy cảm hứng từ *World Models* của David Ha và Jürgen Schmidhuber (2018).
 
@@ -122,7 +124,7 @@ Tôi sử dụng Weights & Biases để theo dõi quá trình huấn luyện và
 
 Các lệnh sử dụng checkpoint từ W&B artifact cần kết nối mạng, đăng nhập và có quyền truy cập artifact tương ứng.
 
-> Dataset và các checkpoint `.pth` không được lưu trực tiếp trên Git.
+> Dataset và các checkpoint `.pth` được lưu riêng ngoài Git. Nếu đã có đủ [ba checkpoint tương ứng](docs/graphic-demo.md#chuẩn-bị-checkpoint), bạn có thể chuyển thẳng đến phần [Chạy demo](#chạy-demo).
 
 ## <img src="docs/images/fold/icon-data.svg" width="31" alt="">Thu thập dữ liệu
 
@@ -132,7 +134,7 @@ Dataset hiện tại gồm **100.000** episode cho training và **10.000** episo
 
 Việc kết hợp hai cách thu thập này nhằm giúp dataset có cả những transition dẫn đến va chạm và những episode mà agent sống được nhiều bước liên tiếp.
 
-Trên nhánh `main` và `rewrite-model-v`, có thể thu thập từng split bằng các lệnh sau:
+Tôi thu thập riêng hai tập train và validation.
 
 ```bash
 uv run python -m world_model_grid.collect_data collect train
@@ -143,7 +145,7 @@ Dữ liệu được lưu tại `data/train_dataset.npz` và `data/val_dataset.n
 
 Collector dừng khi gặp `terminated` hoặc `truncated`, nhưng chỉ lưu cờ `terminated` vào dataset. Vì các episode thường có độ dài khác nhau, chúng được lưu dưới dạng NumPy array với `dtype=object`.
 
-Khi đọc các dataset do project tạo:
+Tôi dùng `allow_pickle=True` để đọc các mảng này. Chỉ dùng tùy chọn này với dataset có nguồn gốc đáng tin cậy.
 
 ```python
 np.load(path, allow_pickle=True)
@@ -172,7 +174,7 @@ Trong các lượt train 3–6, tôi thử so sánh trọng số gốc với tr�
 
 Baseline v1 sử dụng Adam với learning rate `0.0015`, batch size `256` và 50 epoch. Class weight được tính trên từng batch.
 
-> Phiên bản này có thể được đối chiếu tại commit `604deca` trên nhánh `rewrite-model-m`.
+> Các lệnh dưới đây dành cho [Model V v1 ở commit `604deca`](https://github.com/Tunnlee/world-model-grid/commit/604deca) trên nhánh `rewrite-model-m`. Nếu đang dùng phiên bản hiện tại, xem [Model V v2](#model-v-v2).
 
 ```bash
 uv run python -m world_model_grid.model_v train
@@ -225,7 +227,7 @@ Training loss và validation loss được log riêng trên W&B dưới tên `tr
 
 ## <img src="docs/images/fold/icon-memory.svg" width="31" alt="">Model M
 
-Sau khi có một biểu diễn cho observation, bước tiếp theo là học cách biểu diễn đó thay đổi khi agent thực hiện một hành động.
+Model V cho tôi biết observation hiện tại được biểu diễn như thế nào trong latent space. Câu hỏi tiếp theo là khi agent đi thêm một bước, latent vector đó sẽ thay đổi ra sao? Đó là phần tôi muốn Model M học.
 
 Model M nhận latent vector 16 chiều nối với action one-hot 4 chiều. Input 20 chiều này đi qua một backbone gồm ba hidden layer có kích thước lần lượt là 128, 256 và 128. Từ biểu diễn chung, ba head riêng biệt được sử dụng để dự đoán delta latent, reward và termination logit.
 
@@ -336,7 +338,7 @@ Lệnh này hiện sử dụng artifact `model-m-single:v3` từ project `World-
 
 > Kết quả hiện tại mới phản ánh khả năng đạt reward trong môi trường được Model M dự đoán. Vì Model M không phải là môi trường thật, một Controller đạt điểm cao trong quá trình dream training chưa chắc đã có khả năng sống sót tương đương khi được đưa vào `GridEnv8x8`.
 
-Phần đánh giá này sẽ được triển khai trong `evaluate.py`.
+Tôi dự định dùng [`evaluate.py`](src/world_model_grid/evaluate.py) để đánh giá khả năng sống sót của Controller qua nhiều episode. Phần này vẫn chưa được triển khai.
 
 **[Báo cáo baseline Controller](docs/experiments/controller/README.md)** &nbsp; · &nbsp; [↑ Đầu trang](#page-top)
 
@@ -344,9 +346,11 @@ Phần đánh giá này sẽ được triển khai trong `evaluate.py`.
 
 > *The Midnight Fold · World Model Grid*
 
-Trong quá trình huấn luyện, tôi chủ yếu quan sát model thông qua loss, metric và các biểu đồ trên W&B. Tuy nhiên, khi sử dụng một world model, tôi cũng muốn trực tiếp nhìn thấy môi trường mà agent đang tưởng tượng.
+Trước khi tính xem trung bình Controller sống được bao nhiêu bước, tôi muốn quan sát một episode cụ thể. Khi nhìn các đường loss và metric trên W&B, tôi vẫn thắc mắc sau 25 lần dự đoán liên tiếp, thế giới mà agent đang tưởng tượng trông như thế nào?
 
-Reality & Dream được xây dựng để quan sát cùng một Controller trong hai môi trường đặt cạnh nhau.
+Trong demo, Red là agent, còn các Piggies là vật cản. Suốt một episode trong `GridEnv8x8`, các vật cản đều đứng yên. Vậy tại sao một Piggy lại có thể xuất hiện trong Dream ở ô còn trống chỉ vài bước trước đó?
+
+Tôi muốn dừng lại ngay tại bước đó và đặt hai thế giới cạnh nhau để xem điều gì đã thay đổi.
 
 <img src="docs/images/fold/icon-grid.svg" width="26" alt="">Ở **Reality**, observation thật được encode bằng Model V. Controller nhận latent, chọn action và thực hiện action đó trong `GridEnv8x8`.
 
@@ -362,7 +366,7 @@ Controller chọn action dựa trên trạng thái riêng của mỗi thế gi�
 
 Nếu một thế giới kết thúc, thế giới còn lại vẫn có thể tiếp tục.
 
-Chế độ này giúp quan sát cách cùng một policy hành động trong môi trường thật và trong môi trường mà Model M dự đoán.
+Tôi dùng chế độ này để quan sát cách cùng một policy hành động trong từng thế giới. Khi Controller đã chọn hai action khác nhau, chỉ riêng điều đó cũng có thể khiến vị trí của agent lệch nhau. Vì vậy, tôi chỉ đo sai lệch trạng thái trong [Synchronized](#synchronized).
 
 ### Synchronized
 
@@ -376,7 +380,7 @@ Tôi dùng chế độ này để quan sát sai số tích lũy qua các bước
 
 Mỗi ô khác nhãn được tính đúng một lần trong **State discrepancy**, kể cả khi agent và Piggy đổi chỗ. Mẫu số là 64 ô. Độ rộng phân nhánh của dòng sông tăng theo căn bậc hai của tỷ lệ này. Trong Independent, chuyển động của dòng sông chỉ mang tính trang trí.
 
-**Research View** hiển thị số ô lệch theo từng bước. Di chuột hoặc dùng phím mũi tên trên biểu đồ để xem từng mẫu.
+**Research View** tạm dừng phát và hiển thị số ô lệch theo từng bước. Di chuột hoặc dùng phím mũi tên trên biểu đồ để xem từng mẫu.
 
 Bước 0 đo sai số tái dựng của Model V. Các bước tiếp theo bao gồm cả sai số rollout và giải mã. Nếu Dream kết thúc trước, biểu đồ dừng ở bước chung cuối cùng và lớp so sánh tắt khi Reality đi tiếp.
 
@@ -428,20 +432,22 @@ Bộ test Python kiểm tra mô phỏng, API, cách khởi động và cách tí
 
 ## <img src="docs/images/fold/icon-results.svg" width="31" alt="">Experiment logs
 
-Trong quá trình xây dựng dự án, tôi đã thực hiện nhiều lượt train với những thay đổi về architecture, class weight và training pipeline.
+Khi thấy Dream có thêm một Piggy, tôi muốn biết nó xuất hiện lần đầu ở bước nào. [Research View](docs/graphic-demo.md#đọc-sai-lệch-trong-synchronized) cho biết số ô lệch qua từng bước. Để theo dõi một ô cụ thể, có thể nhấn **Replay** rồi dùng **Step** trong chế độ Synchronized.
 
-Tôi giữ lại các báo cáo này để có thể đối chiếu giữa các phiên bản, hiểu lý do đằng sau những thay đổi và xem lại những vấn đề chưa được giải quyết.
+Nếu ô đó đã lệch ở bước 0, tôi sẽ xem lại kết quả tái dựng của Model V. Ở những bước sau, tôi cần xem thêm các dự đoán của Model M. Tôi giữ lại các báo cáo dưới đây để đối chiếu kết quả mỗi lần thay đổi kiến trúc model, class weight hoặc cách huấn luyện.
 
 1. [Model V v1 — Obstacle class weight, Runs 3–6](docs/archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
 2. [Model V v2 — Training experiments](docs/experiments/model_v%20v2/README.md)
 3. [Model M — Single-step and rollout training](docs/experiments/model_m/README.md)
 4. [Controller — CEM baseline](docs/experiments/controller/README.md)
 
+Tôi cũng giữ lại [nhật ký từng ngày](NOTES.md), từ hôm đầu tiên học NumPy cho đến khi làm demo.
+
 ## <img src="docs/images/fold/icon-future.svg" width="31" alt="">Future work
 
-Một vấn đề tôi nhận thấy khi sử dụng Model M là model đang phải liên tục dự đoán lại những thông tin vốn không thay đổi trong suốt episode.
+Có một điều tôi vẫn băn khoăn khi nhìn hai bản đồ trong [Synchronized](#synchronized). Nếu các vật cản đứng yên suốt episode, tại sao Model M lại phải dự đoán lại bản đồ sau mỗi bước?
 
-Trong môi trường hiện tại, bản đồ vật cản là tĩnh. Tuy nhiên, vì vị trí agent và bản đồ vật cản được nén vào cùng một latent vector, mỗi lần Model M dự đoán trạng thái tiếp theo, nó cũng đang gián tiếp dự đoán lại bản đồ.
+Hiện tại, Model V nén vị trí của agent và bản đồ vật cản vào cùng một latent vector. Mỗi lần Model M dự đoán latent tiếp theo, nó cũng đang gián tiếp dự đoán lại bản đồ.
 
 Qua nhiều bước rollout, ngay cả những thông tin vốn không thay đổi cũng có thể bị ảnh hưởng bởi sai số dự đoán.
 
@@ -494,13 +500,15 @@ Môi trường grid hiện tại là bước đầu tiên để tôi tìm hiểu
 
 ## <img src="docs/images/fold/icon-ai.svg" width="31" alt="">AI Use
 
-Tôi tự thiết kế và triển khai các thành phần machine learning cốt lõi của dự án trong quá trình tìm hiểu về World Models và Reinforcement Learning, bao gồm Model V, Model M, Controller và các training pipeline tương ứng.
+Tôi bắt đầu dự án này để tìm hiểu về World Models và Reinforcement Learning. Đó cũng là lý do tôi tự thiết kế và triển khai [Model V](src/world_model_grid/model_v.py), [Model M](src/world_model_grid/model_m.py), [Controller](src/world_model_grid/dream_train.py) và các training pipeline tương ứng.
 
-Trong suốt quá trình thực hiện dự án, tôi sử dụng AI để hỗ trợ tìm hiểu các khái niệm, thảo luận về kiến trúc model, debug và phân tích shape cũng như các phép toán trên tensor. Song song với đó, tôi dùng AI để hỗ trợ tôi trong việc viết README và docstrings, bước chau chuốt cuối cùng vẫn do tôi tự tay thực hiện.
+Trong quá trình học, tôi dùng AI để tìm hiểu các khái niệm, thảo luận về kiến trúc model và debug. Một việc tôi hay làm là cùng AI đi qua từng phép toán để xem shape của tensor thay đổi như thế nào.
 
-Phần giao diện đồ họa Reality & Dream chủ yếu được triển khai bởi OpenAI Codex dựa trên những đặc tả, yêu cầu chức năng, định hướng thiết kế và phản hồi của tôi qua từng lần chỉnh sửa.
+Với [Reality & Dream](#reality--dream), tôi xác định những gì mình muốn quan sát, cách so sánh hai thế giới và hướng thiết kế. OpenAI Codex triển khai phần lớn giao diện dựa trên yêu cầu và phản hồi của tôi qua từng lần chỉnh sửa. Tôi dùng OpenAI ImageGen để tạo [tranh nền cho demo](docs/graphic-demo.md#ảnh-và-âm-thanh).
 
-Tôi lựa chọn cách phân chia công việc này vì mục tiêu chính của dự án là tìm hiểu về World Models và Reinforcement Learning.
+Tôi cũng dùng AI để hỗ trợ viết README và docstrings, sau đó tự đọc lại và trau chuốt câu chữ. Codex giúp tôi hoàn thiện bản tiếng Anh từ bản nháp của mình.
+
+Khi trang trí README, tôi muốn người đọc nhận ra *The Midnight Fold* ngay cả trước khi mở demo. Codex đã đưa đồng hồ của Reality, mặt trăng của Dream và những cánh chim giấy lên [ảnh bìa](docs/images/fold/world-model-grid.svg). Codex cũng thiết kế các biểu tượng, vẽ lại [sơ đồ kiến trúc](#tổng-quan) và sắp xếp mục lục cùng các liên kết giữa những báo cáo thí nghiệm ở cả hai bản tiếng Việt và tiếng Anh.
 
 ## <img src="docs/images/fold/icon-files.svg" width="31" alt="">Project structure
 
@@ -518,6 +526,8 @@ world-model-grid/
 │       ├── graphic.py
 │       └── graphic_ui/
 ├── graphic.py
+├── assets/
+│   └── sprites/
 ├── tests/
 │   ├── graphic_ui.test.mjs
 │   ├── measure_graphic.py
@@ -529,10 +539,15 @@ world-model-grid/
 │   ├── experiments/
 │   ├── archive/
 │   ├── images/
+│   │   └── fold/
 │   └── graphic-demo.md
 ├── data/
 ├── weights/
+├── results/
+├── pyproject.toml
+├── uv.lock
 ├── CHECKPOINT.md
+├── NOTES.md
 └── README.md
 ```
 
