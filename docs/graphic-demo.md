@@ -1,8 +1,34 @@
+<a name="page-top"></a>
+
+[![World Model Grid](images/fold/masthead.svg)](../README.md)
+
+<p align="center">
+  <a href="../README.md">README</a>&ensp;
+  <a href="../README.md#reality--dream">Reality &amp; Dream</a>&ensp;
+  <strong>Tiếng&nbsp;Việt</strong>&nbsp;/&nbsp;<a href="https://github.com/Tunnlee/world-model-grid/blob/english/docs/graphic-demo.md">English</a>
+</p>
+
 # The Midnight Fold
+
+<details>
+<summary><strong>Mục lục</strong></summary>
+
+- **[Chuẩn bị checkpoint](#chuẩn-bị-checkpoint)**
+- **[Chạy offline](#chạy-offline)**
+- **[Quan sát hai episode](#quan-sát-hai-episode)**
+  - [Đọc sai lệch trong Synchronized](#đọc-sai-lệch-trong-synchronized)
+- **[Ảnh và âm thanh](#ảnh-và-âm-thanh)**
+- **[Kiểm tra demo](#kiểm-tra-demo)**
+  - [Đối chiếu với bản 2D cũ](#đối-chiếu-với-bản-2d-cũ)
+  - [Đo trên cửa sổ Chromium](#đo-trên-cửa-sổ-chromium)
+  - [Đo trên máy Linux dùng Xorg ảo](#đo-trên-máy-linux-dùng-xorg-ảo)
+  - [Kết quả trên máy Cloud Linux](#kết-quả-trên-máy-cloud-linux)
+
+</details>
 
 `uv run graphic.py` mở trình duyệt mặc định để quan sát một Controller trên hai grid 8×8. Trên mặt bàn đá trong The Reverie, Reality hiển thị observation của `GridEnv8x8`. Bên kia dòng sông thời gian, Golden Hour phản chiếu kết quả Model V decode từ latent của Dream. Số chim và vật cản có thể khác nhau ngay từ bước 0.
 
-## Chuẩn bị checkpoint
+## <img src="images/fold/icon-files.svg" width="31" alt="">Chuẩn bị checkpoint
 
 Cài dependencies một lần khi có mạng. Chọn trình duyệt mặc định trong cài đặt hệ điều hành. Trên Windows, demo dùng ứng dụng được chọn để mở liên kết HTTP.
 
@@ -26,13 +52,13 @@ uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-model-m/mo
 uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-controller/controller:v0
 ```
 
-## Chạy offline
+## <img src="images/fold/icon-install.svg" width="31" alt="">Chạy offline
 
 ```bash
 uv run graphic.py
 ```
 
-Lệnh trên tự mở URL của demo. Nếu trình duyệt chưa hiện, mở URL được in trong terminal. Giữ terminal chạy trong lúc sử dụng. Đóng tab vẫn giữ server hoạt động, nhấn Ctrl+C trong terminal để dừng.
+> Lệnh trên tự mở URL của demo. Nếu trình duyệt chưa hiện, mở URL được in trong terminal. Giữ terminal chạy trong lúc sử dụng. Đóng tab vẫn giữ server hoạt động, nhấn Ctrl+C trong terminal để dừng.
 
 - `uv run graphic.py --serve` chỉ chạy server để tự mở liên kết.
 - `uv run graphic.py --desktop` mở cửa sổ riêng và dừng server khi đóng cửa sổ đó. Chỉ chế độ này ưu tiên Chrome trên Windows hoặc Chromium trên Linux và có thể chuyển sang pywebview (WebView2 trên Windows, Qt trên Linux, WKWebView trên macOS).
@@ -48,31 +74,43 @@ Có thể đổi đường dẫn bằng `--model-v`, `--model-m` và `--controll
 
 Demo dùng server ở `127.0.0.1`, ưu tiên cổng 8765 và tự chọn cổng trống khi cổng mặc định đã bận.
 
-## Quan sát hai episode
+## <img src="images/fold/icon-worlds.svg" width="31" alt="">Quan sát hai episode
 
-- **Play / Pause** (Space), **Step** (→), **Replay** (R, giữ seed) và **New Map** (N, đổi seed). Một bước ở 1× cách bước kế tiếp khoảng 640 ms. Chọn 0.5×, 1×, 2× hoặc 4× để đổi nhịp. Pause dừng suy luận, cảnh nền vẫn diễn. Nút hình gió giảm chuyển động. **Audio** (M) mặc định tắt.
+- **Play / Pause** (<kbd>Space</kbd>), **Step** (<kbd>→</kbd>), **Replay** (<kbd>R</kbd>, giữ seed) và **New Map** (<kbd>N</kbd>, đổi seed). Một bước ở 1× cách bước kế tiếp khoảng 640 ms. Chọn 0.5×, 1×, 2× hoặc 4× để đổi nhịp. Pause dừng suy luận, cảnh nền vẫn diễn. Nút hình gió giảm chuyển động. **Audio** (<kbd>M</kbd>) mặc định tắt.
+
 - **Independent** cho Controller chọn action từ latent riêng của từng cõi. **Synchronized** dùng action của Reality cho cả hai. Đổi mode bắt đầu lại với cùng seed. Khi Reality dừng trước trong Synchronized, Dream đang chạy nhận `cutoff`. Nếu chỉ một bên dừng trong Independent thì số liệu và grid cuối của bên đó được giữ đến khi bên kia kết thúc.
+
 - **Perspective / Overhead** đổi phép chiếu tại chỗ. Hàng và cột đánh số từ 0 đến 7 trong Overhead. Ở cửa sổ hẹp, kéo xuống để xem Dream. Khi hai bên đều dừng, thanh tổng kết lấy Dream trừ Reality.
-- Reality chọn action qua encoder và Controller rồi gọi `env.step`. Risk là dự báo một bước của Model M. Chỉ Reality có va chạm thật. Dream dùng latent khởi đầu từ cùng observation, sau đó lấy next latent của Model M cho bước kế tiếp. Decoder chỉ phục vụ hiển thị. Termination dùng `logit > 0` và được ưu tiên ở bước 100. Reward và total hiển thị làm tròn hai chữ số thập phân, rê chuột để đọc giá trị gốc.
-- Xem snapshot bằng `GET /api/state`. Client dùng `POST /api/step` với JSON `{}` và `POST /api/reset` với JSON `{"seed":42,"mode":"independent"}`. Mỗi grid dùng 0 cho ô trống, 1 cho heo và 2 cho Red. Mỗi server giữ một cặp episode.
+
+- **Reality** chọn action qua encoder và Controller rồi gọi `env.step`. Risk là dự báo một bước của Model M. Chỉ Reality có va chạm thật. Dream dùng latent khởi đầu từ cùng observation, sau đó lấy next latent của Model M cho bước kế tiếp. Decoder chỉ phục vụ hiển thị. Termination dùng `logit > 0` và được ưu tiên ở bước 100. Reward và total hiển thị làm tròn hai chữ số thập phân, rê chuột để đọc giá trị gốc.
+
+- **Xem snapshot** bằng `GET /api/state`. Client dùng `POST /api/step` với JSON `{}` và `POST /api/reset` với JSON `{"seed":42,"mode":"independent"}`. Mỗi grid dùng 0 cho ô trống, 1 cho heo và 2 cho Red. Mỗi server giữ một cặp episode.
 
 ### Đọc sai lệch trong Synchronized
 
-**Show Discrepancy** bật mặc định. Trên bàn Dream, viền đỏ có dấu cộng chỉ Piggy thừa, bóng mờ viền xanh nét đứt có dấu trừ chỉ Piggy thiếu. Ô viền vàng chỉ khác biệt giữa Red và ô trống. Trường hợp agent thay thế Piggy hoặc ngược lại chỉ tính vào nhóm Piggy. Tắt lớp này để xem grid giải mã ban đầu. Independent không có lớp đánh dấu hay phép đo sai số.
+**Show Discrepancy** bật mặc định. Trên bàn Dream, viền đỏ có dấu cộng chỉ Piggy thừa, bóng mờ viền xanh nét đứt có dấu trừ chỉ Piggy thiếu. Ô viền vàng chỉ khác biệt giữa Red và ô trống.
 
-**State discrepancy** là số ô khác nhãn chia cho 64. Ở bước 0, sai số đến từ tái dựng của Model V. Các bước sau bao gồm sai số rollout và giải mã. Dòng vàng trôi đều ở bờ Reality. Độ mở các nhánh sáng phía Dream tăng theo căn bậc hai tỷ lệ ô lệch, có nội suy chuyển động. Trong Independent chuyển động chỉ mang tính trang trí. Nếu Dream dừng sớm, khi Reality đi tiếp lớp so sánh tắt và lịch sử dừng tại bước chung cuối cùng.
+Trường hợp agent thay thế Piggy hoặc ngược lại chỉ tính vào nhóm Piggy. Tắt lớp này để xem grid giải mã ban đầu. Independent không có lớp đánh dấu hay phép đo sai số.
+
+> **State discrepancy** là số ô khác nhãn chia cho 64.
+
+Ở bước 0, sai số đến từ tái dựng của Model V. Các bước sau bao gồm sai số rollout và giải mã.
+
+Dòng vàng trôi đều ở bờ Reality. Độ mở các nhánh sáng phía Dream tăng theo căn bậc hai tỷ lệ ô lệch, có nội suy chuyển động. Trong Independent chuyển động chỉ mang tính trang trí. Nếu Dream dừng sớm, khi Reality đi tiếp lớp so sánh tắt và lịch sử dừng tại bước chung cuối cùng.
 
 **Research View** tạm dừng phát. Di chuột, chạm hoặc dùng phím mũi tên trên biểu đồ để xem số ô lệch và tỷ lệ tại từng bước. Esc đóng biểu đồ.
 
-**P(terminate)** là sigmoid của logit Model M cho action đã thực hiện, dùng latent từ observation trước action bên Reality hoặc latent trước action bên Dream. Bước 0 chưa có action. Cảnh báo trên bàn dành cho action tiếp theo. Nhãn trạng thái cho biết kết quả của environment hoặc dự đoán của Dream.
+**P(terminate)** là sigmoid của logit Model M cho action đã thực hiện, dùng latent từ observation trước action bên Reality hoặc latent trước action bên Dream.
 
-## Ảnh và âm thanh
+Bước 0 chưa có action. Cảnh báo trên bàn dành cho action tiếp theo. Nhãn trạng thái cho biết kết quả của environment hoặc dự đoán của Dream.
+
+## <img src="images/fold/icon-grid.svg" width="31" alt="">Ảnh và âm thanh
 
 `assets/sprites/` hỗ trợ PNG, JPEG và WebP. Thứ tự tên ưu tiên là `bird` / `red`, `pig` / `pig3`, `pig-crown` / `pig1` và `pig-helmet` / `pig2`. Có thể truyền `--bird-image`, `--obstacle-image` và `--cutout-sprites`. Bấm **Sprites** để thay từng ảnh trong cửa sổ hiện tại. Ảnh không gửi lên server. Có thể bỏ chọn cắt nền với ảnh đã xử lý. Cùng seed và ô dùng chung biến thể heo ở cả hai cõi.
 
 Bốn ảnh local đã có từ trước thuộc chủ sở hữu tương ứng. Repo chưa ghi nhận quyền phân phối lại các ảnh này. Bản này dùng trực tiếp đường dẫn cũ. Tranh nền `panorama.webp` là minh họa gốc tạo bằng OpenAI ImageGen cho demo. Mặt bàn, chuyển động, biểu tượng và hiệu ứng được dựng bằng Canvas, CSS và SVG. Web Audio tổng hợp âm thanh tại chỗ. [Giấy phép font DejaVu](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt)
 
-## Kiểm tra demo
+## <img src="images/fold/icon-results.svg" width="31" alt="">Kiểm tra demo
 
 ```bash
 uv run pytest -q
@@ -146,7 +184,7 @@ Ghi lại tần số, viewport, DPR, chế độ dựng hình và cấu hình b�
 
 Bản giao diện `7a0b90a` chạy trên Debian 13, CPU AMD EPYC 9V74 giới hạn 2 vCPU, không có GPU phần cứng. Chromium 156.0.8078.79 ở chế độ app, màn hình 1364×1024, 60,01 Hz. Cửa sổ mặc định yêu cầu 1260×900, viewport thực 1180×812, DPR 1. Dùng Python 3.14, PyTorch 2.15.0 CPU, các file tác giả cung cấp gồm Model V epoch 216, Model M single epoch 98 và Controller. Tất cả hiệu ứng bật, Independent, Perspective. Đo riêng với lượt ghi hình.
 
-Bảng dưới ghi nhịp callback `requestAnimationFrame` ở lượt Chromium mặc định, chưa đo thời điểm compositor đưa từng frame lên màn hình. Hai hàng kết thúc là phần trích trong mẫu 4×. Hai cột cuối đếm khoảng frame dài hơn ngưỡng.
+> Bảng dưới ghi nhịp callback `requestAnimationFrame` ở lượt Chromium mặc định, chưa đo thời điểm compositor đưa từng frame lên màn hình. Hai hàng kết thúc là phần trích trong mẫu 4×. Hai cột cuối đếm khoảng frame dài hơn ngưỡng.
 
 | Pha | Giây | Bước cuối Reality / Dream | FPS | p95 ms | p99 ms | >25 ms | >50 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -160,3 +198,11 @@ Bảng dưới ghi nhịp callback `requestAnimationFrame` ở lượt Chromium 
 15 giây đầu ở 4× đạt 56,02 FPS, Reality đi được 93 bước. Kết quả còn dao động. Một lượt có truy vấn WebGL nhận diện SwiftShader đạt 56,42 / 51,36 / 53,72 FPS ở Idle / 1× / 4×. Lượt ép dựng bằng CPU đạt 55,42 / 56,85 / 58,41 FPS. Chưa đạt 60 FPS ổn định. Chưa đo trên RTX 5080, Windows hay macOS.
 
 Đã kiểm tra 844 lần hiển thị với cả hai góc nhìn, đối chiếu 108.032 ô và 19.790 vị trí sprite với chuyển động giảm để đọc tọa độ chân. Không có lỗi JS hoặc request ra ngoài localhost trong lượt này. Đã kiểm tra đổi mode, đổi map liên tiếp, Replay, ảnh thay thế và bố cục từ 320 đến 1920 px. Đã thử đóng cửa sổ khi 8765 bận và xác nhận cổng phụ được giải phóng.
+
+---
+
+<p align="center">
+  <a href="experiments/controller/README.md">← Controller</a>&ensp;
+  <a href="#page-top">↑ Đầu trang</a>&ensp;
+  <a href="../CHECKPOINT.md">Kết quả benchmark →</a>
+</p>
