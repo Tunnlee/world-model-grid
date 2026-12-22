@@ -166,7 +166,17 @@ export class Realm {
     // ignore the hint still receive all three surfaces on every live frame.
     this.actors = fit(this.back, w, h, { desynchronized: true });
     this.frontContext = null;
-    this.shade = gradient(this.actors, 0, 0, 0, h * .72, "#17152fd9", "#1c134300");
+    if (this.dream) {
+      // Only opacity varies across the 1.3 s finale. Bake the gradient in
+      // backing pixels once, including the fractional last row.
+      this.shade ??= document.createElement("canvas");
+      const height = h * .72 * this.actors.getTransform().a;
+      this.shade.width = this.back.width;
+      this.shade.height = Math.ceil(height);
+      const shade = this.shade.getContext("2d");
+      shade.fillStyle = gradient(shade, 0, 0, 0, height, "#17152fd9", "#1c134300");
+      shade.fillRect(0, 0, this.shade.width, height);
+    }
     this.show.resize(this.actors, w, h, overhead);
     this.settled = false;
     this.floor = document.createElement("canvas");
@@ -547,10 +557,11 @@ export class Realm {
     if (this.show.ended) {
       this.settled = age >= 1300;
       const fade = clamp(age / 1300);
+      c.save();
+      c.resetTransform();
       c.globalAlpha = fade;
-      c.fillStyle = this.shade;
-      c.fillRect(0, 0, this.w, this.h * .72);
-      c.globalAlpha = 1;
+      c.drawImage(this.shade, 0, 0);
+      c.restore();
       if (age < 1300)
         for (let i = 0; i < 28; i++) {
           spark(
