@@ -1,31 +1,54 @@
-# Làm tiếp · Reality & Dream
+# Picking up where I left off · Reality & Dream
 
-**Khởi động hiện tại** — `uv run graphic.py` tự mở trình duyệt mặc định của hệ điều hành. Trên Windows dùng liên kết HTTP qua `os.startfile`. Đóng tab vẫn giữ server, Ctrl+C trong terminal để dừng. `--serve` chỉ in URL và chạy server. Cửa sổ Chrome App Mode và pywebview chỉ còn ở `--desktop`.
+## Running the current version
 
-**Kiểm tra** — 46 test Python và 9 test JavaScript đạt. Đã kiểm tra URL cổng động, cả hai chế độ trong Chromium trên Linux, server sau khi đóng tab và Ctrl+C. Kiểm thử Windows mô phỏng lời gọi hệ điều hành. Chưa đo FPS trên Windows. Giao diện, mô phỏng và tài nguyên không đổi. Các kết quả benchmark Linux bên dưới thuộc mốc bàn giao trước.
+Keep the three trained checkpoints in `weights/` and run `uv run graphic.py`. See the [demo guide](docs/graphic-demo.md) for the checkpoint versions and server options.
 
-**Bản bàn giao trước trên graphic-demo** — [23cb816](https://github.com/Tunnlee/world-model-grid/commit/23cb8168306d92abe75b9e46afe7826f31afbb3d) bổ sung công cụ kiểm tra dữ liệu benchmark. Mã chạy, tài nguyên, độ phân giải, hiệu ứng, logic mô phỏng và phép đo giữ nguyên từ d7397b6. Tại thời điểm đo, `main` ở `721b2e7`.
+The demo now opens the operating system's default browser. On Windows it passes the HTTP link to `os.startfile`. Closing the tab leaves the server running. Press Ctrl+C in the terminal to stop it. Use `--serve` to print the URL and start the server without opening a browser. Chrome App Mode and pywebview are available through `--desktop`.
 
-**Kiểm tra bàn giao** — 33/33 test Python, 9/9 test JavaScript. Chromium đã chạy qua cả Independent và Synchronized, reset, kết thúc Dream ở bước 11 và 12 với trọng số khởi tạo, chuyển phép chiếu, lớp sai lệch, Research View, giảm chuyển động và tải lại trang. Kịch bản kiểm tra giao diện bước 25 dùng dữ liệu kiểm thử riêng. Chưa đạt 60 FPS ổn định ở mọi pha. Đã hoàn tất cả hai bộ nghiệm thu. Kết quả từng pha ở dưới.
+**Checks at the time of the launcher change** — 46 Python tests and 9 JavaScript tests passed. The checks covered the URL with a dynamically selected port, both simulation modes in Chromium on Linux, the server after closing the tab, and shutdown with Ctrl+C. The Windows tests simulated the operating system call. Windows FPS was still unmeasured. The launcher change left the interface, simulation, and assets intact. The Linux benchmarks below are from the earlier handoff.
 
-**Đối chứng 60 Hz** — Synchronized chạy 00981da và d7397b6 theo thứ tự A B B A. Trên bốn cửa sổ độc lập, bản cũ đạt 59,405 FPS với 36/5.472 khoảng trên 25 ms, bản hiện tại 59,438 với 27/5.475. Independent 1× chạy B A A B A B B A đạt 58,286 và 57,828 FPS tương ứng. Chênh lệch đổi chiều theo lượt, chưa xác nhận regression. Trang trống chỉ đo rAF cũng gặp khoảng 116,6 ms khi tiến trình quan sát bị ngắt 112 ms. Có cả trễ xử lý, chờ CPU và gián đoạn môi trường.
+## Previous handoff on `graphic-demo`
 
-**Đã loại khỏi bản bàn giao** — worker, thay đổi cơ chế gửi canvas và thử đổi vùng cắt đèn. Phương án đèn sau cùng khớp 32/32 ảnh sau nhân alpha nhưng không xác nhận lợi ích độc lập với tải máy. Giữ các tối ưu đã kiểm tra dưới đây.
+[23cb816](https://github.com/Tunnlee/world-model-grid/commit/23cb8168306d92abe75b9e46afe7826f31afbb3d) added a tool for checking the benchmark data. The runtime, assets, resolution, effects, simulation logic, and measurement method stayed the same as in `d7397b6`. At the time, `main` was at `721b2e7`.
 
-**Chạy trên máy cá nhân** — giữ ba checkpoint đã huấn luyện trong `weights/`, chạy `uv run graphic.py`. Xem [hướng dẫn](docs/graphic-demo.md) để chuẩn bị trọng số và dùng chế độ server. Trọng số thử chưa huấn luyện nằm riêng trong gói tải về.
+**Checks** — 33/33 Python tests and 9/9 JavaScript tests passed. Chromium checks covered Independent and Synchronized, reset, Dream ending at steps 11 and 12 with initialized weights, switching projections, the discrepancy overlay, Research View, reduced motion, and reloading the page. The step 25 UI scenario used separate test data. Both benchmark suites finished. The demo still fell short of a steady 60 FPS across all phases.
 
-- **Quan trọng** — Xorg và Chromium phải dùng chung IPC namespace để dùng được MIT-SHM. Ở cloud này hãy khởi động cả hai trong cùng lệnh shell như [hướng dẫn Xorg](docs/graphic-demo.md#đo-trên-máy-linux-dùng-xorg-ảo). Giữ Xorg riêng của demo, đừng chọn màn hình desktop của người dùng. Đã xác nhận hai vùng 6.804.000 byte với `nattch=2`. Tách Xorg sang lệnh khác từng làm Chromium phải sao chép khung qua socket. Vẫn giữ cùng màn hình ảo 1364×1024, cùng viewport và cùng cách tính FPS.
-- Chỉ benchmark pha chịu ảnh hưởng, ưu tiên 60 Hz. Chỉ dùng 120 Hz để chẩn đoán hoặc chạy cả hai bộ khi nghiệm thu cuối. Giữ mọi khoảng trễ. Commit từng mốc rồi kiểm tra. Push `graphic-demo` trước. Giữ lịch sử hai nhánh khi merge.
-- Lần này lưu lớp gradient kết Dream ở độ phân giải gốc, giữ đủ 28 sao, dùng lại Path2D của chim giấy và các độ lệch cố định trên sông. Giữ kết nối HTTP/1.1 qua nhiều bước rollout. Với cùng seed, 101 phản hồi giống hệt, số kết nối giảm từ 101 xuống 1, trung vị yêu cầu cục bộ giảm từ 1,444 xuống 0,849 ms.
-- Đã qua 27 test Python, 9 test JS và kiểm tra trình duyệt. So ảnh riêng lớp kết Dream ở 24 trạng thái, chênh tối đa 2/255 sau nhân alpha. 39 ảnh dòng sông trên nhánh đã đẩy khớp từng pixel với bản trước. Không đổi panorama, bố cục, logic mô hình hay script đo trong repo.
+### Did performance actually regress?
 
-## Nghiệm thu bàn giao · 23cb816
+I compared `00981da` (A) and `d7397b6` (B) at 60 Hz.
 
-**60 Hz đạt 1/12** pha từ 60 FPS trung bình. 3.231/5.367 khoảng rAF trên 16,67 ms, 62 khoảng trên 25 ms. **120 Hz đạt 12/12** trên ngưỡng 60 FPS, 201/10.613 khoảng trên 16,67 ms, 23 khoảng trên 25 ms. Không dùng 120 Hz để xét thay kết quả 60 Hz. Hai pha kết thúc đã nằm trong 4× nên chỉ cộng một lần. Giữ mọi mẫu, kể cả gián đoạn khi bàn giao.
+- **Synchronized** ran in the order A B B A. Across the four non-overlapping measurement windows, A averaged 59.405 FPS with 36 of 5,472 intervals over 25 ms. B averaged 59.438 FPS with 27 of 5,475 intervals over 25 ms.
+- **Independent at 1×** ran in the order B A A B A B B A. A averaged 58.286 FPS and B averaged 57.828 FPS.
 
-Chromium 156 trên Xorg ảo, viewport 1260×844 DPR 1, CPU dùng chung, không có GPU. Dùng cùng trọng số khởi tạo nêu bên dưới. Thu thêm schedstat bằng tiến trình riêng khoảng 2 ms/lần. P95, P99 và cực đại là khoảng rAF (ms). Nhịp đều 60 Hz vẫn có thể xen kẽ 16,6 và 16,7 ms. Các cột đếm dùng dấu lớn hơn nghiêm ngặt.
+Which version came out ahead changed between runs. I could not confirm a regression. Even a blank page measuring only `requestAnimationFrame` (rAF) had a 116.6 ms interval when the observer process was interrupted for 112 ms. The traces show a combination of processing time, time waiting for the CPU, and interruptions in the virtual environment.
 
-| Hz | Mode | Pha | FPS | P95 | P99 | Max | >16,67 | >25 |
+### What I kept
+
+- Cache the gradient for the Dream ending at its original resolution, keep all 28 stars, and reuse the paper birds' `Path2D` objects and the fixed offsets along the river.
+- Reuse the HTTP/1.1 connection across rollout steps. With the same seed, all 101 responses matched. The number of connections fell from 101 to 1 and the median local request time fell from 1.444 to 0.849 ms.
+
+At this checkpoint, 27 Python tests, 9 JavaScript tests, and the browser checks passed. Across 24 states of the Dream ending layer, the maximum difference after alpha premultiplication was 2/255. All 39 images of the river matched the earlier version pixel for pixel. The panorama, layout, model logic, and benchmark script stayed the same.
+
+I left out the worker, the changes to canvas submission, and the changes to the lamp clipping region. The final lamp experiment matched 32/32 images after alpha premultiplication, but I could not separate its performance benefit from changes in machine load.
+
+### Notes for repeating the comparison
+
+- Start Xorg and Chromium in the same IPC namespace so that Chromium can use MIT-SHM. On this cloud machine, start both in the same shell command as shown in the [virtual Xorg instructions](docs/graphic-demo.md#using-a-virtual-xorg-display). Use a separate Xorg display for the demo and leave the user's desktop alone. The check found two 6,804,000-byte segments with `nattch=2`. Starting Xorg in a separate command previously forced Chromium to copy frames over the socket. Keep the same 1364×1024 virtual display, viewport, and FPS calculation.
+- During development, benchmark only the affected phases. Start with 60 Hz. Use 120 Hz for diagnosis and run both full suites at final acceptance. Keep every interval, including long pauses.
+- For the original demo handoff, the workflow was to commit each milestone, check it, and push `graphic-demo` first. The merge needed to retain the history of both branches.
+
+## Acceptance results · 23cb816
+
+**At 60 Hz, 1/12 phases averaged at least 60 FPS.** Of 5,367 rAF intervals, 3,231 exceeded 16.67 ms and 62 exceeded 25 ms.
+
+**At 120 Hz, 12/12 phases averaged at least 60 FPS.** Of 10,613 intervals, 201 exceeded 16.67 ms and 23 exceeded 25 ms. I evaluate the 60 Hz target using the 60 Hz run alone.
+
+The 4× sample already contains both ending phases, so I counted those intervals only once in the totals. All samples were retained, including interruptions during the handoff.
+
+Chromium 156 ran on virtual Xorg at a viewport of 1260×844, DPR 1, with a shared CPU and no GPU. Both runs used the initialized weights described below. A separate process sampled `schedstat` roughly every 2 ms. P95, P99, and Max are rAF intervals in milliseconds. At a steady 60 Hz the timer can still alternate between 16.6 and 16.7 ms. Both counts use a strict greater-than comparison.
+
+| Hz | Mode | Phase | FPS | P95 | P99 | Max | >16.67 | >25 |
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | 60 | synchronized | idle | 59.015 | 16.8 | 33.4 | 50.1 | 351 | 8 |
 | 60 | synchronized | 1x | 57.599 | 16.8 | 33.4 | 133.4 | 414 | 11 |
@@ -52,48 +75,68 @@ Chromium 156 trên Xorg ảo, viewport 1260×844 DPR 1, CPU dùng chung, không 
 | 120 | independent | reality_end | 116.012 | 8.4 | 16.7 | 49.9 | 5 | 1 |
 | 120 | independent | collision | 99.338 | 16.7 | 33.3 | 125 | 35 | 5 |
 
-**Dấu hiệu ở các khoảng trên 25 ms** — phân nhóm ưu tiên lần lượt theo quota CPU, tiến trình quan sát ngắt trên 16,67 ms, luồng chờ CPU trên 8 ms, hoặc luồng ghi nhận trên 16,67 ms CPU trong cửa sổ. Ở 60 Hz có 9, 21, 9, 18 khoảng tương ứng, 4 chưa rõ và 1 thiếu đầu mẫu. Ở 120 Hz có 5, 5, 6, 7. Đây là dấu hiệu trùng thời gian. Mỗi khoảng có thể chứa nhiều khung đang xử lý song song.
+### What happened during intervals longer than 25 ms?
 
-**Trace riêng Synchronized 1×** — mỗi lượt DrawAndSwap trung bình 3,39 ms trôi qua và 2,94 ms CPU, đỉnh 24,63/24,33 ms. Trong trace chi tiết có lượt khác mất 24,31 ms nhưng CPU chỉ chạy 4,85 ms khi cgroup bị giới hạn. Canvas FinalizeFrame cộng dồn 7,71 ms mỗi khung ở trace chi tiết. Trace nhẹ ghi nhận trung vị từ đầu animation tới phản hồi trình chiếu 16,49 ms, P95 30,01 ms. Đây là phản hồi Chromium trên Xorg ảo. Trace có chi phí riêng, không tính vào FPS nghiệm thu.
+I grouped the intervals by the first matching signal in the order below.
 
-## Mốc trước · d7397b6
+| Signal | 60 Hz | 120 Hz |
+| --- | ---: | ---: |
+| CPU quota throttling | 9 | 5 |
+| Observer interrupted for more than 16.67 ms | 21 | 5 |
+| Thread waiting for the CPU for more than 8 ms | 9 | 6 |
+| Thread using more than 16.67 ms of CPU time within the window | 18 | 7 |
+| Unexplained | 4 | 0 |
+| Start of sample missing | 1 | 0 |
 
-**60 Hz đạt 5/12 pha từ 60 FPS trung bình**. Có 21/5.484 khoảng trên 25 ms, dài nhất 99,9 ms. 120 Hz đạt 12/12 trên ngưỡng 60 FPS, vẫn có 33/10.671 khoảng trên 25 ms. Đếm khoảng trễ trên bốn cửa sổ đo riêng mỗi chế độ để tránh đếm lại hai pha kết thúc.
+These signals coincided with the long intervals. Several frames can be in flight at once, so the timing alone cannot establish the cause of each delay.
 
-Bản [00981da](https://github.com/Tunnlee/world-model-grid/commit/00981da) từng đạt 8/12 ở 60 Hz, 13/5.500 khoảng trễ. Cả hai bộ dữ liệu đều được giữ. CPU steal toàn máy ở 60 Hz tăng từ 4,71% và 3,62% lên 7,18% và 5,19% theo thứ tự Synchronized và Independent. Hồ sơ Chromium tạm thời lần này nằm trong RAM qua `TMPDIR=/dev/shm`. Chưa thể tách ảnh hưởng của tải máy và thay đổi mã từ hai lần đo này.
+**Separate Synchronized 1× traces** — `DrawAndSwap` averaged 3.39 ms elapsed and 2.94 ms of CPU time, with peaks of 24.63 and 24.33 ms respectively. In a detailed trace, another call took 24.31 ms of elapsed time but used only 4.85 ms of CPU time while the cgroup was throttled. Canvas `FinalizeFrame` totaled 7.71 ms per frame in the detailed trace.
 
-| Hz | Chế độ | Chờ | 1× | 4× | Kết Dream | Kết Reality | Va chạm |
+In a lighter trace, the median time from animation start to presentation feedback was 16.49 ms and P95 was 30.01 ms. This was Chromium's feedback on virtual Xorg. Tracing adds overhead, so I excluded these traces from the acceptance FPS results.
+
+## Earlier checkpoint · d7397b6
+
+**At 60 Hz, 5/12 phases averaged at least 60 FPS.** Of 5,484 intervals, 21 exceeded 25 ms. The longest lasted 99.9 ms. At 120 Hz, 12/12 phases averaged at least 60 FPS, with 33 of 10,671 intervals over 25 ms. I counted long intervals across four separate windows per mode to avoid counting the two ending phases twice.
+
+[00981da](https://github.com/Tunnlee/world-model-grid/commit/00981da) had previously reached 8/12 at 60 Hz, with 13 of 5,500 intervals over 25 ms. Both datasets were retained. At 60 Hz, system-wide CPU steal time rose from 4.71% to 7.18% in Synchronized and from 3.62% to 5.19% in Independent. This time, the temporary Chromium profile was in RAM via `TMPDIR=/dev/shm`. From these two runs alone, I could not tell how much of the difference came from the load on the machine and how much came from the code.
+
+| Hz | Mode | Idle | 1× | 4× | Dream ends | Reality ends | Collision |
 |---|---|---:|---:|---:|---:|---:|---:|
 | 60 | Synchronized | 59.114 | 58.848 | 59.814 | 60.014 | 60.013 | 58.768 |
 | 60 | Independent | 60.013 | 59.930 | 59.463 | 60.014 | 59.682 | 60.014 |
 | 120 | Synchronized | 117.807 | 115.091 | 118.855 | 118.750 | 115.684 | 118.255 |
 | 120 | Independent | 119.105 | 107.847 | 117.105 | 117.523 | 116.016 | 106.781 |
 
-Chromium 156, Xorg 1364×1024, viewport 1260×844, DPR 1, 3 vCPU với hạn mức 2 CPU, không GPU. Số trên là FPS trung bình theo requestAnimationFrame, hai pha kết thúc trích từ 4×. Giữ nguyên phép đo trong `tests/measure_graphic.py`. Bản chạy cloud dùng thiết lập sandbox mặc định của Playwright vì môi trường không hỗ trợ cấu hình SUID của script gốc.
+Chromium 156, Xorg 1364×1024, viewport 1260×844, DPR 1, 3 vCPUs with a quota of 2 CPUs, no GPU. The table shows average FPS from rAF intervals. Both endings are excerpts from 4×. The calculation in `tests/measure_graphic.py` stayed the same. The cloud run used Playwright's default sandbox setting because the environment did not support the original script's SUID configuration.
 
-**Tải thử** — chạy đủ Model V, Model M, Controller và GridEnv8x8. Thiếu checkpoint huấn luyện nên dùng trọng số khởi tạo CPU PyTorch 2.16, `torch.manual_seed(3316)` trước `ModelV(), ModelM(), Controller()` theo đúng thứ tự. Seed môi trường 42 đi 100 bước, Dream dừng ở 12/11 bước (Synchronized/Independent), seed 0 va chạm bước 2. Không suy diễn chất lượng model từ lượt này.
+**Test workload** — The demo ran Model V, Model M, the Controller, and `GridEnv8x8`. Trained checkpoints were unavailable for this benchmark. To reproduce the initialized weights on CPU with PyTorch 2.16, call `torch.manual_seed(3316)`, then construct `ModelV()`, `ModelM()`, and `Controller()` in that order. With environment seed 42, Reality reached 100 steps. Dream ended at step 12 in Synchronized and step 11 in Independent. Seed 0 produced a collision at step 2. These results tell us about the workload only. They cannot tell us how well the trained models perform.
 
-## Thử Web Worker với OffscreenCanvas
+## Web Worker and OffscreenCanvas experiment
 
-Chỉ thử trên bản sao. Giữ cùng thời gian rAF cho cả hai thế giới và dòng sông. Chuyển canvas động một lần, gửi mặt đồng hồ khi đổi kích thước. Mỗi khung gửi số thứ tự, thời gian, cờ giảm chuyển động, cường độ, mốc xung và thời điểm gửi. Đo Synchronized 1× ở 60 Hz theo thứ tự A, B, B, A, mỗi mẫu 12 giây, cùng seed 42. A là mã d7397b6, B chuyển lớp chuyển động của dòng sông sang worker.
+I tried this on a separate copy. Both worlds and the river used the same rAF timestamp. The animated canvas was transferred once, and the clock face was sent on resize. Each frame carried a sequence number, timestamp, reduced-motion flag, intensity, pulse timestamp, and send time.
 
-| Đo trên mỗi khung | A | B |
+I measured Synchronized at 1× and 60 Hz in the order A B B A. Each sample lasted 12 seconds with seed 42. A was `d7397b6`. B moved the animated layer of the river to a worker.
+
+| Measurement per frame | A | B |
 |---|---:|---:|
-| CPU luồng chính renderer (ms) | 6,929 | 6,569 |
-| Thời gian gọi Fold.draw (ms) | 0,307 | 0,068 |
-| TaskDuration từ Chromium (ms) | 1,892 | 2,060 |
-| CPU worker (ms) | — | 1,961 |
-| FPS chung | 59,680 | 59,056 |
-| Khoảng trên 25 ms | 2/1.434 | 15/1.419 |
+| Renderer main thread CPU time (ms) | 6.929 | 6.569 |
+| Time spent in Fold.draw (ms) | 0.307 | 0.068 |
+| Chromium TaskDuration (ms) | 1.892 | 2.060 |
+| Worker CPU time (ms) | — | 1.961 |
+| Overall FPS | 59.680 | 59.056 |
+| Intervals over 25 ms | 2/1,434 | 15/1,419 |
 
-- CPU renderer theo Linux schedstat giảm 0,36 ms/khung (5,2%). Hai lượt B gặp CPU steal cao hơn. Chưa đủ bằng chứng để triển khai worker.
-- Cả 1.419 thông điệp đến đúng thứ tự, khớp thời gian, cường độ và xung. Đối chiếu bước của cả hai grid, số ô khác và công thức làm mượt. Khi Dream dừng ở 12 và Reality tiếp tục, xung dừng và cường độ về 0. Independent giữ hiệu ứng nền riêng.
-- Trung vị/p95 từ gửi đến lúc worker bắt đầu là 0,10/1,90 ms. Tới lúc phát xong lệnh vẽ là 0,50/2,70 ms, p99 4,60 ms, tối đa 30,10 ms. Một khung vượt 16,67 ms. Không thấy hàng đợi tích tụ. Chưa đo thời điểm pixel thực sự lên màn hình.
-- Kiểm tra ảnh riêng phát hiện lệch viền đồng hồ. Bản thử sửa bằng cách cắt trên canvas HTML rồi sao chép khi resize. Trong 48 phép đối chiếu trên hai kích thước và hai chế độ, cường độ khớp 48/48. Ảnh chụp Chromium sau khi sửa khớp 9/10, ảnh đầu ở màn hình hẹp lệch tối đa 3/255 trên 76 pixel. Số hiệu năng B đo trước sửa. Thư mục `worker/` trong gói lưu có cả hai bản thử và log.
+**Performance** — Linux `schedstat` showed a reduction of 0.36 ms per frame (5.2%) on the renderer main thread. Both B runs saw higher CPU steal time. I did not have enough evidence to keep the worker.
 
-## Khởi động lại khi cần
+**Synchronization** — All 1,419 messages arrived in order with matching timestamps, intensities, and pulses. The checks covered the step on each grid, the mismatch count, and the smoothing formula. When Dream ended at step 12 and Reality continued, the pulses stopped and the intensity returned to 0. Independent kept its own ambient effect.
 
-Trong workspace cũ, dữ liệu nằm ở `/workspace/delivery/graphic-demo-d7397b6/` hoặc giải nén gói cùng tên. Bên trong có `acceptance/` chứa JSON gốc, `untrained/` chứa trọng số thử, script tái tạo và ảnh đối chiếu. Không ghi đè `weights/`. Nếu có checkpoint huấn luyện, xem [hướng dẫn](docs/graphic-demo.md).
+**Communication cost** — From sending a message to the worker starting, the median was 0.10 ms and P95 was 1.90 ms. From sending to finishing the drawing commands, the median was 0.50 ms, P95 was 2.70 ms, P99 was 4.60 ms, and the maximum was 30.10 ms. One frame exceeded 16.67 ms. I saw no queue buildup. The time the pixels actually appeared on the display was not measured.
+
+**Image checks** — A separate comparison showed a difference around the edge of the clock. The revised experiment clipped the image on an HTML canvas and copied it on resize. Intensity matched in 48/48 comparisons across two sizes and both modes. After the fix, 9/10 Chromium screenshots matched. The first narrow-screen image differed by at most 3/255 across 76 pixels. The B performance numbers above were measured before the fix. The archived `worker/` directory contains both experiments and their logs.
+
+## Reproducing the earlier run
+
+The original workspace kept the data in `/workspace/delivery/graphic-demo-d7397b6/`. If you have the archive of the same name, extract it first. It contains the original JSON in `acceptance/`, initialized test weights in `untrained/`, reproduction scripts, and comparison images. Keep these files separate from `weights/`. For trained checkpoints, follow the [demo guide](docs/graphic-demo.md).
 
 ```bash
 cd /workspace/world-model-grid
@@ -103,4 +146,4 @@ export PYTHONPATH="$PWD/src:$PWD/tests"
   --model-v "$D/untrained/v.pth" --model-m "$D/untrained/m.pth" --controller "$D/untrained/c.pth"
 ```
 
-Nếu đã đổi máy, dùng `uv run python` thay đường dẫn venv. Đo riêng 1× bằng `reset(page, url, 42, "synchronized")` rồi `summarize(page.evaluate(SAMPLE, [12000, True]))` từ `tests/measure_graphic.py`. Ở máy cũ có sẵn `/workspace/scratch/target1.py` cho pha này. Chỉ chạy lại sau khi có thay đổi liên quan.
+On another machine, replace the virtual environment's Python path with `uv run python` and adjust the paths to the repository and archive. To isolate the 1× phase, use `reset(page, url, 42, "synchronized")` followed by `summarize(page.evaluate(SAMPLE, [12000, True]))` from `tests/measure_graphic.py`. The original workspace also had `/workspace/scratch/target1.py` for this phase. Rerun it when a change affects this phase.

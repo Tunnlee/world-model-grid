@@ -1,52 +1,59 @@
-# Model M — Baseline một bước và rollout
+# Model M — Single-step and rollout baselines
 
-Tôi dùng hai lượt train một bước đầu tiên để lấy mốc cho các thí nghiệm Model M. Cả hai được ghi trong project `World-model-grid-model-m` trên W&B.
+I used my first two single-step training runs as a baseline for the Model M experiments. I logged both runs in the `World-model-grid-model-m` project on W&B.
 
-## Thiết lập
+## Setup
 
-Cả hai lượt dùng batch size `1024`, learning rate ban đầu `0.003` và giới hạn 1.000 epoch.
+For both runs, I used a batch size of `1024`, an initial learning rate of `0.003`, and a maximum of 1,000 epochs.
 
-| Thông tin | `test-run-01` | `test-run-02` |
+| Parameter | `test-run-01` | `test-run-02` |
 | --- | ---: | ---: |
-| Run ID trên W&B | `9es34icu` | `n1utt3vr` |
-| Epoch cuối | 282 | 205 |
-| Learning rate cuối | 0,000001 | 0,00000293 |
-| Thời gian chạy | 2 giờ 28 phút 36 giây | 4 giờ 8 phút 54 giây |
+| W&B run ID | `9es34icu` | `n1utt3vr` |
+| Last epoch | 282 | 205 |
+| Final learning rate | 0.000001 | 0.00000293 |
+| Training time | 2 h 28 min 36 s | 4 h 8 min 54 s |
 
-Cả hai lượt đã hoàn tất trước giới hạn. Log hiện có chưa cho biết lý do dừng, seed, phiên bản dữ liệu hay cấu hình model của từng lượt.
+Both runs ended before reaching the limit. The logs I have do not tell me why they stopped, which seeds I used, or which version of the dataset and model configuration I used for each run.
 
-## Kết quả ở epoch cuối được log
+## Results at the last logged epoch
 
-| Chỉ số | `test-run-01` | `test-run-02` |
+| Metric | `test-run-01` | `test-run-02` |
 | --- | ---: | ---: |
-| Train average loss ↓ | **1,69188** | 1,71553 |
-| Validation average loss ↓ | **1,72330** | 1,76151 |
-| Validation state loss ↓ | 0,04876 | **0,04681** |
-| Validation reward loss ↓ | **1,08415** | 1,09781 |
-| Validation termination loss ↓ | **0,59038** | 0,61689 |
-| State cosine similarity ↑ | 0,99041 | **0,99105** |
-| Reward MAE (safe) ↓ | **0,15799** | 0,15988 |
-| Reward MAE (term) ↓ | **5,12304** | 5,16463 |
-| Termination precision ↑ | **13,91%** | 13,62% |
-| Termination recall ↑ | **79,63%** | 78,79% |
-| Termination F1 ↑ | **23,69%** | 23,23% |
-| State step-copy ratio ↓ | 1,72% | **1,65%** |
+| Train average loss ↓ | **1.69188** | 1.71553 |
+| Validation average loss ↓ | **1.72330** | 1.76151 |
+| Validation state loss ↓ | 0.04876 | **0.04681** |
+| Validation reward loss ↓ | **1.08415** | 1.09781 |
+| Validation termination loss ↓ | **0.59038** | 0.61689 |
+| State cosine similarity ↑ | 0.99041 | **0.99105** |
+| Reward MAE (safe) ↓ | **0.15799** | 0.15988 |
+| Reward MAE (term) ↓ | **5.12304** | 5.16463 |
+| Termination precision ↑ | **13.91%** | 13.62% |
+| Termination recall ↑ | **79.63%** | 78.79% |
+| Termination F1 ↑ | **23.69%** | 23.23% |
+| State step-copy ratio ↓ | 1.72% | **1.65%** |
 
-`test-run-01` có validation loss cuối thấp hơn **2,17%**. `test-run-02` có state loss thấp hơn **4,00%** và cosine similarity nhỉnh hơn. `step_copy_ratio` lấy tổng sai số bình phương của dự đoán chia cho tổng sai số khi lấy state hiện tại làm dự đoán cho bước kế tiếp.
+`test-run-01` ended with a **2.17%** lower validation loss. However, `test-run-02` had a **4.00%** lower state loss and a slightly higher cosine similarity.
 
-Cả hai lượt bắt được khoảng **79–80%** số bước termination thật, nhưng precision chỉ khoảng **14%**. Tập validation có 336.590 bước safe và 7.006 bước termination, chênh khoảng **48:1**. Tôi ghi nhận độ lệch này khi đọc kết quả. Hai lượt chạy chưa đủ để xác định nguyên nhân precision thấp.
+To calculate `step_copy_ratio`, I divide the sum of squared prediction errors by the sum of squared errors I would get if I simply copied the current state as my prediction for the next step.
 
-## Checkpoint trên W&B
+What caught my attention was the difference between termination recall and precision. Both runs detected about **79–80%** of the actual terminal transitions, but only about **14%** of the transitions they predicted as terminal actually ended the episode.
 
-Khi đối chiếu sáu phiên bản artifact trong project, alias `best` của `model-m-single` đang trỏ tới checkpoint của `test-run-02`. Alias được gán khi mỗi lượt upload checkpoint tốt nhất của mình. Để so chất lượng hai checkpoint, cần đối chiếu validation loss tại epoch đã lưu của từng checkpoint. Bảng trên ghi số liệu ở epoch cuối mỗi lượt.
+The validation dataset contains 336,590 safe transitions and 7,006 terminal transitions, a ratio of roughly **48 to 1**. I keep this imbalance in mind when reading the results. With only two runs, I still cannot tell how much of the low precision it explains.
+
+## Which checkpoint does W&B call `best`?
+
+When I went through the six artifact versions in the project, the `best` alias of `model-m-single` pointed to the checkpoint from `test-run-02`. Each run assigns that alias when it uploads its own best checkpoint.
+
+The table above shows the last epoch of each run. To compare the two saved checkpoints, I would have to go back to the validation loss at the epoch when each one was saved.
 
 ## Rollout — `rollout-run-01`
 
-Ở đầu run, state loss có lúc tăng lên gần 2,9. Trong đoạn đó, term loss, reward loss và safe reward MAE giảm sau cú nhảy đầu run. Cosine similarity cũng giảm, còn step-copy ratio tăng lên gần 1. Khi state loss hạ dần, term loss và hai chỉ số reward lại tăng.
+Early in this run, state loss went up to almost 2.9. During that period, termination loss, reward loss, and safe reward MAE started coming down after an initial jump. Cosine similarity dropped as well, while the step-copy ratio went up to almost 1. As state loss gradually came down, termination loss and both reward metrics started going up again.
 
-Điều tôi thấy lạ nhất là **cả sáu đường validation cùng chững lại** vào khoảng `Step` 25–40 trên W&B. 
+What I found the strangest was that **all six validation curves flattened out around the same time**, somewhere between `Step` 25 and 40 on W&B.
 
-Nhìn các đường phẳng cùng lúc, tôi nghi optimizer đã tìm được một nghiệm thỏa hiệp giữa dự đoán state, reward và termination rồi khó thoát khỏi vùng đó. Tôi tạm để ngỏ nguyên nhân.
+Looking at those curves, I wonder whether the optimizer had reached a point where improving one of the three predictions meant making another one worse. I still do not know why they all flattened out together.
 
-![W&B logs](<Screenshot 2026-12-12 120912.png>)
+![W&B validation curves for rollout-run-01](<Screenshot 2026-12-12 120912.png>)
 
+[Back to the README](../../../README.md#model-m)

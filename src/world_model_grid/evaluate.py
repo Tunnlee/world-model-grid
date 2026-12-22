@@ -1,6 +1,1 @@
-"""
-
-Notes
------
-File hiện chưa có hàm hay lớp đánh giá.
-"""
+"""Placeholder for evaluating the Controller in GridEnv8x8."""

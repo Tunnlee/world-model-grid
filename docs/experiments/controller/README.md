@@ -1,21 +1,22 @@
-# Controller — Baseline CEM với rollout 15 bước
+# Controller — CEM baseline with a 15-step rollout
 
-Tôi dùng `test-run-01` làm mốc đầu tiên cho Controller trên W&B. Lượt này dùng Cross-Entropy Method (CEM) để tìm tham số cho policy tuyến tính, với Model M chấm điểm các hành động trong môi trường tưởng tượng.
+I used `test-run-01` on W&B as my first baseline for the Controller. In this run, I used the Cross-Entropy Method (CEM) to search for the parameters of a linear policy. Model M predicted what would happen each time the Controller selected an action in the imagined environment.
 
-## Thiết lập
+## Setup
 
-| Thông tin | `test-run-01` |
+| Parameter | `test-run-01` |
 | --- | ---: |
-| Số thế hệ | 150 |
-| Số bộ tham số mỗi thế hệ | 1.000 |
-| Số state khởi đầu mỗi thế hệ | 64 |
-| Horizon rollout | 15 bước |
+| Generations | 150 |
+| Sets of parameters per generation | 1,000 |
+| Initial states per generation | 64 |
+| Rollout horizon | 15 steps |
 
-Ở mỗi thế hệ, các ứng viên dùng chung 64 state an toàn lấy từ tập train. Điểm của một ứng viên là tổng reward dự đoán trung bình qua các state khởi đầu. Sau khi Model M báo termination, các bước sau đó không được cộng vào điểm.
+In each generation, I evaluated all the candidates from the same 64 safe states sampled from the training dataset. I averaged each candidate's cumulative predicted reward across those 64 initial states. Once Model M predicted termination, subsequent steps no longer contributed to the score.
 
-## Kết quả trên W&B
+## Results on W&B
 
-![W&B logs](<Screenshot 2026-12-12 120746.png>)
+![W&B training logs for the first Controller run](<Screenshot 2026-12-12 120746.png>)
 
-Đây là mốc **điểm dự đoán trong rollout của Model M**. Khả năng sống sót của Controller trên `GridEnv8x8` vẫn chờ một lượt đánh giá riêng.
+What I have here is a baseline for the **reward the Controller accumulated in the environment predicted by Model M**. How long will the same Controller survive when I put it in `GridEnv8x8`? I still need to evaluate that separately.
 
+[Back to the README](../../../README.md#controller)

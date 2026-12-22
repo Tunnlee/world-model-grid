@@ -1,107 +1,92 @@
-# So sánh trọng số vật cản: Runs 3–6
+# Model V v1 — Obstacle class weight in Runs 3–6
 
-Tài liệu này ghi lại thử nghiệm giảm class weight của lớp vật cản và lý do chọn cấu hình hiện tại. Reconstruction minh họa một số state validation; các biểu đồ W&B cho thấy diễn biến metric theo epoch.
+When I looked at the reconstructed observations, I noticed that Model V kept putting obstacles in cells that were originally empty. Was I giving the obstacle class too much weight?
 
-## Thiết lập
+To check this, I tried reducing the weight and compared the metrics on W&B. I also went back to a few observations from the validation dataset to see which cells the model got wrong.
 
-- **Runs 3–4:** giữ nguyên class weight của vật cản, không lấy căn bậc hai.
-- **Runs 5–6:** dùng căn bậc hai của class weight vật cản để giảm độ chênh lệch so với trọng số gốc.
-- Màu đường: run-03 hồng, run-04 cam, run-05 xanh dương nhạt, run-06 xanh ngọc.
+## Setup
 
-## Tổng kết
+- In **Runs 3–4**, I kept the original obstacle class weight.
+- In **Runs 5–6**, I took the square root of the obstacle class weight.
 
-| Nhóm | Class weight vật cản | Obstacle recall | Đá giả / precision | Obstacle F1 | Nhận xét |
+On the plots below, `run-03` is pink, `run-04` is orange, `run-05` is light blue, and `run-06` is turquoise.
+
+## Summary
+
+| Runs | Obstacle class weight | Obstacle recall | Obstacle precision | Obstacle F1 | What I saw in the reconstructions |
 | --- | --- | --- | --- | --- | --- |
-| Runs 3–4 | Giữ weight gốc | Cao hơn | Nhiều đá giả hơn | Thấp hơn một chút | Run 4 bắt được đá thật trong các mẫu minh họa nhưng dự đoán thêm đá ở ô trống. |
-| Runs 5–6 | Lấy căn bậc hai | Thấp hơn | Ít đá giả hơn / precision cao hơn | Nhỉnh hơn một chút | Run 6 có mẫu reconstruction bỏ sót hoặc đặt sai đá thật. |
+| 3–4 | Original | Higher | Lower | Slightly lower | Run 4 picked up the actual obstacles but also added a few in empty cells. |
+| 5–6 | Square root | Lower | Higher | Slightly higher | Run 6 missed some obstacles or put them in the wrong cells. |
 
-## Biểu đồ W&B
+## W&B plots
 
 ### Obstacle recall
 
-![Obstacle recall qua các epoch của Runs 3–6](images/wandb-obstacle-recall.png)
+![Obstacle recall over the training epochs of Runs 3–6](images/wandb-obstacle-recall.png)
 
-*Chú thích: Runs 3–4 giữ recall cao hơn; Runs 5–6 nằm thấp hơn trong phần lớn quá trình.*
-
-**Kết luận:** Weight gốc bắt được nhiều đá thật hơn; căn bậc hai làm recall giảm.
+Runs 3–4 maintained higher recall for most of the training process. After I reduced the weight, the model missed more of the actual obstacles.
 
 ### Obstacle precision
 
-![Obstacle precision qua các epoch của Runs 3–6](images/wandb-obstacle-precision.png)
+![Obstacle precision over the training epochs of Runs 3–6](images/wandb-obstacle-precision.png)
 
-*Chú thích: Runs 5–6 đạt precision cao hơn các run dùng weight gốc.*
-
-**Kết luận:** Căn bậc hai giảm dự đoán đá ở ô trống, tức giảm số “đá ma”.
+Runs 5–6 achieved higher precision. This was what I initially wanted to see. The model was predicting fewer obstacles in empty cells.
 
 ### Obstacle F1
 
-![Obstacle F1 qua các epoch của Runs 3–6](images/wandb-obstacle-f1.png)
+![Obstacle F1 over the training epochs of Runs 3–6](images/wandb-obstacle-f1.png)
 
-*Chú thích: Runs 5–6 nhỉnh hơn nhẹ; Run 4 vẫn khá gần nhóm này.*
+Runs 5–6 had a slight advantage, although Run 4 came quite close. The problem I have with deciding based on F1 alone is that the two types of errors can have very different consequences for the agent.
 
-**Kết luận:** F1 nghiêng nhẹ về căn bậc hai, nhưng chênh lệch không lớn và không phản ánh riêng mức độ nguy hiểm của từng loại lỗi.
+### Exact-map accuracy
 
-### Exact map
+![Exact-map accuracy over the training epochs of Runs 3–6](images/wandb-exact-map.png)
 
-![Exact-map accuracy qua các epoch của Runs 3–6](images/wandb-exact-map.png)
-
-*Chú thích: Runs 5–6 kết thúc cao hơn Run 3; Run 4 cũng tiến gần nhóm này.*
-
-**Kết luận:** Căn bậc hai có lợi thế trên biểu đồ này, nhưng kết quả giữa các run dao động và chưa đủ để khẳng định lợi thế tổng quát.
+Runs 5–6 finished above Run 3, with Run 4 close to them. There was enough variation between runs that I would want to repeat the experiment before drawing a general conclusion.
 
 ### Agent accuracy
 
-![Agent accuracy qua các epoch của Runs 3–6](images/wandb-agent-accuracy.png)
+![Agent accuracy over the training epochs of Runs 3–6](images/wandb-agent-accuracy.png)
 
-*Chú thích: Các run nhìn chung giữ agent accuracy gần mức cao; Run 4 có vài lần tụt mạnh.*
-
-**Kết luận:** Metric này không phân tách rõ hai cách đặt weight; các điểm tụt của Run 4 cần được xem như biến động riêng của run.
+Agent accuracy stayed relatively high in all four runs. Run 4 dropped sharply a few times. I did not see a clear difference between the two ways of setting the weight here.
 
 ### Validation loss
 
-![Validation loss qua các epoch của Runs 3–6](images/wandb-validation-loss.png)
+![Validation loss over the training epochs of Runs 3–6](images/wandb-validation-loss.png)
 
-*Chú thích: Loss giảm ở mọi run; Run 3 duy trì cao hơn về cuối và một số run có spike ngắn.*
+Validation loss decreased in all four runs, with a few short spikes. Run 3 remained higher toward the end. Taking the square root did not consistently give me a lower validation loss.
 
-**Kết luận:** Không thấy căn bậc hai thắng ổn định trên validation loss; riêng loss không quyết định lựa chọn weight cho an toàn.
+### Training loss
 
-### Train loss
+![Training loss over the training epochs of Runs 3–6](images/wandb-train-loss.png)
 
-![Train loss qua các epoch của Runs 3–6](images/wandb-train-loss.png)
+Training loss dropped quickly in all four runs. Run 3 ended above the others. Even with a low training loss, I still needed to check whether the model could reconstruct all the obstacles.
 
-*Chú thích: Train loss giảm nhanh ở mọi run; Run 3 cao hơn các run còn lại về cuối.*
+## Reconstruction examples
 
-**Kết luận:** Cả hai cách weight đều học được; train loss thấp hơn không bảo đảm bắt đủ đá thật.
+### Run 6 — Square root of the obstacle class weight
 
-## Ví dụ reconstruction
+![Ground truth and reconstructed observations from Run 6](images/reconstruction-run-06.png)
 
-### Run 6 — class weight đã lấy căn bậc hai
+There are fewer extra obstacles in these examples. However, some of the actual obstacles have disappeared or moved to another cell.
 
-![Ground truth và reconstruction của Run 6](images/reconstruction-run-06.png)
+### Run 4 — Original obstacle class weight
 
-*Chú thích: Run 6 sinh ít đá giả hơn trong các mẫu so sánh.*
+![Ground truth and reconstructed observations from Run 4](images/reconstruction-run-04.png)
 
-**Kết luận:** Một số vị trí đá thật vẫn bị tái tạo sai hoặc bỏ sót.
+In these examples, the model picked up the actual obstacles and added a few more in empty cells.
 
-### Run 4 — giữ nguyên class weight
+## Why I kept the original weight
 
-![Ground truth và reconstruction của Run 4](images/reconstruction-run-04.png)
+The whole point of teaching the agent to avoid obstacles is to help it survive. So which of these two mistakes would I be more worried about?
 
-*Chú thích: Run 4 dự đoán thừa đá tại một số ô trống.*
+- **A false positive.** The agent might avoid a cell it could have safely moved into and take a longer route.
+- **A false negative.** The agent might move into a cell it thinks is empty and end the episode right there.
 
-**Kết luận:** Trong các mẫu minh họa, Run 4 bắt được các đá thật dù có thêm đá giả.
+At this point, I would prioritize obstacle recall over a slight improvement in precision or F1. I decided to **keep the original obstacle class weight** for Model V v1.
 
-## Quyết định
+## Limitations
 
-Hiện tại chọn **giữ nguyên class weight, không lấy căn bậc hai**. Với mục tiêu sau cùng là giúp agent sống sót:
+These plots and reconstructions cover the runs I had at the time. I still need to compare the two configurations across multiple seeds. Model V only reconstructs observations. To find out whether higher recall actually helps the agent survive longer, I need to evaluate the policy in the real environment.
 
-- **Đá giả (false positive):** có thể khiến planner tương lai tránh một ô thực ra trống, làm đường đi kém thuận tiện.
-- **Bỏ sót hoặc đặt sai đá thật (false negative):** có thể khiến planner tưởng ô nguy hiểm là an toàn và chọn hành động va chạm.
-
-Vì vậy, ưu tiên recall cao hơn precision hoặc F1 nhỉnh hơn một chút. Đây là lựa chọn theo chi phí lỗi của bài toán, không phải khẳng định weight gốc tốt hơn trong mọi trường hợp.
-
-## Giới hạn diễn giải
-
-Các chart và reconstruction ở đây minh họa các run hiện có; chưa phải so sánh nhiều seed. Cần đánh giá policy sống sót thực tế trước khi kết luận mức cải thiện tổng quát. Model V hiện mới tái tạo observation, chưa điều khiển agent, nên lợi ích an toàn ở trên là mục tiêu thiết kế cho planner tương lai chứ chưa phải kết quả survival đã đo.
-
-[Quay lại README](../../../README.md)
+[Back to the README](../../../README.md)

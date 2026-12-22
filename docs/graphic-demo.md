@@ -1,119 +1,163 @@
 # The Midnight Fold
 
-`uv run graphic.py` mở trình duyệt mặc định để quan sát một Controller trên hai grid 8×8. Trên mặt bàn đá trong The Reverie, Reality hiển thị observation của `GridEnv8x8`. Bên kia dòng sông thời gian, Golden Hour phản chiếu kết quả Model V decode từ latent của Dream. Số chim và vật cản có thể khác nhau ngay từ bước 0.
+Run `uv run graphic.py` to watch the same Controller on two 8×8 grids in your default browser. On the stone board in The Reverie, Reality shows the observation from `GridEnv8x8`. Across the river of time, Golden Hour reflects what Model V decodes from Dream's latent state. You might notice a different number of birds or Piggies even at step 0.
 
-## Chuẩn bị checkpoint
+## Checkpoints
 
-Cài dependencies một lần khi có mạng. Chọn trình duyệt mặc định trong cài đặt hệ điều hành. Trên Windows, demo dùng ứng dụng được chọn để mở liên kết HTTP.
+Install the dependencies once while you have an internet connection. The demo uses the default browser set in your operating system. On Windows, this is the app associated with HTTP links.
 
 ```bash
 uv sync --locked
 mkdir -p weights
 ```
 
-Đặt ba file local sau trong `weights/`.
+Place these three files in `weights/`. They are stored separately from Git.
 
-| File | Nguồn |
+| File | Where it comes from |
 | --- | --- |
-| `model_v_parameters.pth` | Epoch 216 của run 231 epoch, trọng số vật cản mũ 0.75. Dùng đúng file của tác giả đã dùng để encode dữ liệu train Model M. |
+| `model_v_parameters.pth` | Epoch 216 of the 231-epoch run with the obstacle class weight raised to 0.75. Use the same encoder I used to prepare the training data for Model M. |
 | `model_m_single_parameters.pth` | `tunnlee-uit/World-model-grid-model-m/model-m-single:v3` |
 | `controller_parameters.pth` | `tunnlee-uit/World-model-grid-controller/controller:v0` |
 
-Nếu cần tải hai artifact từ W&B, thực hiện riêng bước này lúc có Internet và quyền đọc artifact. `wandb login` cấu hình quyền trên máy chạy lệnh tải.
+If you have read access to the two W&B artifacts, run `uv run wandb login` on the machine you will download them to. You need an internet connection for this step.
 
 ```bash
 uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-model-m/model-m-single:v3
 uv run wandb artifact get --root weights tunnlee-uit/World-model-grid-controller/controller:v0
 ```
 
-## Chạy offline
+Check the filenames after downloading. The commands above fetch Model M and the Controller. You still need to supply the matching Model V checkpoint. I described how I chose it in the [Model V v2 experiment log](experiments/model_v%20v2/README.md#moving-on-to-model-m).
+
+## Running offline
 
 ```bash
 uv run graphic.py
 ```
 
-Lệnh trên tự mở URL của demo. Nếu trình duyệt chưa hiện, mở URL được in trong terminal. Giữ terminal chạy trong lúc sử dụng. Đóng tab vẫn giữ server hoạt động, nhấn Ctrl+C trong terminal để dừng.
+The demo opens its URL automatically. If the browser does not appear, open the URL printed in the terminal. Keep the terminal open while using the demo. Closing the tab leaves the server running. Press Ctrl+C in the terminal to stop it.
 
-- `uv run graphic.py --serve` chỉ chạy server để tự mở liên kết.
-- `uv run graphic.py --desktop` mở cửa sổ riêng và dừng server khi đóng cửa sổ đó. Chỉ chế độ này ưu tiên Chrome trên Windows hoặc Chromium trên Linux và có thể chuyển sang pywebview (WebView2 trên Windows, Qt trên Linux, WKWebView trên macOS).
+- `uv run graphic.py --serve` starts the server and prints the URL so you can open it yourself.
+- `uv run graphic.py --desktop` opens a separate window. Closing that window stops the server. This is the only mode that prefers Chrome on Windows or Chromium on Linux. It can fall back to pywebview, which uses WebView2 on Windows, Qt on Linux, and WKWebView on macOS.
 
-Mặc định dùng seed 42 và Model M single. Để so sánh với bản rollout, chọn tệp riêng.
+By default, the demo uses seed 42 and the single-step version of Model M. To try the rollout version, point `--model-m` to its checkpoint.
 
 ```bash
 uv run graphic.py --model-m weights/model_m_rollout_parameters.pth --seed 42 --device cpu
 uv run graphic.py --serve --port 8765
 ```
 
-Có thể đổi đường dẫn bằng `--model-v`, `--model-m` và `--controller`. Hai model dùng key `model`, Controller dùng `best_w` và `best_b`. Kiểm tra tên file thực sau khi tải. Không cần đăng nhập W&B lúc chạy. Giữ checkpoint ngoài Git.
+You can change the three paths with `--model-v`, `--model-m`, and `--controller`. Both model checkpoints use the key `model`. The Controller uses `best_w` and `best_b`. You can run the demo without signing in to W&B. Keep the checkpoints out of Git.
 
-Demo dùng server ở `127.0.0.1`, ưu tiên cổng 8765 và tự chọn cổng trống khi cổng mặc định đã bận.
+The server listens on `127.0.0.1`. It tries port 8765 first and picks a free port if the default is busy.
 
-## Quan sát hai episode
+## Watching the two episodes
 
-- **Play / Pause** (Space), **Step** (→), **Replay** (R, giữ seed) và **New Map** (N, đổi seed). Một bước ở 1× cách bước kế tiếp khoảng 640 ms. Chọn 0.5×, 1×, 2× hoặc 4× để đổi nhịp. Pause dừng suy luận, cảnh nền vẫn diễn. Nút hình gió giảm chuyển động. **Audio** (M) mặc định tắt.
-- **Independent** cho Controller chọn action từ latent riêng của từng cõi. **Synchronized** dùng action của Reality cho cả hai. Đổi mode bắt đầu lại với cùng seed. Khi Reality dừng trước trong Synchronized, Dream đang chạy nhận `cutoff`. Nếu chỉ một bên dừng trong Independent thì số liệu và grid cuối của bên đó được giữ đến khi bên kia kết thúc.
-- **Perspective / Overhead** đổi phép chiếu tại chỗ. Hàng và cột đánh số từ 0 đến 7 trong Overhead. Ở cửa sổ hẹp, kéo xuống để xem Dream. Khi hai bên đều dừng, thanh tổng kết lấy Dream trừ Reality.
-- Reality chọn action qua encoder và Controller rồi gọi `env.step`. Risk là dự báo một bước của Model M. Chỉ Reality có va chạm thật. Dream dùng latent khởi đầu từ cùng observation, sau đó lấy next latent của Model M cho bước kế tiếp. Decoder chỉ phục vụ hiển thị. Termination dùng `logit > 0` và được ưu tiên ở bước 100. Reward và total hiển thị làm tròn hai chữ số thập phân, rê chuột để đọc giá trị gốc.
-- Xem snapshot bằng `GET /api/state`. Client dùng `POST /api/step` với JSON `{}` và `POST /api/reset` với JSON `{"seed":42,"mode":"independent"}`. Mỗi grid dùng 0 cho ô trống, 1 cho heo và 2 cho Red. Mỗi server giữ một cặp episode.
+| Control | Shortcut | What it does |
+| --- | --- | --- |
+| **Play / Pause** | Space | Starts or pauses inference. The background keeps moving. |
+| **Step** | → | Advances one step. |
+| **Replay** | R | Restarts with the same seed. |
+| **New Map** | N | Starts with a new seed. |
+| **Audio** | M | Toggles sound. Audio is off by default. |
 
-### Đọc sai lệch trong Synchronized
+At 1×, the interval between steps is about 640 ms. Choose 0.5×, 1×, 2×, or 4× to change the pace. The wind icon reduces motion.
 
-**Show Discrepancy** bật mặc định. Trên bàn Dream, viền đỏ có dấu cộng chỉ Piggy thừa, bóng mờ viền xanh nét đứt có dấu trừ chỉ Piggy thiếu. Ô viền vàng chỉ khác biệt giữa Red và ô trống. Trường hợp agent thay thế Piggy hoặc ngược lại chỉ tính vào nhóm Piggy. Tắt lớp này để xem grid giải mã ban đầu. Independent không có lớp đánh dấu hay phép đo sai số.
+**Independent** lets the Controller choose an action from each world's own latent state. If one episode ends early, its final grid and metrics stay visible while the other one continues.
 
-**State discrepancy** là số ô khác nhãn chia cho 64. Ở bước 0, sai số đến từ tái dựng của Model V. Các bước sau bao gồm sai số rollout và giải mã. Dòng vàng trôi đều ở bờ Reality. Độ mở các nhánh sáng phía Dream tăng theo căn bậc hai tỷ lệ ô lệch, có nội suy chuyển động. Trong Independent chuyển động chỉ mang tính trang trí. Nếu Dream dừng sớm, khi Reality đi tiếp lớp so sánh tắt và lịch sử dừng tại bước chung cuối cùng.
+**Synchronized** applies the action chosen in Reality to both worlds. If Reality ends while Dream is still running, Dream receives the status `cutoff`. Switching modes restarts both episodes with the same seed.
 
-**Research View** tạm dừng phát. Di chuột, chạm hoặc dùng phím mũi tên trên biểu đồ để xem số ô lệch và tỷ lệ tại từng bước. Esc đóng biểu đồ.
+**Perspective / Overhead** changes the projection without restarting the episodes. In Overhead, rows and columns are numbered from 0 to 7. On narrow screens, scroll down to see Dream. When both episodes end, the summary shows Dream minus Reality.
 
-**P(terminate)** là sigmoid của logit Model M cho action đã thực hiện, dùng latent từ observation trước action bên Reality hoặc latent trước action bên Dream. Bước 0 chưa có action. Cảnh báo trên bàn dành cho action tiếp theo. Nhãn trạng thái cho biết kết quả của environment hoặc dự đoán của Dream.
+### What happens at each step?
 
-## Ảnh và âm thanh
+In Reality, Model V encodes the observation, the Controller chooses an action, and the demo calls `env.step`. The risk indicator is a one-step prediction from Model M. Only the real environment can report an actual collision.
 
-`assets/sprites/` hỗ trợ PNG, JPEG và WebP. Thứ tự tên ưu tiên là `bird` / `red`, `pig` / `pig3`, `pig-crown` / `pig1` và `pig-helmet` / `pig2`. Có thể truyền `--bird-image`, `--obstacle-image` và `--cutout-sprites`. Bấm **Sprites** để thay từng ảnh trong cửa sổ hiện tại. Ảnh không gửi lên server. Có thể bỏ chọn cắt nền với ảnh đã xử lý. Cùng seed và ô dùng chung biến thể heo ở cả hai cõi.
+Dream starts from the encoding of the same observation. From then on, the next input to Model M is its own predicted latent state. The decoder is only used to display the grid. Dream terminates when `logit > 0`. At step 100, termination takes precedence over the step limit.
 
-Bốn ảnh local đã có từ trước thuộc chủ sở hữu tương ứng. Repo chưa ghi nhận quyền phân phối lại các ảnh này. Bản này dùng trực tiếp đường dẫn cũ. Tranh nền `panorama.webp` là minh họa gốc tạo bằng OpenAI ImageGen cho demo. Mặt bàn, chuyển động, biểu tượng và hiệu ứng được dựng bằng Canvas, CSS và SVG. Web Audio tổng hợp âm thanh tại chỗ. [Giấy phép font DejaVu](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt)
+Immediate and cumulative rewards are rounded to two decimal places. Hover over either value to read the original number.
 
-## Kiểm tra demo
+### Inspecting the state through the API
+
+Each server keeps one pair of episodes.
+
+| Request | JSON body | Result |
+| --- | --- | --- |
+| `GET /api/state` | — | The current snapshot |
+| `POST /api/step` | `{}` | One step forward |
+| `POST /api/reset` | `{"seed":42,"mode":"independent"}` | A fresh pair of episodes |
+
+On each grid, 0 represents an empty cell, 1 a Piggy, and 2 Red.
+
+### Reading the discrepancy in Synchronized mode
+
+**Show Discrepancy** is on by default. A red outline with a plus sign marks an extra Piggy in Dream. A blue ghost with a dashed outline and a minus sign marks a missing Piggy. A yellow outline indicates a difference between Red and an empty cell. If Red takes the place of a Piggy or vice versa, that cell is counted only in the Piggy category. Turn the overlay off to see the original decoded grid. Independent mode has no discrepancy overlay or error measurement.
+
+**State discrepancy** is the number of cells with different labels divided by 64. At step 0, the difference comes from Model V reconstructing the initial observation. Later steps include both rollout and decoding errors.
+
+The golden light flows steadily along the Reality side of the river. The branches on the Dream side spread out in proportion to the square root of the discrepancy, with smoothing between steps. In Independent mode, the river's motion is purely decorative. If Dream ends early and Reality moves on, the overlay disappears and the history stops at the last shared step.
+
+**Research View** pauses playback. Hover, tap, or use the arrow keys on the chart to inspect the number and percentage of mismatched cells at each step. Press Esc to close it.
+
+**P(terminate)** is the sigmoid of the logit Model M predicted for the action just taken. Reality uses the encoding of its observation before the action. Dream uses its rollout latent before the action. At step 0, neither side has taken an action yet. The warning above each board refers to the next action. The status label shows the outcome in the environment or the prediction in Dream.
+
+## Images and audio
+
+`assets/sprites/` supports PNG, JPEG, and WebP. The demo looks for each pair of names in order, preferring `bird` over `red`, `pig` over `pig3`, `pig-crown` over `pig1`, and `pig-helmet` over `pig2`. You can also pass `--bird-image`, `--obstacle-image`, and `--cutout-sprites`.
+
+Select **Sprites** to replace individual images in the current window. The images stay in the browser. If you have already removed the background, you can turn off the cutout option. With the same seed and cell, both worlds use the same Piggy variant.
+
+The four existing local images belong to their respective owners. The repository has no record of permission to redistribute them. The demo uses their original paths. The background, `panorama.webp`, is an original illustration generated for this demo with OpenAI ImageGen. Canvas, CSS, and SVG draw the boards, animations, icons, and effects. Web Audio synthesizes the sound locally. See the [DejaVu font license](../src/world_model_grid/graphic_ui/FONT-LICENSE.txt).
+
+## Testing the demo
 
 ```bash
 uv run pytest -q
 node --test tests/graphic_ui.test.mjs
 ```
 
-Các test Python kiểm tra riêng va chạm biên, va chạm heo, ưu tiên termination ở bước 100, hai chế độ, các trường hợp kết thúc sớm và vòng đời server. Các tình huống dùng `ScriptedModels` là dữ liệu kiểm thử. Các test Node kiểm tra vị trí sprite, quy tắc ghép cặp thoại, biến thể heo, bộ nhớ đệm, hiệu ứng phân rã và cảnh kết thúc Dream.
+The Python tests cover boundary and Piggy collisions, termination at step 100, both simulation modes, early endings, and the server lifecycle. Scenarios using `ScriptedModels` run on test data. The Node.js tests cover sprite positions, dialogue pairing, Piggy variants, caching, disintegration effects, and the Dream ending.
 
-### Đối chiếu với bản 2D cũ
+### Comparing the demo with the earlier 2D version
 
-Đã đối chiếu 4.478 snapshot của 52 episode với `9eabe18` trên CPU. Mỗi cấu hình dùng 13 seed, gồm 0, 42, 1, 2, 3, 5, 9, 17, 41, 48, 68, 99 và 175. Cả hai mode và hai bản Model M đều dùng cùng Model V epoch 216 và Controller do tác giả cung cấp. Toàn bộ grid, action, reward, total, step, trạng thái, risk, dữ liệu va chạm và latent Dream sau mỗi bước đều khớp. Các ca dưới đây chỉ dùng để kiểm tra hồi quy.
+The CPU regression check covered 4,478 snapshots from 52 episodes against `9eabe18`. Each combination of mode and Model M version used the same 13 seeds (0, 42, 1, 2, 3, 5, 9, 17, 41, 48, 68, 99, and 175), the same Model V checkpoint from epoch 216, and the same Controller.
+
+The grids, actions, rewards, totals, step counts, statuses, risk estimates, collision data, and Dream latent states all matched after every step. The examples below are regression checks. They say very little about the Controller's overall survival rate.
 
 | Model M | Seed | Mode | Reality | Dream |
 | --- | ---: | --- | --- | --- |
-| Single | 0 | Independent | Đụng heo ở bước 2 | Dự đoán kết thúc ở bước 3 |
-| Single | 0 | Synchronized | Đụng heo ở bước 2 | Cutoff ở bước 2 |
-| Single | 42 | Independent | Sống đủ 100 bước | Dự đoán kết thúc ở bước 21 |
-| Single | 42 | Synchronized | Sống đủ 100 bước | Dự đoán kết thúc ở bước 15 |
-| Rollout | 42 | Independent | Sống đủ 100 bước | Dự đoán sống đủ 100 bước |
-| Rollout | 42 | Synchronized | Sống đủ 100 bước | Dự đoán kết thúc ở bước 12 |
+| Single | 0 | Independent | Hit a Piggy at step 2 | Predicted termination at step 3 |
+| Single | 0 | Synchronized | Hit a Piggy at step 2 | Cut off at step 2 |
+| Single | 42 | Independent | Survived 100 steps | Predicted termination at step 21 |
+| Single | 42 | Synchronized | Survived 100 steps | Predicted termination at step 15 |
+| Rollout | 42 | Independent | Survived 100 steps | Predicted survival for 100 steps |
+| Rollout | 42 | Synchronized | Survived 100 steps | Predicted termination at step 12 |
 
-### Đo trên cửa sổ Chromium
+### Benchmarking in Chromium
 
-Trên Linux, mở server riêng với bộ single rồi chạy script trong terminal thứ hai. Script cần Playwright cho Python và Chromium hoặc Chrome trên PATH. Việc chuẩn bị Playwright có thể cần Internet một lần. Demo không phụ thuộc Playwright.
+On Linux, start the server with the single-step checkpoint, then run the benchmark in a second terminal. The benchmark needs Playwright for Python and Chromium or Chrome on your PATH. Setting up Playwright may require an internet connection the first time. The demo itself runs without Playwright.
 
 ```bash
 uv run graphic.py --serve --port 8765
 
-# Terminal thứ hai
+# In a second terminal
 uv run --with playwright python tests/measure_graphic.py --port 8765 --output /tmp/grid-frames
 ```
 
-Thêm `--mode synchronized` để đo với lớp sai lệch bật. Mỗi lần đo dùng thư mục output mới. Script reset server về seed 42, mặc định chạy Independent với âm thanh và chuyển động bật, sau đó dùng seed 0 để kiểm tra va chạm. Giữ cửa sổ hiển thị suốt lượt đo. Có thể truyền `--software` cho script để so sánh khi buộc Chromium dựng bằng CPU. `report.json` chứa số đo tổng hợp. Mỗi dòng dữ liệu trong các mảng JSON còn lại ghi thời gian từ đầu mẫu, khoảng cách giữa hai callback tính bằng ms, bước Reality và bước Dream.
+Add `--mode synchronized` to measure with the discrepancy overlay on. Use a new output directory for each run. The script resets the server to seed 42, runs Independent mode by default with audio and motion on, then uses seed 0 to check a collision. Keep the window visible throughout the run. Pass `--software` to force CPU rendering for comparison.
 
-Để đối chiếu nhiều lần chạy đã lưu, dùng `python tests/report_graphic.py /tmp/grid-frames` và thêm các thư mục khác sau đường dẫn đầu tiên. Công cụ xuất CSV, kiểm tra lại `report.json` và xét ngưỡng 60 FPS trước khi làm tròn. P95/P99 đo khoảng giữa hai mốc rAF. Do độ phân giải đồng hồ, một nhịp đều vẫn có thể xen kẽ 16,6 và 16,7 ms. Cột `over_16_67_ms` đếm ngưỡng thô. Cột `over_25_ms` cho biết các khoảng dài hơn 1,5 chu kỳ 60 Hz. Để xác định thời gian CPU hay thời điểm trình chiếu cần trace riêng. Hai cửa sổ kết thúc lấy từ 4×, tránh cộng trùng khi thống kê toàn bộ lượt đo.
+`report.json` contains the summary. Each row in the other JSON arrays records the time since the start of the sample, the interval between callbacks in milliseconds, the Reality step, and the Dream step.
 
-### Đo trên máy Linux dùng Xorg ảo
+To compare saved runs, use `python tests/report_graphic.py /tmp/grid-frames` and append any other output directories. The script exports CSV, checks the results against `report.json`, and applies the 60 FPS threshold before rounding.
 
-Giữ nguyên phiên desktop khi đo trên màn hình thật. Với máy CI đã cấu hình driver `dummy` cho Xorg, hãy chạy Xorg và Chromium trong cùng một phiên shell và cùng IPC namespace. Khi đó trình duyệt có thể dùng MIT-SHM để chuyển khung hình. Nếu chỉ dùng chung socket X11, trình duyệt có thể phải sao chép toàn bộ khung qua socket. `xdpyinfo` chỉ xác nhận máy chủ có hỗ trợ MIT-SHM. Để kiểm tra việc sử dụng thực tế, xem `ipcs -m` trong cùng phiên khi Chromium đang chạy và đối chiếu kích thước vùng nhớ với cửa sổ, cột `nattch` từ 2 trở lên.
+P95 and P99 measure intervals between `requestAnimationFrame` (rAF) callbacks. Clock resolution alone can make a steady 60 Hz cadence alternate between 16.6 and 16.7 ms. `over_16_67_ms` counts every interval above the raw threshold. `over_25_ms` counts intervals longer than 1.5 refresh cycles at 60 Hz. Measuring CPU time or frame presentation requires a separate trace. Both ending phases are excerpts from the 4× run, so count them only once when aggregating a run.
 
-Ví dụ sau dùng màn hình ảo riêng `:89` khi số này còn trống và server demo đã chạy ở cổng 8765. Kiểm tra dòng có dấu `*` của `xrandr` để ghi nhận tần số đang dùng. Dùng thư mục kết quả mới cho mỗi lượt.
+### Using a virtual Xorg display
+
+When measuring on a physical display, keep the desktop session as it is. On a Linux CI machine with the Xorg `dummy` driver configured, start Xorg and Chromium in the same shell session and IPC namespace. This lets Chromium transfer frames through MIT-SHM. If the two processes share only the X11 socket, Chromium may have to copy the entire frame through it.
+
+`xdpyinfo` only tells you whether the server supports MIT-SHM. To check actual use, run `ipcs -m` in the same session while Chromium is running. Look for segments that match the window size with `nattch` of at least 2.
+
+This example assumes display `:89` is free and the demo server is already running on port 8765. Check the line marked `*` in `xrandr` for the active refresh rate. Use a new output directory for each run.
 
 ```bash
 (
@@ -138,25 +182,32 @@ Ví dụ sau dùng màn hình ảo riêng `:89` khi số này còn trống và s
 )
 ```
 
-Nếu ổ đĩa của máy ảo có độ trễ cao và `/dev/shm` còn nhiều dung lượng, có thể đặt `TMPDIR=/dev/shm` cho tiến trình chạy demo hoặc benchmark. Python sẽ tạo profile Chromium tạm trên RAM. Kiểm tra trước bằng `df -h /dev/shm`, đặc biệt trong container có vùng nhớ chung nhỏ. Thư mục này tự xóa khi đóng cửa sổ. Đây là tùy chọn riêng với MIT-SHM. Ghi lại vị trí profile và giữ nguyên khi so sánh hai phiên bản.
+If disk latency is high and `/dev/shm` has enough space, you can set `TMPDIR=/dev/shm` for the demo or benchmark process. Python can then create the temporary Chromium profile in RAM. Check `df -h /dev/shm` first, especially in containers with limited shared memory. The temporary profile is removed when the window closes. This setting is independent of MIT-SHM. Record the profile location and keep it the same across comparisons.
 
-Ghi lại tần số, viewport, DPR, chế độ dựng hình và cấu hình bộ nhớ khi so hai phiên. FPS tính từ tất cả khoảng cách giữa các callback `requestAnimationFrame`. Kiểm tra thêm `max_ms` và `over_25_ms` để nhận ra các khung trễ ngay cả khi FPS trung bình cao.
+Record the refresh rate, viewport, DPR, rendering mode, and memory configuration for each run. FPS uses all the intervals between rAF callbacks. Check `max_ms` and `over_25_ms` as well. A high average FPS can still hide an occasional long pause.
 
-### Kết quả trên máy Cloud Linux
+### Results on the Linux cloud machine
 
-Bản giao diện `7a0b90a` chạy trên Debian 13, CPU AMD EPYC 9V74 giới hạn 2 vCPU, không có GPU phần cứng. Chromium 156.0.8078.79 ở chế độ app, màn hình 1364×1024, 60,01 Hz. Cửa sổ mặc định yêu cầu 1260×900, viewport thực 1180×812, DPR 1. Dùng Python 3.14, PyTorch 2.15.0 CPU, các file tác giả cung cấp gồm Model V epoch 216, Model M single epoch 98 và Controller. Tất cả hiệu ứng bật, Independent, Perspective. Đo riêng với lượt ghi hình.
+These measurements are from `7a0b90a`. See [CHECKPOINT.md](../CHECKPOINT.md) for later runs.
 
-Bảng dưới ghi nhịp callback `requestAnimationFrame` ở lượt Chromium mặc định, chưa đo thời điểm compositor đưa từng frame lên màn hình. Hai hàng kết thúc là phần trích trong mẫu 4×. Hai cột cuối đếm khoảng frame dài hơn ngưỡng.
+- Debian 13, AMD EPYC 9V74 limited to 2 vCPUs, no hardware GPU.
+- Chromium 156.0.8078.79 in app mode, 1364×1024 display at 60.01 Hz. Requested window size 1260×900, actual viewport 1180×812, DPR 1.
+- Python 3.14, PyTorch 2.15.0 CPU, Model V epoch 216, single-step Model M epoch 98, and the trained Controller.
+- Independent mode, Perspective view, all effects on. Screen recording and benchmarking ran separately.
 
-| Pha | Giây | Bước cuối Reality / Dream | FPS | p95 ms | p99 ms | >25 ms | >50 ms |
+The table shows callback intervals with Chromium's default settings. Compositor presentation times were not measured. Both ending phases are excerpts from the 4× sample. The last two columns count intervals above each threshold.
+
+| Phase | Seconds | Last step in Reality / Dream | FPS | p95 ms | p99 ms | >25 ms | >50 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Idle | 10,01 | 0 / 0 | 57,82 | 16,8 | 49,9 | 10 | 2 |
-| 1× | 12,01 | 19 / 19 | 57,02 | 16,8 | 33,4 | 16 | 5 |
-| 4× | 20,01 | 100 / 21 | 56,82 | 16,8 | 50,0 | 32 | 9 |
-| Dream kết thúc | 1,70 | 30 / 21 | 58,25 | 16,8 | 49,9 | 2 | 0 |
-| Reality đạt 100 | 3,10 | 100 / 21 | 58,72 | 16,8 | 50,0 | 2 | 0 |
-| Va chạm, seed 0 | 4,02 | 2 / 3 | 57,77 | 16,8 | 33,3 | 8 | 0 |
+| Idle | 10.01 | 0 / 0 | 57.82 | 16.8 | 49.9 | 10 | 2 |
+| 1× | 12.01 | 19 / 19 | 57.02 | 16.8 | 33.4 | 16 | 5 |
+| 4× | 20.01 | 100 / 21 | 56.82 | 16.8 | 50.0 | 32 | 9 |
+| Dream ends | 1.70 | 30 / 21 | 58.25 | 16.8 | 49.9 | 2 | 0 |
+| Reality reaches 100 | 3.10 | 100 / 21 | 58.72 | 16.8 | 50.0 | 2 | 0 |
+| Collision, seed 0 | 4.02 | 2 / 3 | 57.77 | 16.8 | 33.3 | 8 | 0 |
 
-15 giây đầu ở 4× đạt 56,02 FPS, Reality đi được 93 bước. Kết quả còn dao động. Một lượt có truy vấn WebGL nhận diện SwiftShader đạt 56,42 / 51,36 / 53,72 FPS ở Idle / 1× / 4×. Lượt ép dựng bằng CPU đạt 55,42 / 56,85 / 58,41 FPS. Chưa đạt 60 FPS ổn định. Chưa đo trên RTX 5080, Windows hay macOS.
+In the first 15 seconds at 4×, Reality reached step 93 at 56.02 FPS. The results varied across runs. A run that queried WebGL and identified SwiftShader reached 56.42 / 51.36 / 53.72 FPS at idle / 1× / 4×. Forcing CPU rendering gave 55.42 / 56.85 / 58.41 FPS. These runs fell short of a steady 60 FPS. They did not cover an RTX 5080, Windows, or macOS.
 
-Đã kiểm tra 844 lần hiển thị với cả hai góc nhìn, đối chiếu 108.032 ô và 19.790 vị trí sprite với chuyển động giảm để đọc tọa độ chân. Không có lỗi JS hoặc request ra ngoài localhost trong lượt này. Đã kiểm tra đổi mode, đổi map liên tiếp, Replay, ảnh thay thế và bố cục từ 320 đến 1920 px. Đã thử đóng cửa sổ khi 8765 bận và xác nhận cổng phụ được giải phóng.
+The visual checks covered 844 renders across both projections, 108,032 cells, and 19,790 sprite positions. Reduced motion was enabled to read the sprite anchors. There were no JavaScript errors or requests outside localhost during this check. Other checks covered switching modes, changing maps repeatedly, Replay, replacing sprites, and layouts from 320 to 1920 px wide. With port 8765 already in use, closing the app window released the alternate port.
+
+[Back to the README](../README.md#reality--dream)

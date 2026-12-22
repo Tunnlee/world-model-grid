@@ -1,79 +1,81 @@
-# Model V v2 — Ba lượt train đầu
+# Model V v2 — The first three training runs
 
-Ba lượt chạy này thử cùng Model V v2 với thời lượng train khác nhau. Động cơ ban đầu khi thực hiện thí nghiệm là vì tôi nhận ra các logs metric vẫn chưa hội tụ đẹp trên W&B.
+When I looked at the metrics on W&B, I had a feeling that I was stopping the training a bit too early. Some of the curves still looked like they had room to improve. So I tried training the same version of Model V for different lengths of time.
 
-## Thiết lập
+## Setup
 
-Cả ba lượt dùng batch size `1024` và learning rate ban đầu `0.002`.
+I used a batch size of `1024` and an initial learning rate of `0.002` for all three runs.
 
-| Tên trên W&B | Cách dừng |
+| Run on W&B | When I stopped training |
 | --- | --- |
-| `test-run-01` | Chạy 80 epoch |
-| `test-run-02` | Chạy 100 epoch |
-| `long-run-01` | Early stopping với `patience=15` và giới hạn cứng 1.000 epoch |
+| `test-run-01` | After 80 epochs |
+| `test-run-02` | After 100 epochs |
+| `long-run-01` | Early stopping with `patience=15` and a hard limit of 1,000 epochs |
 
-## Kết quả ở epoch cuối được log
+## Results at the last logged epoch
 
 | Metric | `test-run-01` | `test-run-02` | `long-run-01` |
 | --- | ---: | ---: | ---: |
-| Epoch đã chạy | 80 | 100 | 331 |
+| Epochs completed | 80 | 100 | 331 |
 | Average loss ↓ | 0.0754 | 0.0625 | 0.0576 |
 | Exact-map accuracy ↑ | 9.00% | 14.13% | 17.69% |
 | Obstacle precision ↑ | 68.32% | 73.00% | 75.38% |
 | Obstacle recall ↑ | 97.33% | 98.24% | 98.52% |
 | Obstacle F1 ↑ | 80.29% | 83.76% | 85.41% |
 | Agent accuracy ↑ | 99.40% | 99.97% | 99.97% |
-| Thời gian chạy | 29.6 phút | 33.8 phút | 107.5 phút |
+| Training time | 29.6 min | 33.8 min | 107.5 min |
 
-Exact-map accuracy và obstacle precision tăng rõ nhất qua ba lượt. Từ lượt đầu đến lượt cuối, exact-map tăng **8,69 điểm phần trăm**, còn precision tăng **7,06 điểm phần trăm**. Recall cũng tăng từ **97,33% lên 98,52%**.
+The two metrics that improved the most were exact-map accuracy and obstacle precision. From the first run to the last, exact-map accuracy went up by **8.69 percentage points** and obstacle precision by **7.06 percentage points**. Obstacle recall also went up from **97.33% to 98.52%**.
 
-![W&B Log](Images/1796379202522_62997682325115431_7800274134629818808_49a9fcbfc039b5ff9a3a363c75022d7e.jpg)
+![W&B metrics for the first three Model V v2 runs](Images/1796379202522_62997682325115431_7800274134629818808_49a9fcbfc039b5ff9a3a363c75022d7e.jpg)
 
-## Thí nghiệm tiếp theo
+## What I wanted to try next
 
-Thử thay riêng trọng số của lớp vật cản bằng `obstacle_weight ** 0.75`, với hy vọng tăng **obstacle recall**. Giữ trọng số hai lớp còn lại và các thiết lập train để dễ đối chiếu với lượt dùng trọng số gốc. Khi xem kết quả, đọc recall cùng precision và exact-map accuracy để biết có bắt thêm đá thật không, có sinh thêm đá giả không và bản đồ có được tái tạo tốt hơn không.
+I wanted to see if I could improve **obstacle recall** by changing just the obstacle class weight to `obstacle_weight ** 0.75`. I would keep the weights of the other two classes and the training configuration unchanged.
 
-Model V v1 từng thử lấy căn bậc hai trọng số vật cản. Các run đó tăng precision nhưng giảm recall, nên với mũ ¾ mình sẽ kiểm tra lại cả hai chỉ số trên v2. [Báo cáo Runs 3–6 của Model V v1](../../archive/model_v%20v1/obstacle-class-weight-runs-03-06.md)
+I had already tried taking the square root of the obstacle class weight in [Runs 3–6 of Model V v1](../../archive/model_v%20v1/obstacle-class-weight-runs-03-06.md). Precision went up, but recall went down. With an exponent of ¾ on v2, I wanted to check all three things together. Did the model pick up more of the actual obstacles? Did it add more obstacles in empty cells? And how often did it get the entire map right?
 
-## Kết quả thử trọng số vật cản mũ ¾
+## Obstacle class weight raised to the power of ¾
 
-Ở lượt này, tôi so run `new-obstacle-class-weight(^0.75)` với `long-run-01`. Tôi muốn xem thay đổi trọng số có giúp model bắt được thêm vật cản thật hay không, đồng thời theo dõi precision và exact-map accuracy.
+I compared `new-obstacle-class-weight(^0.75)` with `long-run-01`.
 
-### Kết quả ở epoch cuối được log
+### Results at the last logged epoch
 
-| Chỉ số | `long-run-01` | Run mũ ¾ | Thay đổi |
+| Metric | `long-run-01` | Exponent 0.75 | Change |
 | --- | ---: | ---: | ---: |
-| Exact-map accuracy ↑ | 17,69% | **26,95%** | **+9,25 điểm %** |
-| Obstacle F1 ↑ | 85,41% | **88,24%** | **+2,82 điểm %** |
-| Obstacle precision ↑ | 75,38% | **80,31%** | **+4,93 điểm %** |
-| Obstacle recall ↑ | **98,52%** | 97,89% | −0,63 điểm % |
-| Agent accuracy ↑ | 99,970% | **99,978%** | Gần như tương đương |
-| Average loss ↓ | 0,05759 | **0,05038** | Giảm 12,5% |
-| Epoch đã ghi | 331 | **231** | Ít hơn 100 epoch |
-| Thời gian chạy | 1 giờ 47 phút | **1 giờ 13 phút** | Ngắn hơn khoảng 32% |
+| Exact-map accuracy ↑ | 17.69% | **26.95%** | **+9.25 pp** |
+| Obstacle F1 ↑ | 85.41% | **88.24%** | **+2.82 pp** |
+| Obstacle precision ↑ | 75.38% | **80.31%** | **+4.93 pp** |
+| Obstacle recall ↑ | **98.52%** | 97.89% | −0.63 pp |
+| Agent accuracy ↑ | 99.970% | **99.978%** | Almost unchanged |
+| Average loss ↓ | 0.05759 | **0.05038** | 12.5% lower |
+| Epochs logged | 331 | **231** | 100 fewer epochs |
+| Training time | 1 h 47 min | **1 h 13 min** | About 32% shorter |
 
-Cột thay đổi giữ theo số liệu tổng hợp. Nếu trừ trực tiếp các tỷ lệ đã làm tròn trong bảng, kết quả có thể khác 0,01 điểm phần trăm.
+I kept the changes from the original summary. Here, pp stands for percentage points. Subtracting the rounded percentages in the table can give a difference of 0.01 percentage points.
 
-### Cải thiện qua các epoch
+### How early did the difference show up?
 
-- **Trung bình 20 epoch cuối**, exact-map accuracy đạt **26,40% so với 17,80%**, còn obstacle F1 đạt **88,11% so với 85,44%**.
-- **Ở epoch 100**, lượt mũ ¾ đã dẫn ở cả hai chỉ số. Exact-map accuracy đạt **16,59% so với 13,63%**, còn obstacle F1 đạt **85,11% so với 83,21%**.
-- **Exact-map accuracy cuối lượt** đạt **26,95%**, cao hơn cả mức tốt nhất **18,12%** của `long-run-01`.
+- **At epoch 100**, the run with an exponent of ¾ was already ahead. Exact-map accuracy was **16.59% vs. 13.63%** and obstacle F1 was **85.11% vs. 83.21%**.
+- **Averaged over the last 20 epochs**, exact-map accuracy was **26.40% vs. 17.80%** and obstacle F1 was **88.11% vs. 85.44%**.
+- **At the last epoch**, exact-map accuracy reached **26.95%**. The highest value I saw at any point in `long-run-01` was **18.12%**.
 
-### Biểu đồ W&B
+### W&B plots
 
-![Biểu đồ W&B so sánh run mũ ¾ với long-run-01](Images/1796404525972_62997682325115431_7800274134629818808_73e0ddee6e3adfdb561605ac7f0236cb.jpg)
+![W&B comparison of the run with an exponent of ¾ and long-run-01](Images/1796404525972_62997682325115431_7800274134629818808_73e0ddee6e3adfdb561605ac7f0236cb.jpg)
 
-Trên biểu đồ, đường nâu là run mũ ¾, còn đường xanh lá là `long-run-01`. Exact Map và precision của run mũ ¾ tách lên khá rõ sau giai đoạn đầu. F1 cũng giữ được mức cao hơn về cuối, dù vẫn có vài lần tụt ngắn. Hai đường recall nằm sát nhau, với `long-run-01` nhỉnh hơn ở lần log cuối.
+The brown line is the run with an exponent of ¾. The green line is `long-run-01`. After the first part of training, the two curves start to separate quite clearly on the Exact Map and precision plots. F1 also stays higher toward the end despite a few short drops. The recall curves stay close to each other, with `long-run-01` slightly ahead at the last logged epoch.
 
-Kết quả chưa đạt mục tiêu tăng recall. Tôi ghi nhận model bỏ sót thêm một phần nhỏ vật cản thật, trong khi precision, F1 và exact-map accuracy đều tăng. Run mũ ¾ cũng kết thúc sớm hơn 100 epoch và mất ít hơn khoảng 34 phút.
+The funny thing is that the one metric I originally wanted to improve, **obstacle recall**, actually went down a little. The model missed a few more of the real obstacles, while precision, F1, and exact-map accuracy all improved. This run also finished 100 epochs earlier and took about 34 minutes less.
 
-### Chạy lại với seed khác
+### Trying a few other seeds
 
-Sau run mũ ¾ chạy 231 epoch, tôi thử lại với vài seed khác. Các lượt chạy lại đều cho kết quả kém xa run đầu.
+After the 231-epoch run, I tried running the same experiment again with a few different seeds. All of them performed considerably worse than the first run.
 
-Biểu đồ `learning_rate` trên W&B cho thấy các lượt chạy lại hạ LR sớm hơn run đầu. Tôi chưa rõ vì sao kết quả chênh nhiều như vậy, và riêng biểu đồ LR chưa đủ để xác định nguyên nhân. Khả năng lặp lại giữa các seed là hạn chế của thí nghiệm hiện tại.
+Looking at `learning_rate` on W&B, I noticed that the learning rate started dropping earlier in the later runs. I still do not know why the results differed so much. The learning rate plot alone cannot tell me that. So far, I have been unable to reproduce the first result across seeds.
 
-### Hướng đi với Model M
+### Moving on to Model M
 
-Tôi dự định dùng checkpoint tốt nhất của run mũ ¾ chạy 231 epoch. File checkpoint đã dùng để kiểm tra validation được lưu ở epoch 216. Tôi sẽ freeze Model V ở checkpoint này và dùng cùng encoder để encode cả tập train và validation. Sau đó tôi sẽ dùng hai tập latent đó để train Model M một bước trước khi chạy rollout.
+I plan to use the best checkpoint from the 231-epoch run with an exponent of ¾. The checkpoint I used for validation was saved at epoch 216. I will freeze Model V at that point and use the same encoder for both the training and validation datasets. I can then use the two encoded datasets for single-step training of Model M before moving on to rollouts.
+
+[Back to the README](../../../README.md#model-v-v2)
