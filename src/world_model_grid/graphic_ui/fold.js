@@ -85,13 +85,24 @@ function clasp(c) {
   spark(c, 0, -8, 15, brass);
 }
 
+// The five tributaries and twelve flecks per branch share fixed offsets.
+// Keep the phase, spread and alpha continuous on every frame.
+const branches = [-43, 82, 218, 346, 477].map((y, index) => ({
+  y, x: spine(y) + 6, tip: spine(y + 149) + 12,
+  tint: index % 2 ? "#aafaff" : "#ffc1f6",
+}));
+const flecks = Array.from({ length: 12 }, (_, i) => ({
+  offset: i * .618, travel: 19 + hash(i) % 31, rise: hash(i + 6) % 38,
+  radius: i % 3 ? 4 : 8,
+}));
+
 // Bezier forks share a source, but each sweep separates into a curved
 // translucent ribbon, a filament, and small detached flecks downstream.
-function fork(c, y, reach, drift, phase, index) {
-  const x = spine(y) + 6, tip = spine(y + 149) + 12;
-  const width = reach * (.82 + .17 * Math.sin(phase));
+function fork(c, index, reach, amplitude, phase) {
+  const { x, y, tip, tint } = branches[index];
+  const wave = Math.sin(phase), drift = amplitude * wave;
+  const width = reach * (.82 + .17 * wave);
   const crest = x + width, turn = y + 68 + 12 * Math.sin(phase + 1);
-  const tint = index % 2 ? "#aafaff" : "#ffc1f6";
   const wash = gradient(c, x, y, width, 0, "#81faff0a", "#93c5ff51", tint + "99", "#fff1ddbb");
   c.beginPath();
   c.moveTo(x, y);
@@ -112,7 +123,7 @@ function fork(c, y, reach, drift, phase, index) {
       const end = edge + width * .34;
       c.quadraticCurveTo(edge - 2, turn + 22, end, turn + 28);
     } else {
-      c.bezierCurveTo(edge, turn + 31, tip + 6 * i, y + 94, tip + Math.sin(phase) * i, y + 149);
+      c.bezierCurveTo(edge, turn + 31, tip + 6 * i, y + 94, tip + wave * i, y + 149);
     }
     c.strokeStyle = i === 3 ? "#fff9e4" : tint + (i % 2 ? "c2" : "8a");
     c.lineWidth = i === 3 ? 1.6 : .8;
@@ -124,77 +135,52 @@ function fork(c, y, reach, drift, phase, index) {
     crane(c, crest + width * .72 + age * 26, turn + 30 - age * 59,
       .46 + age * .53, phase * 6);
   }
-  for (let i = 0; i < 12; i++) {
-    const f = (phase * .22 + i * .618) % 1;
-    const px = crest - 4 + f * (19 + (hash(i) % 31));
-    const py = turn + 58 * f - (hash(i + 6) % 38);
+  for (let i = 0; i < flecks.length; i++) {
+    const { offset, travel, rise, radius } = flecks[i];
+    const f = (phase * .22 + offset) % 1;
+    const px = crest - 4 + f * travel;
+    const py = turn + 58 * f - rise;
     c.globalAlpha = Math.sin(Math.PI * f);
-    spark(c, px, py, (1 - f) * (i % 3 ? 4 : 8), i % 2 ? tint : pearl);
+    spark(c, px, py, (1 - f) * radius, i % 2 ? tint : pearl);
   }
   c.globalAlpha = 1;
 }
 
+// The paper body is rigid. Only the two wings change shape.
+let paper;
 export function crane(c, x, y, size, phase) {
+  paper ??= {
+    hull: new Path2D("M-16 -3L-2 6L9 1Z"),
+    neck: new Path2D("M-2 6L10 -7L7 1Z"),
+    beak: new Path2D("M10 -7L14 -4L8 -5Z"),
+  };
   c.save();
   c.translate(x, y);
   c.scale(size, size);
-  const lift = Math.sin(phase) * 0.72;
-  polygon(
-    c,
-    [
-      [-3, 2],
-      [-9, -8 + lift * 9],
-      [5, 0],
-    ],
-    "#ffb06a",
-  );
-  polygon(
-    c,
-    [
-      [-16, -3],
-      [-2, 6],
-      [9, 1],
-    ],
-    "#ffc875",
-    pearl,
-    0.45,
-  );
-  polygon(
-    c,
-    [
-      [-2, 6],
-      [10, -7],
-      [7, 1],
-    ],
-    pearl,
-  );
-  polygon(
-    c,
-    [
-      [10, -7],
-      [14, -4],
-      [8, -5],
-    ],
-    "#ffb961",
-  );
-  polygon(
-    c,
-    [
-      [-3, 5],
-      [-10, -6 - lift * 12],
-      [6, -1],
-    ],
-    "#fff9d9",
-  );
-  polygon(
-    c,
-    [
-      [-3, 5],
-      [-10, -6 - lift * 12],
-      [0, 1],
-    ],
-    "#ffe090",
-  );
+  const lift = Math.sin(phase) * .72;
+  c.beginPath();
+  c.moveTo(-3, 2);
+  c.lineTo(-9, -8 + lift * 9);
+  c.lineTo(5, 0);
+  c.fillStyle = "#ffb06a";
+  c.fill();
+  c.fillStyle = "#ffc875";
+  c.fill(paper.hull);
+  c.strokeStyle = pearl;
+  c.lineWidth = .45;
+  c.stroke(paper.hull);
+  c.fillStyle = pearl;
+  c.fill(paper.neck);
+  c.fillStyle = "#ffb961";
+  c.fill(paper.beak);
+  for (let i = 0; i < 2; i++) {
+    c.beginPath();
+    c.moveTo(-3, 5);
+    c.lineTo(-10, -6 - lift * 12);
+    c.lineTo(i ? 0 : 6, i ? 1 : -1);
+    c.fillStyle = i ? "#ffe090" : "#fff9d9";
+    c.fill();
+  }
   c.restore();
 }
 
@@ -278,11 +264,10 @@ export class Fold {
       const x = spine(y) - 10;
       this.beacon(c, x, y);
     }
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < branches.length; i++) {
       const phase = t * 1.1 + i * 2.42;
-      const y = [-43, 82, 218, 346, 477][i];
       const reach = (i < 2 ? 30 : 20) + (i < 2 ? 76 : 32) * this.energy;
-      fork(c, y, reach, (4 + 21 * this.energy) * Math.sin(phase), phase, i);
+      fork(c, i, reach, 4 + 21 * this.energy, phase);
     }
     if (!quiet && this.pulse !== null) {
       const age = (t - this.pulse) / .62;
