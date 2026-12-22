@@ -201,7 +201,7 @@ export function crane(c, x, y, size, phase) {
 export class Fold {
   constructor() {
     this.box = document.querySelector("#fold");
-    this.still = document.createElement("canvas");
+    this.still = this.box.querySelector("#page");
     this.live = this.box.querySelector("#flight");
     this.energy = this.target = 0;
   }
@@ -247,15 +247,6 @@ export class Fold {
     ctx.clip();
     ctx.drawImage(this.still, -x, -y);
     this.dial = { dial, x, y };
-    // Bake the vertical bank's bottom fade into the static artwork once.
-    // The horizontal layout and the moving strands have no mask.
-    if (!matchMedia("(max-width: 740px)").matches) {
-      const { width, height } = this.still;
-      base.resetTransform();
-      base.globalCompositeOperation = "destination-in";
-      base.fillStyle = gradient(base, 0, height * .92, 0, height * .08, "#000", "#0000");
-      base.fillRect(0, 0, width, height);
-    }
     this.beacon = stamp(this.c, -10, -18, 20, 36, c => {
       glow(c, 0, 0, 10, "#ffd072ae", 1.8);
       spark(c, 0, 0, 7, pearl);
@@ -268,13 +259,7 @@ export class Fold {
     const dt = Math.max(0, t - (this.lastTime ?? t));
     this.lastTime = t;
     this.energy = quiet ? this.target : this.target + (this.energy - this.target) * Math.exp(-10 * dt);
-    // Replace the previous frame at native resolution, including clear
-    // pixels. Only the completed river needs a live compositor layer.
-    c.save();
-    c.resetTransform();
-    c.globalCompositeOperation = "copy";
-    c.drawImage(this.still, 0, 0);
-    c.restore();
+    c.clearRect(0, 0, 200, 600);
     for (let i = 0; i < 10; i++) {
       const y = (t * 30 + 60 * i) % 600;
       if (Math.abs(y - dialY) < 62 / this.aspect * this.dialScale) continue;

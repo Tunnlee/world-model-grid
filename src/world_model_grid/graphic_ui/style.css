@@ -275,6 +275,9 @@ section {
   bottom: var(--hud);
   z-index: 2;
 }
+#page {
+  mask-image: linear-gradient(black 92%, transparent);
+}
 #dream::after {
   content: "";
   position: absolute;
@@ -568,6 +571,9 @@ dialog label {
     top: 50%;
     height: 16vw;
     transform: translateY(-34%);
+  }
+  #page {
+    mask-image: none;
   }
   .hud {
     padding: 0 5vw 25px;
